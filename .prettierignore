@@ -2,3 +2,5 @@ node_modules
 dist
 convex/_generated
 pnpm-lock.yaml
+docs
+
