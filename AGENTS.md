@@ -1,0 +1,26 @@
+<!-- BEGIN:convex-agent-rules -->
+
+## This is NOT the Convex you know
+
+<!-- prettier-ignore -->
+This version of Convex may differ from your training data: APIs, conventions and
+recommended components may all have changed. Before writing any Convex code,
+read `node_modules/convex/docs/what-to-use-when.md` first, then the relevant
+guide in `node_modules/convex/docs/`. They match the installed version.
+
+`node_modules/convex/docs/index.md` lists every page.
+
+`npx convex dev` adds this block back if it's removed, so commit it with your
+work.
+
+<!-- To turn this off, run npx convex ai-files disable. -->
+<!-- END:convex-agent-rules -->
+
+## GateKey v2 — regras do projeto
+
+- Escopo: `docs/escopo-decisoes.md`. Plano e ondas: `docs/plano-execucao.md`.
+- TDD obrigatório (Vitest + `convex-test`): teste falhando antes do código. Microcommits em Conventional Commits.
+- Cada área declara suas tabelas em `convex/schema/<area>.ts` (exporta um objeto de tabelas) e só adiciona uma linha de spread em `convex/schema.ts`. Não reescreva tabelas de outra área.
+- Convex: só `npx convex codegen` é permitido aos agentes (com o `.env.local` copiado da raiz do repo principal). Proibido `convex dev`, `deploy`, `run`, `import`, login ou trocar de conta.
+- Agentes não publicam, não mergeiam, não mexem na Vercel nem no GitHub remoto.
+- Ao terminar: `pnpm test`, `pnpm typecheck` e `pnpm lint` verdes, e um resumo em `docs/entregas/<tarefa>.md` (feito, fora, dúvidas).
