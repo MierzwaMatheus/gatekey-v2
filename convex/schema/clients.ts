@@ -1,0 +1,37 @@
+import { defineTable } from "convex/server";
+import { v } from "convex/values";
+import {
+  branding,
+  clientSessionConfig,
+  clientType,
+  mapper,
+  signupMode,
+  userPrefsMode,
+} from "../lib/validators";
+
+export const clientsTables = {
+  /** Aplicações (clients OIDC) de um tenant. */
+  clients: defineTable({
+    tenantId: v.id("tenants"),
+    /** Identificador público, vai no `aud`. Único no GateKey inteiro. */
+    clientId: v.string(),
+    name: v.string(),
+    type: clientType,
+    /** SHA-256 (base64url) do secret; só em client confidencial. O secret nunca é guardado. */
+    secretHash: v.optional(v.string()),
+    /** URIs exatas; loopback (127.0.0.1 / [::1]) aceita qualquer porta na hora do authorize. */
+    redirectUris: v.array(v.string()),
+    postLogoutRedirectUris: v.array(v.string()),
+    signupMode,
+    /** Perfil dado a quem se cadastra num client `open`. Sem ele, o acesso fica pendente. */
+    defaultProfile: v.optional(v.string()),
+    userPrefsMode,
+    /** Sobrescreve os padrões de sessão do tenant (só tokens/refresh). */
+    session: v.optional(clientSessionConfig),
+    mappers: v.array(mapper),
+    branding: v.optional(branding),
+    disabled: v.boolean(),
+  })
+    .index("by_clientId", ["clientId"])
+    .index("by_tenant", ["tenantId"]),
+};
