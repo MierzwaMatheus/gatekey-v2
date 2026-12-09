@@ -68,6 +68,12 @@ importers:
         specifier: ^8.4.2
         version: 8.4.2(esbuild@0.27.0)
 
+  packages/sdk-convex: {}
+
+  packages/sdk-react: {}
+
+  packages/ui: {}
+
 packages:
 
   '@babel/code-frame@7.29.17':
