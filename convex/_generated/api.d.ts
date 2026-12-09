@@ -9,6 +9,7 @@
  */
 
 import type * as health from "../health.js";
+import type * as schema_auth from "../schema/auth.js";
 
 import type {
   ApiFromModules,
@@ -18,6 +19,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   health: typeof health;
+  "schema/auth": typeof schema_auth;
 }>;
 
 /**
@@ -46,4 +48,10 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
+  authPassword: import("@convex-dev/auth/components/password/_generated/component.js").ComponentApi<"authPassword">;
+  authEmail: import("@convex-dev/auth/components/email/_generated/component.js").ComponentApi<"authEmail">;
+  authPasskey: import("@convex-dev/auth/components/passkey/_generated/component.js").ComponentApi<"authPasskey">;
+  resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
+};

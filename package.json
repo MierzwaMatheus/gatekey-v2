@@ -11,6 +11,8 @@
     "format": "prettier --write ."
   },
   "dependencies": {
+    "@convex-dev/auth": "^2.1.0",
+    "@convex-dev/resend": "^0.2.10",
     "convex": "^1.51.2"
   },
   "devDependencies": {
