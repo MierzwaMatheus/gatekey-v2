@@ -94,7 +94,7 @@
   border-bottom-right-radius: 0.75rem;
 }
 
-/* Títulos no formato /* ... */ com delimitadores em destaque neon */
+/* Títulos no formato barra-asterisco com delimitadores em destaque neon */
 .gk-title-comment::before {
   content: "/* ";
   color: var(--gk-accent);
