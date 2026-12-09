@@ -18,7 +18,7 @@ export default defineConfig({
       {
         test: {
           name: "packages",
-          environment: "node",
+          environment: "jsdom",
           include: ["packages/**/*.test.{ts,tsx}", "apps/**/*.test.{ts,tsx}"],
         },
       },

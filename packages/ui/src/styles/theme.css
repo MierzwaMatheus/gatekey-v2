@@ -1,0 +1,106 @@
+@theme {
+  --font-sans: "Chakra Petch", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Chakra Petch", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-gk-bg: #141414;
+  --color-gk-surface: #0a0a0a;
+  --color-gk-subtle: #171717;
+  --color-gk-fg: #e6e6e6;
+  --color-gk-fg-strong: #ffffff;
+  --color-gk-muted: #a2a2a2;
+  --color-gk-line: #252525;
+
+  --color-gk-purple: #b670f8;
+  --color-gk-lime: #bef264;
+  --color-gk-cyan: #22d3ee;
+  --color-gk-danger: #ef4444;
+
+  --radius-gk: 0.5rem;
+  --radius-gk-lg: 0.75rem;
+}
+
+:root {
+  --gk-bg: #141414;
+  --gk-surface: #0a0a0a;
+  --gk-subtle: #171717;
+  --gk-fg: #e6e6e6;
+  --gk-fg-strong: #ffffff;
+  --gk-muted: #a2a2a2;
+  --gk-line: #252525;
+  --gk-hairline: color-mix(in srgb, var(--gk-fg) 10%, transparent);
+  --gk-faint: color-mix(in srgb, var(--gk-fg) 5%, transparent);
+
+  --gk-purple: #b670f8;
+  --gk-lime: #bef264;
+  --gk-cyan: #22d3ee;
+  --gk-danger: #ef4444;
+
+  /* Branding overrideável por tenant (padrão = roxo neon do mmlo/GateKey) */
+  --gk-brand-color: var(--gk-purple);
+  --gk-accent: var(--gk-lime);
+  --gk-accent-2: var(--gk-cyan);
+  --gk-hud-color: var(--gk-brand-color);
+
+  --gk-font-sans: "Chakra Petch", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --gk-font-mono: "Chakra Petch", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--gk-bg);
+    color: var(--gk-fg);
+    font-family: var(--gk-font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--gk-brand-color) 30%, transparent);
+    color: var(--gk-fg-strong);
+  }
+
+  code,
+  pre {
+    font-family: var(--gk-font-mono);
+  }
+}
+
+/* Molduras HUD: cantos de mira neon (inspirado no tema cyberpunk do Rubrica) */
+.gk-hud {
+  position: relative;
+}
+
+.gk-hud::before,
+.gk-hud::after {
+  content: "";
+  position: absolute;
+  width: 0.875rem;
+  height: 0.875rem;
+  pointer-events: none;
+  border: 0 solid var(--gk-hud-color);
+}
+
+.gk-hud::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+  border-top-left-radius: 0.75rem;
+}
+
+.gk-hud::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 2px 2px 0;
+  border-bottom-right-radius: 0.75rem;
+}
+
+/* Títulos no formato /* ... */ com delimitadores em destaque neon */
+.gk-title-comment::before {
+  content: "/* ";
+  color: var(--gk-accent);
+}
+
+.gk-title-comment::after {
+  content: " */";
+  color: var(--gk-accent);
+}
