@@ -1,0 +1,35 @@
+import { fail } from "./errors";
+
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "[::1]"]);
+
+/**
+ * Regras de redirect (RFC 8252 / OAuth 2.1): https em qualquer host; http só em
+ * loopback por IP literal (`localhost` não, ver RFC 8252 §8.3); sem fragmento.
+ */
+export function isLoopbackRedirect(uri: string): boolean {
+  try {
+    const u = new URL(uri);
+    return u.protocol === "http:" && LOOPBACK_HOSTS.has(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function assertRedirectUris(uris: string[], { required }: { required: boolean }) {
+  if (required && uris.length === 0) {
+    fail("INVALID_REDIRECT_URI", "Informe ao menos um redirect URI.");
+  }
+  for (const uri of uris) {
+    let u: URL;
+    try {
+      u = new URL(uri);
+    } catch {
+      fail("INVALID_REDIRECT_URI", `Redirect inválido: ${uri}`);
+    }
+    const ok =
+      !u.hash &&
+      !uri.includes("#") &&
+      (u.protocol === "https:" || (u.protocol === "http:" && LOOPBACK_HOSTS.has(u.hostname)));
+    if (!ok) fail("INVALID_REDIRECT_URI", `Redirect não permitido: ${uri}`);
+  }
+}
