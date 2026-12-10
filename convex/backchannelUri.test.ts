@@ -38,17 +38,27 @@ describe("clients.backchannelLogoutUri", () => {
     );
   });
 
-  test("http só vale em 127.0.0.1, localhost e [::1]", async () => {
+  test("recusa http, localhost e IPs privados/loopback/link-local/metadata (SSRF)", async () => {
     const { t, tenantId } = await setup();
-    for (const ok of ["http://127.0.0.1:3211/logout", "http://localhost:3211/logout"]) {
-      await t.mutation(internal.clients.create, {
-        actor: system,
-        tenantId,
-        ...spa,
-        backchannelLogoutUri: ok,
-      });
-    }
     for (const bad of [
+      "http://127.0.0.1:3211/logout",
+      "http://localhost:3211/logout",
+      "https://localhost/logout",
+      "https://sub.localhost/logout",
+      "https://127.0.0.1/logout",
+      "https://127.0.0.2/logout",
+      "https://10.0.0.1/logout",
+      "https://172.16.0.1/logout",
+      "https://172.31.255.254/logout",
+      "https://192.168.1.1/logout",
+      "https://169.254.169.254/latest/meta-data/",
+      "https://0.0.0.0/logout",
+      "https://[::1]/logout",
+      "https://[fc00::1]/logout",
+      "https://[fd12:3456::1]/logout",
+      "https://[fe80::1]/logout",
+      "https://[::ffff:127.0.0.1]/logout",
+      "https://[::ffff:169.254.169.254]/logout",
       "http://app.example.com/logout",
       "ftp://app.example.com/logout",
       "not a url",

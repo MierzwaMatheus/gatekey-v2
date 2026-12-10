@@ -169,7 +169,8 @@ describe("back-channel logout: entrega", () => {
     expect(text).not.toContain("secret=abc");
     expect(text).not.toContain("logout_token");
     expect(text).not.toContain("eyJ");
-    expect(entry!.details).toMatchObject({ attempt: 1, status: 204 });
+    expect(entry!.details).toMatchObject({ attempt: 1, outcome: "ok" });
+    expect("status" in (entry!.details as Record<string, unknown>)).toBe(false);
   });
 
   test("tenta 3 vezes com espera crescente e registra cada falha", async () => {
@@ -186,6 +187,9 @@ describe("back-channel logout: entrega", () => {
     expect(failed).toHaveLength(2);
     expect(failed.map((f) => (f.details as { attempt: number }).attempt)).toEqual([1, 2]);
     expect(failed.every((f) => (f.details as { final: boolean }).final === false)).toBe(true);
+    expect(failed.every((f) => (f.details as { outcome: string }).outcome === "failed")).toBe(true);
+    expect(failed.every((f) => !("status" in (f.details as Record<string, unknown>)))).toBe(true);
+    expect(failed.every((f) => !("error" in (f.details as Record<string, unknown>)))).toBe(true);
     expect(await audit(t, "backchannel.sent")).toHaveLength(1);
     // Cada tentativa assina um token novo (exp curto): jti diferente.
     const jtis = calls.map(
