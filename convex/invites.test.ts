@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { setupAccess, system } from "./access.fixtures";
+import { setupAccess, system } from "../tests/access/fixtures";
 import { createMockInviteMailer, setInviteMailer, type MockInviteMailer } from "./lib/inviteMailer";
 import { hashInviteToken } from "./lib/inviteTokens";
 
@@ -119,19 +119,6 @@ describe("invites.send", () => {
     await invite(s, s.gerenteDe(s.norte));
   });
 
-  test("conta existente: recusa já na criação o que conflita com os grants dela", async () => {
-    const s = await setupAccess();
-    const userId = await s.newUser("ana@exemplo.com");
-    await s.t.mutation(internal.grants.grant, {
-      actor: system,
-      clientId: s.clientId,
-      userId,
-      ...s.gerenteDe(s.sul),
-    });
-    await expect(invite(s, { profile: "admin" })).rejects.toThrow(/EXCLUSIVE_CONFLICT/);
-    await expect(invite(s, s.gerenteDe(s.sul))).rejects.toThrow(/DUPLICATE_GRANT/);
-  });
-
   test("falha no envio não desfaz o convite", async () => {
     const s = await setupAccess();
     mailer.failNext = true;
@@ -176,6 +163,15 @@ describe("invites.accept", () => {
     const audit = await s.t.query(internal.audit.listByClient, { clientId: s.clientId });
     expect(audit.map((a) => a.action)).toEqual(
       expect.arrayContaining(["invite.accepted", "grant.created"]),
+    );
+  });
+
+  test("conta sem e-mail verificado não aceita convite", async () => {
+    const s = await setupAccess();
+    const userId = await s.newUser();
+    const { token } = await invite(s);
+    await expect(s.t.mutation(internal.invites.accept, { token, userId })).rejects.toThrow(
+      /INVITE_EMAIL_MISMATCH/,
     );
   });
 

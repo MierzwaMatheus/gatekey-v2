@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { setupAccess, system } from "./access.fixtures";
+import { setupAccess, system } from "../tests/access/fixtures";
 
 describe("grants.listUsersByClient", () => {
   test("lista cada usuário com acesso uma vez, com os grants, paginado", async () => {

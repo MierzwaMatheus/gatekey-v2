@@ -1,10 +1,11 @@
 // Cenário comum aos testes de acesso (convites, signupMode, consultas).
-// Dois pontos no nome: fica fora do bundle do Convex.
-import { convexTest } from "convex-test";
-import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import schema from "./schema";
-import { modules } from "./test.setup";
+// Contas com e-mail são criadas pelo fluxo real do Convex Auth (cadastro + verificação),
+// porque o e-mail só existe no componente depois de verificado.
+import { api, internal } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
+import { createAuthTest, extractEmailCode, sentEmails } from "../auth/setup";
+
+const PASSWORD = "correct-horse-battery-staple-42!";
 
 export const system = { type: "system" as const };
 
@@ -30,7 +31,7 @@ export async function setupAccess(
     withSchema?: boolean;
   } = {},
 ) {
-  const t = convexTest(schema, modules);
+  const { root, client: t } = createAuthTest();
   const tenantId = await t.mutation(internal.tenants.create, {
     actor: system,
     slug: "mmlo",
@@ -61,7 +62,24 @@ export async function setupAccess(
       ...accessSchemaFixture,
     });
   }
-  const newUser = (email?: string) => t.run((ctx) => ctx.db.insert("users", { email }));
+  /** Conta com o e-mail verificado; sem e-mail, só a linha em `users`. */
+  const newUser = async (email?: string): Promise<Id<"users">> => {
+    if (email === undefined) {
+      return await t.run((ctx) => ctx.db.insert("users", { createdAt: Date.now() }));
+    }
+    const signUp = await t.mutation(api.auth.signUpWithEmailPassword, {
+      email,
+      password: PASSWORD,
+    });
+    if (!signUp.success) throw new Error(`cadastro falhou: ${email}`);
+    const mails = (await sentEmails(root)).filter((m) => m.to.includes(email));
+    const done = await t.mutation(api.auth.completeSignUpWithEmailPassword, {
+      emailCode: extractEmailCode(mails[mails.length - 1]!),
+      browserSecret: signUp.browserSecret,
+    });
+    if (done.status !== "complete") throw new Error(`verificação falhou: ${email}`);
+    return done.tokens.userId as Id<"users">;
+  };
   const gerenteDe = (entityId: Id<"entities">) => ({
     profile: "gerente",
     dimensions: [{ dimension: "regional", entityId }],

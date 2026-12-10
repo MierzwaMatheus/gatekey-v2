@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { setupAccess, system } from "./access.fixtures";
+import { setupAccess, system } from "../tests/access/fixtures";
 
 type Ctx = Awaited<ReturnType<typeof setupAccess>>;
 
