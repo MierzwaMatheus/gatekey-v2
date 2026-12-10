@@ -4,9 +4,15 @@ import { v } from "convex/values";
 import { components } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  hasActiveTotp,
+  initialMfaStatus,
+  loadUserMfaPolicy,
+  type SessionMfaStatus,
+} from "./lib/mfaPolicy";
 
 export type GateKeyAuthMethod = "emailPassword" | "emailPasskey";
-export type MfaStatus = "pending" | "verified" | "not_required";
+export type MfaStatus = SessionMfaStatus;
 
 export type AuthSessionInfo = {
   sessionId: string;
@@ -37,23 +43,24 @@ export function extractSessionIdFromJwt(accessToken: string): string {
 }
 
 /**
- * Ponto de extensão de política de MFA (T6).
+ * Política de MFA da sessão nova (T6, decisão #5):
  *
- * - Login por passkey (`emailPasskey`) SEMPRE dispensa MFA (decisão #5).
- * - Login por senha (`emailPassword`) consulta se MFA é exigido para o usuário.
- *
- * Na tarefa T6, este helper deve ser estendido para avaliar também o enrollment
- * TOTP do usuário e a política do tenant / super admin.
+ * - Login por passkey (`emailPasskey`) SEMPRE dispensa MFA.
+ * - Login por senha: vale a política mais restrita entre os tenants do usuário
+ *   (membro ou com grant); super admin e `users.mfaRequired` obrigam.
+ *   Com TOTP ativo → `pending` (desafio); obrigatório e sem TOTP →
+ *   `enroll_required` (a sessão só pode cadastrar o TOTP).
  */
 export async function evaluateMfaRequirement(
   db: GenericDatabaseReader<DataModel>,
   args: { userId: Id<"users">; authMethod: GateKeyAuthMethod },
-): Promise<boolean> {
+): Promise<MfaStatus> {
   if (args.authMethod === "emailPasskey") {
-    return false;
+    return "not_required";
   }
-  const user = await db.get("users", args.userId);
-  return user?.mfaRequired === true;
+  const policy = await loadUserMfaPolicy(db, args.userId);
+  const hasTotp = await hasActiveTotp(db, args.userId);
+  return initialMfaStatus({ authMethod: args.authMethod, policy, hasTotp });
 }
 
 type TokenBundleLike = {
@@ -107,7 +114,7 @@ export function withSessionTracking(core: AuthCore<"users">): AuthCore<"users"> 
               const recordSession = async (accessToken: string, userIdStr: string) => {
                 const userId = userIdStr as Id<"users">;
                 const sessionId = extractSessionIdFromJwt(accessToken);
-                const requiresMfa = await evaluateMfaRequirement(ctx.db, {
+                const mfaStatus = await evaluateMfaRequirement(ctx.db, {
                   userId,
                   authMethod,
                 });
@@ -115,7 +122,7 @@ export function withSessionTracking(core: AuthCore<"users">): AuthCore<"users"> 
                   sessionId,
                   userId,
                   authMethod,
-                  mfaStatus: requiresMfa ? "pending" : "not_required",
+                  mfaStatus,
                   createdAt: Date.now(),
                 });
               };
@@ -183,7 +190,8 @@ export async function getAuthSession(ctx: {
     userId,
     authMethod,
     mfaStatus,
-    mfaPending: mfaStatus === "pending",
+    // `enroll_required` também bloqueia: a sessão só pode cadastrar o TOTP.
+    mfaPending: mfaStatus === "pending" || mfaStatus === "enroll_required",
   };
 }
 
