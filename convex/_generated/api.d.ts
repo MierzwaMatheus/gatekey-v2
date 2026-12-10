@@ -8,8 +8,10 @@
  * @module
  */
 
+import type * as access from "../access.js";
 import type * as accessSchema from "../accessSchema.js";
 import type * as audit from "../audit.js";
+import type * as clientAccess from "../clientAccess.js";
 import type * as clients from "../clients.js";
 import type * as crons from "../crons.js";
 import type * as entities from "../entities.js";
@@ -49,8 +51,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  access: typeof access;
   accessSchema: typeof accessSchema;
   audit: typeof audit;
+  clientAccess: typeof clientAccess;
   clients: typeof clients;
   crons: typeof crons;
   entities: typeof entities;

@@ -8,6 +8,7 @@ import {
 } from "./_generated/server";
 import { getAccessSchema } from "./accessSchema";
 import { recordAudit } from "./audit";
+import { markAccessApproved } from "./clientAccess";
 import { isSelfOrDescendant } from "./entities";
 import { CONFLICT_MESSAGES, findGrantConflict, type GrantConflict } from "./lib/accessSchemaRules";
 import { fail } from "./lib/errors";
@@ -161,6 +162,7 @@ export async function createGrant(
     ...grant,
   });
   const gv = await bumpGrantVersion(ctx, userId, client._id);
+  await markAccessApproved(ctx, client, userId, args.actor);
   await recordAudit(ctx, {
     actor: args.actor,
     action: "grant.created",
