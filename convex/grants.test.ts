@@ -401,3 +401,70 @@ describe("modificadores por perfil", () => {
     ).rejects.toThrow(/UNKNOWN_MODIFIER/);
   });
 });
+
+describe("grants.setForUserClient", () => {
+  const list = (t: Awaited<ReturnType<typeof setup>>["t"], userId: Id<"users">, clientId: Id<"clients">) =>
+    t.query(internal.grants.listForUserClient, { userId, clientId });
+
+  test("troca perfil exclusivo por outro numa só operação e sobe o gv uma vez", async () => {
+    const { t, clientId, userId, sul } = await setup();
+    await t.mutation(internal.grants.grant, { actor: system, clientId, userId, profile: "admin" });
+    const gvAntes = await t.query(internal.grants.getVersion, { userId, clientId });
+    await t.mutation(internal.grants.setForUserClient, {
+      actor: system,
+      clientId,
+      userId,
+      grants: [{ profile: "gerente", dimensions: [{ dimension: "regional", entityId: sul }] }],
+    });
+    const depois = await list(t, userId, clientId);
+    expect(depois.map((g) => g.profile)).toEqual(["gerente"]);
+    expect(await t.query(internal.grants.getVersion, { userId, clientId })).toBe(gvAntes + 1);
+  });
+
+  test("mantém o grant que não mudou e acrescenta o novo", async () => {
+    const { t, clientId, userId, sul, norte } = await setup();
+    const g1 = await t.mutation(internal.grants.grant, {
+      actor: system,
+      clientId,
+      userId,
+      profile: "gerente",
+      dimensions: [{ dimension: "regional", entityId: sul }],
+    });
+    await t.mutation(internal.grants.setForUserClient, {
+      actor: system,
+      clientId,
+      userId,
+      grants: [
+        { profile: "gerente", dimensions: [{ dimension: "regional", entityId: sul }] },
+        { profile: "gerente", dimensions: [{ dimension: "regional", entityId: norte }] },
+      ],
+    });
+    const depois = await list(t, userId, clientId);
+    expect(depois).toHaveLength(2);
+    expect(depois.some((g) => g._id === g1)).toBe(true);
+  });
+
+  test("lista vazia revoga tudo", async () => {
+    const { t, clientId, userId } = await setup();
+    await t.mutation(internal.grants.grant, { actor: system, clientId, userId, profile: "admin" });
+    await t.mutation(internal.grants.setForUserClient, { actor: system, clientId, userId, grants: [] });
+    expect(await list(t, userId, clientId)).toHaveLength(0);
+  });
+
+  test("conjunto com conflito é recusado e nada muda", async () => {
+    const { t, clientId, userId, sul } = await setup();
+    await t.mutation(internal.grants.grant, { actor: system, clientId, userId, profile: "admin" });
+    await expect(
+      t.mutation(internal.grants.setForUserClient, {
+        actor: system,
+        clientId,
+        userId,
+        grants: [
+          { profile: "admin" },
+          { profile: "gerente", dimensions: [{ dimension: "regional", entityId: sul }] },
+        ],
+      }),
+    ).rejects.toThrow(/EXCLUSIVE_CONFLICT/);
+    expect((await list(t, userId, clientId)).map((g) => g.profile)).toEqual(["admin"]);
+  });
+});
