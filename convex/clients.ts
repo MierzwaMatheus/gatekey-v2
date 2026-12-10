@@ -1,6 +1,8 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
+import { getAccessSchema } from "./accessSchema";
 import { recordAudit } from "./audit";
+import { isExclusiveProfile } from "./lib/accessSchemaRules";
 import { generateClientId } from "./lib/clientIds";
 import { fail } from "./lib/errors";
 import { assertMappers } from "./lib/mappers";
@@ -120,6 +122,125 @@ export const listByTenant = internalQuery({
       .query("clients")
       .withIndex("by_tenant", (q) => q.eq("tenantId", tenantId))
       .take(500),
+});
+
+export const getById = internalQuery({
+  args: { clientId: v.id("clients") },
+  handler: async (ctx, { clientId }) => await ctx.db.get("clients", clientId),
+});
+
+export const update = internalMutation({
+  args: {
+    actor,
+    clientId: v.id("clients"),
+    name: v.optional(v.string()),
+    redirectUris: v.optional(v.array(v.string())),
+    postLogoutRedirectUris: v.optional(v.array(v.string())),
+    signupMode: v.optional(signupMode),
+    defaultProfile: v.optional(v.union(v.string(), v.null())),
+    userPrefsMode: v.optional(userPrefsMode),
+    session: v.optional(clientSessionConfig),
+    mappers: v.optional(v.array(mapper)),
+    branding: v.optional(branding),
+    disabled: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const client = await ctx.db.get("clients", args.clientId);
+    if (!client) fail("NOT_FOUND", "Client não existe.");
+    const tenant = await ctx.db.get("tenants", client.tenantId);
+    if (!tenant) fail("NOT_FOUND", "Tenant não existe.");
+
+    const patch: Partial<typeof client> = {};
+    if (args.name !== undefined) patch.name = args.name;
+    if (args.redirectUris !== undefined) {
+      assertRedirectUris(args.redirectUris, { required: true });
+      patch.redirectUris = args.redirectUris;
+    }
+    if (args.postLogoutRedirectUris !== undefined) {
+      assertRedirectUris(args.postLogoutRedirectUris, { required: false });
+      patch.postLogoutRedirectUris = args.postLogoutRedirectUris;
+    }
+    const nextSignupMode = args.signupMode ?? client.signupMode;
+    if (args.signupMode !== undefined) {
+      patch.signupMode = args.signupMode;
+      if (args.signupMode === "invite" && args.defaultProfile === undefined) {
+        patch.defaultProfile = undefined;
+      }
+    }
+    const nextDefaultProfile =
+      args.defaultProfile === null
+        ? undefined
+        : args.defaultProfile !== undefined
+          ? args.defaultProfile
+          : patch.defaultProfile !== undefined
+            ? patch.defaultProfile
+            : client.defaultProfile;
+    if (args.defaultProfile !== undefined) {
+      patch.defaultProfile = nextDefaultProfile;
+    }
+    if (nextDefaultProfile !== undefined && nextSignupMode !== "open") {
+      fail("INVALID_DEFAULT_PROFILE", "defaultProfile só vale com signupMode open.");
+    }
+    if (nextDefaultProfile !== undefined) {
+      const schema = await getAccessSchema(ctx, client._id);
+      if (schema) {
+        const p = schema.profiles.find((x) => x.key === nextDefaultProfile);
+        if (!p || !isExclusiveProfile(p)) {
+          fail(
+            "INVALID_DEFAULT_PROFILE",
+            `defaultProfile "${nextDefaultProfile}" precisa existir e não ter dimensões.`,
+          );
+        }
+      }
+    }
+    if (args.userPrefsMode !== undefined) patch.userPrefsMode = args.userPrefsMode;
+    if (args.session !== undefined) {
+      resolveSession(tenant.sessionDefaults, args.session);
+      patch.session = args.session;
+    }
+    if (args.mappers !== undefined) {
+      assertMappers(args.mappers);
+      patch.mappers = args.mappers;
+    }
+    if (args.branding !== undefined) patch.branding = args.branding;
+    if (args.disabled !== undefined) patch.disabled = args.disabled;
+
+    await ctx.db.patch("clients", client._id, patch);
+    await recordAudit(ctx, {
+      actor: args.actor,
+      action: "client.updated",
+      target: { type: "client", id: client._id },
+      tenantId: client.tenantId,
+      clientId: client._id,
+      details: { clientId: client.clientId },
+    });
+    return client._id;
+  },
+});
+
+export const rotateSecret = internalMutation({
+  args: {
+    actor,
+    clientId: v.id("clients"),
+    secretHash: v.string(),
+  },
+  handler: async (ctx, { actor, clientId, secretHash }) => {
+    const client = await ctx.db.get("clients", clientId);
+    if (!client) fail("NOT_FOUND", "Client não existe.");
+    if (client.type !== "confidential") {
+      fail("SECRET_NOT_ALLOWED", "Client público (SPA) não tem secret.");
+    }
+    await ctx.db.patch("clients", clientId, { secretHash });
+    await recordAudit(ctx, {
+      actor,
+      action: "client.secret_rotated",
+      target: { type: "client", id: clientId },
+      tenantId: client.tenantId,
+      clientId,
+      details: { clientId: client.clientId },
+    });
+    return clientId;
+  },
 });
 
 /** Sessão efetiva do client: padrão do tenant + sobrescrita do client. */

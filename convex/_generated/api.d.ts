@@ -11,6 +11,7 @@
 import type * as access from "../access.js";
 import type * as accessSchema from "../accessSchema.js";
 import type * as admin_auth from "../admin/auth.js";
+import type * as admin_clients from "../admin/clients.js";
 import type * as admin_tenants from "../admin/tenants.js";
 import type * as audit from "../audit.js";
 import type * as auth from "../auth.js";
@@ -65,6 +66,7 @@ declare const fullApi: ApiFromModules<{
   access: typeof access;
   accessSchema: typeof accessSchema;
   "admin/auth": typeof admin_auth;
+  "admin/clients": typeof admin_clients;
   "admin/tenants": typeof admin_tenants;
   audit: typeof audit;
   auth: typeof auth;
