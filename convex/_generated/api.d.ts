@@ -8,29 +8,37 @@
  * @module
  */
 
+import type * as access from "../access.js";
 import type * as accessSchema from "../accessSchema.js";
 import type * as audit from "../audit.js";
 import type * as auth from "../auth.js";
 import type * as authPasskey from "../authPasskey.js";
 import type * as authSession from "../authSession.js";
+import type * as clientAccess from "../clientAccess.js";
 import type * as clients from "../clients.js";
 import type * as crons from "../crons.js";
 import type * as entities from "../entities.js";
 import type * as grants from "../grants.js";
 import type * as health from "../health.js";
+import type * as invites from "../invites.js";
 import type * as keyring_actions from "../keyring/actions.js";
 import type * as keyring_crypto from "../keyring/crypto.js";
 import type * as keyring_policy from "../keyring/policy.js";
 import type * as keyring_store from "../keyring/store.js";
 import type * as lib_accessSchemaRules from "../lib/accessSchemaRules.js";
 import type * as lib_auditRetention from "../lib/auditRetention.js";
+import type * as lib_clientIds from "../lib/clientIds.js";
 import type * as lib_clientSecret from "../lib/clientSecret.js";
+import type * as lib_emails from "../lib/emails.js";
 import type * as lib_errors from "../lib/errors.js";
+import type * as lib_inviteMailer from "../lib/inviteMailer.js";
+import type * as lib_inviteTokens from "../lib/inviteTokens.js";
 import type * as lib_keys from "../lib/keys.js";
 import type * as lib_mappers from "../lib/mappers.js";
 import type * as lib_rateLimitConfig from "../lib/rateLimitConfig.js";
 import type * as lib_redirectUris from "../lib/redirectUris.js";
 import type * as lib_session from "../lib/session.js";
+import type * as lib_userEmails from "../lib/userEmails.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as rateLimit from "../rateLimit.js";
 import type * as schema_access from "../schema/access.js";
@@ -52,29 +60,37 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  access: typeof access;
   accessSchema: typeof accessSchema;
   audit: typeof audit;
   auth: typeof auth;
   authPasskey: typeof authPasskey;
   authSession: typeof authSession;
+  clientAccess: typeof clientAccess;
   clients: typeof clients;
   crons: typeof crons;
   entities: typeof entities;
   grants: typeof grants;
   health: typeof health;
+  invites: typeof invites;
   "keyring/actions": typeof keyring_actions;
   "keyring/crypto": typeof keyring_crypto;
   "keyring/policy": typeof keyring_policy;
   "keyring/store": typeof keyring_store;
   "lib/accessSchemaRules": typeof lib_accessSchemaRules;
   "lib/auditRetention": typeof lib_auditRetention;
+  "lib/clientIds": typeof lib_clientIds;
   "lib/clientSecret": typeof lib_clientSecret;
+  "lib/emails": typeof lib_emails;
   "lib/errors": typeof lib_errors;
+  "lib/inviteMailer": typeof lib_inviteMailer;
+  "lib/inviteTokens": typeof lib_inviteTokens;
   "lib/keys": typeof lib_keys;
   "lib/mappers": typeof lib_mappers;
   "lib/rateLimitConfig": typeof lib_rateLimitConfig;
   "lib/redirectUris": typeof lib_redirectUris;
   "lib/session": typeof lib_session;
+  "lib/userEmails": typeof lib_userEmails;
   "lib/validators": typeof lib_validators;
   rateLimit: typeof rateLimit;
   "schema/access": typeof schema_access;

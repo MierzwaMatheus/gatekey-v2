@@ -41,7 +41,6 @@ async function setup() {
   const clientId = await t.mutation(internal.clients.create, {
     actor: system,
     tenantId,
-    clientId: "vendas",
     name: "Vendas",
     type: "public",
     redirectUris: ["https://vendas.test/cb"],
@@ -234,7 +233,6 @@ describe("grants.grant", () => {
     const bare = await t.mutation(internal.clients.create, {
       actor: system,
       tenantId,
-      clientId: "cru",
       name: "Cru",
       type: "public",
       redirectUris: ["https://cru.test/cb"],

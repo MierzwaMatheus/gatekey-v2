@@ -105,7 +105,7 @@ async function assertGrantsStillFit(
   const modifiers = new Set(input.modifiers.map((m) => m.key));
   const grants = await ctx.db
     .query("grants")
-    .withIndex("by_client", (q) => q.eq("clientId", clientId))
+    .withIndex("by_client_user", (q) => q.eq("clientId", clientId))
     .collect();
   for (const g of grants) {
     const p = profiles.get(g.profile);

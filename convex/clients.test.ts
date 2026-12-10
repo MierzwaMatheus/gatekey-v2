@@ -17,7 +17,6 @@ async function setup() {
 }
 
 const spa = {
-  clientId: "tucano-web",
   name: "Tucano",
   type: "public" as const,
   redirectUris: ["https://tucano.mmlo.com.br/callback"],
@@ -27,8 +26,8 @@ describe("clients.create", () => {
   test("cria SPA pública com padrões", async () => {
     const { t, tenantId } = await setup();
     const id = await t.mutation(internal.clients.create, { actor: system, tenantId, ...spa });
-    const client = await t.query(internal.clients.getByClientId, { clientId: "tucano-web" });
-    expect(client?._id).toBe(id);
+    const client = await t.run((ctx) => ctx.db.get("clients", id));
+    expect(client?.name).toBe("Tucano");
     expect(client).toMatchObject({
       tenantId,
       type: "public",
@@ -77,24 +76,25 @@ describe("clients.create", () => {
     ).rejects.toThrow(/INVALID_REDIRECT_URI/);
   });
 
-  test("clientId é único no GateKey inteiro", async () => {
+  test("gera clientId gk_ + 20 base62, único, com o nome só como rótulo", async () => {
     const { t, tenantId } = await setup();
     const other = await t.mutation(internal.tenants.create, {
       actor: system,
       slug: "outro",
       name: "outro",
     });
-    await t.mutation(internal.clients.create, { actor: system, tenantId, ...spa });
-    await expect(
-      t.mutation(internal.clients.create, { actor: system, tenantId: other, ...spa }),
-    ).rejects.toThrow(/CLIENT_ID_TAKEN/);
-  });
-
-  test("recusa clientId fora do formato", async () => {
-    const { t, tenantId } = await setup();
-    await expect(
-      t.mutation(internal.clients.create, { actor: system, tenantId, ...spa, clientId: "Tu cano" }),
-    ).rejects.toThrow(/INVALID_CLIENT_ID/);
+    const a = await t.mutation(internal.clients.create, { actor: system, tenantId, ...spa });
+    const b = await t.mutation(internal.clients.create, { actor: system, tenantId: other, ...spa });
+    const [ca, cb] = await t.run(async (ctx) => [
+      await ctx.db.get("clients", a),
+      await ctx.db.get("clients", b),
+    ]);
+    expect(ca?.clientId).toMatch(/^gk_[0-9A-Za-z]{20}$/);
+    expect(cb?.clientId).toMatch(/^gk_[0-9A-Za-z]{20}$/);
+    expect(ca?.clientId).not.toBe(cb?.clientId);
+    expect(ca?.name).toBe(cb?.name);
+    const found = await t.query(internal.clients.getByClientId, { clientId: ca!.clientId });
+    expect(found?._id).toBe(a);
   });
 
   test("confidencial exige secretHash e pública recusa", async () => {
@@ -180,8 +180,13 @@ describe("clients.create", () => {
       { kind: "block" as const, block: "roles" as const, enabled: false },
       { kind: "userAttribute" as const, claim: "empresa", path: "empresa.nome" },
     ];
-    await t.mutation(internal.clients.create, { actor: system, tenantId, ...spa, mappers });
-    const client = await t.query(internal.clients.getByClientId, { clientId: spa.clientId });
+    const id = await t.mutation(internal.clients.create, {
+      actor: system,
+      tenantId,
+      ...spa,
+      mappers,
+    });
+    const client = await t.run((ctx) => ctx.db.get("clients", id));
     expect(client?.mappers).toEqual(mappers);
   });
 

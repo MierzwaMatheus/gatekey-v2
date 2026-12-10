@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { actor } from "../lib/validators";
 
 /** Valor de dimensão num grant ou convite: uma entidade por dimensão. */
 export const dimensionValue = v.object({
@@ -68,7 +69,7 @@ export const accessTables = {
     dimensions: v.array(dimensionValue),
   })
     .index("by_user_client", ["userId", "clientId"])
-    .index("by_client", ["clientId"])
+    .index("by_client_user", ["clientId", "userId"])
     .index("by_user", ["userId"]),
 
   /** Versão dos grants de um usuário num client: claim `gv` do token. */
@@ -77,6 +78,24 @@ export const accessTables = {
     clientId: v.id("clients"),
     gv: v.number(),
   }).index("by_user_client", ["userId", "clientId"]),
+
+  /**
+   * Situação do usuário no client (#6): pendente (cadastro `open` sem defaultProfile
+   * esperando o admin), aprovado (já recebeu grant alguma vez) ou recusado.
+   * Aprovado sem grant = acesso revogado: o cadastro aberto não concede de novo.
+   */
+  clientAccess: defineTable({
+    tenantId: v.id("tenants"),
+    clientId: v.id("clients"),
+    userId: v.id("users"),
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    requestedAt: v.optional(v.number()),
+    decidedAt: v.optional(v.number()),
+    decidedBy: v.optional(actor),
+    reason: v.optional(v.string()),
+  })
+    .index("by_user_client", ["userId", "clientId"])
+    .index("by_client_status", ["clientId", "status"]),
 
   /**
    * Convites (#6). Ao aceitar: se a conta já existe, só vira grant; se não, a conta
@@ -106,5 +125,7 @@ export const accessTables = {
   })
     .index("by_tokenHash", ["tokenHash"])
     .index("by_client_email", ["clientId", "email"])
-    .index("by_email_status", ["email", "status"]),
+    .index("by_email_status", ["email", "status"])
+    .index("by_client_status_expiresAt", ["clientId", "status", "expiresAt"])
+    .index("by_status_expiresAt", ["status", "expiresAt"]),
 };

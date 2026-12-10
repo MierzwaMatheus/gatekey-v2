@@ -88,7 +88,6 @@ describe("audit.search", () => {
     const clientId = await t.mutation(internal.clients.create, {
       actor: system,
       tenantId,
-      clientId: "web",
       name: "Web",
       type: "public",
       redirectUris: ["https://app.example.com/cb"],
