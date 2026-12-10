@@ -55,9 +55,12 @@ describe("estado inicial de MFA da sessão", () => {
     }
   });
 
-  test("senha com política desligada não pede MFA", () => {
-    expect(initialMfaStatus({ authMethod: "emailPassword", policy: "off", hasTotp: true })).toBe(
+  test("senha com política desligada: sem TOTP não pede MFA, com TOTP confirmado pede sempre", () => {
+    expect(initialMfaStatus({ authMethod: "emailPassword", policy: "off", hasTotp: false })).toBe(
       "not_required",
+    );
+    expect(initialMfaStatus({ authMethod: "emailPassword", policy: "off", hasTotp: true })).toBe(
+      "pending",
     );
   });
 
