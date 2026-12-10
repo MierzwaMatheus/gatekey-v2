@@ -54,7 +54,7 @@ describe("accessSchemaBuilder", () => {
     expect(res.valid).toBe(false);
     expect(res.dimensions[0]?.some((m) => /ciclo/i.test(m))).toBe(true);
     expect(res.profiles[0]?.some((m) => /depende de "regional"/i.test(m))).toBe(true);
-    expect(res.profiles[0]?.some((m) => /múltiplas/i.test(m))).toBe(true);
+    expect(res.profiles[0]?.some((m) => /não está no perfil/i.test(m))).toBe(true);
     expect(res.profiles[0]?.some((m) => /inexistente/i.test(m))).toBe(true);
     expect(res.modifiers[0]?.some((m) => /si mesmo/i.test(m))).toBe(true);
   });

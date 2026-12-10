@@ -26,6 +26,18 @@ vi.mock("convex/react", () => ({
           },
         ];
       }
+      if (args.type === "empresa") {
+        return [
+          { _id: "emp_a", name: "Empresa A", type: "empresa" },
+          { _id: "emp_b", name: "Empresa B", type: "empresa" },
+        ];
+      }
+      if (args.type === "area") {
+        return [
+          { _id: "area_a1", name: "Financeiro A", type: "area", parentId: "emp_a" },
+          { _id: "area_b1", name: "RH B", type: "area", parentId: "emp_b" },
+        ];
+      }
     }
     return [];
   },
@@ -36,6 +48,40 @@ afterEach(() => {
 });
 
 describe("AccessSchemaPreview", () => {
+  it("abre um seletor de dimensão dependente para cada entidade pai selecionada", () => {
+    render(
+      <AccessSchemaPreview
+        tenantId={TENANT_ID}
+        clientId="intable"
+        draft={{
+          dimensions: [
+            { key: "empresa", name: "Empresa", entityType: "empresa", dependsOn: "" },
+            { key: "area", name: "Área", entityType: "area", dependsOn: "empresa" },
+          ],
+          profiles: [
+            {
+              key: "gestor",
+              name: "Gestor",
+              description: "",
+              dimensions: ["empresa", "area"],
+              multiple: ["empresa", "area"],
+              defaultScopes: [],
+            },
+          ],
+          scopes: [],
+          modifiers: [],
+        }}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText("Empresa B"));
+
+    expect(screen.getByText(/área · empresa a/i)).toBeInTheDocument();
+    expect(screen.getByText(/área · empresa b/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("Financeiro A")).toBeInTheDocument();
+    expect(screen.getByLabelText("RH B")).toBeInTheDocument();
+  });
+
   it("simula concessão de acesso e atualiza o preview do Token JWT em tempo real", () => {
     render(
       <AccessSchemaPreview
