@@ -240,6 +240,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         session: v.optional(clientSessionConfig),
         mappers: v.optional(v.array(mapper)),
         branding: v.optional(branding),
+        /** Escopos da Management API que o app pode pedir (só client confidential). */
+        managementScopes: v.optional(v.array(v.string())),
       },
       scope: "admin:write",
       handler: async (ctx, args, user) => {
@@ -267,7 +269,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 
     clients_update: tool({
       description:
-        "Atualiza configurações de um client (nome, ID público, redirectUris, signupMode, defaultProfile, sessão, mappers, branding, backchannelLogoutUri ou disabled).",
+        "Atualiza configurações de um client (nome, ID público, redirectUris, signupMode, defaultProfile, sessão, mappers, branding, backchannelLogoutUri, managementScopes ou disabled).",
       args: {
         clientId: v.id("clients"),
         name: v.optional(v.string()),
@@ -286,6 +288,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         mappers: v.optional(v.array(mapper)),
         branding: v.optional(branding),
         disabled: v.optional(v.boolean()),
+        /** Troca os escopos da Management API que o app pode pedir. */
+        managementScopes: v.optional(v.array(v.string())),
       },
       scope: "admin:write",
       handler: async (ctx, args, user) => ({
