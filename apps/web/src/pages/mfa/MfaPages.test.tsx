@@ -91,7 +91,9 @@ describe("MfaEnrollPage", () => {
       });
 
     render(
-      <MemoryRouter initialEntries={[{ pathname: "/mfa/cadastrar", state: { from: "/admin/clients" } }]}>
+      <MemoryRouter
+        initialEntries={[{ pathname: "/mfa/cadastrar", state: { from: "/admin/clients" } }]}
+      >
         <Routes>
           <Route path="/mfa/cadastrar" element={<MfaEnrollPage />} />
         </Routes>

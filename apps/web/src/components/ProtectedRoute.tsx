@@ -18,7 +18,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!isAuthenticated || session === null) {
+  if (!isAuthenticated || !session) {
     return <Navigate to="/admin/entrar" state={{ from: fullPath }} replace />;
   }
 

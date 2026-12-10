@@ -120,9 +120,7 @@ describe("convex/account/sessions", () => {
     const remaining = await t.withIdentity(alice2Identity).query(api.account.sessions.list, {});
     expect(remaining).toHaveLength(1);
     expect(remaining[0]!.isCurrent).toBe(true);
-    expect(
-      await t.withIdentity(alice1.identity).query(api.auth.isAuthenticated, {}),
-    ).toBe(false);
+    expect(await t.withIdentity(alice1.identity).query(api.auth.isAuthenticated, {})).toBe(false);
   });
 
   test("signOutAll revokes all active sessions of the user", async () => {
@@ -135,14 +133,12 @@ describe("convex/account/sessions", () => {
     if (aliceSignIn2.status !== "complete") throw new Error("alice second signIn failed");
     const alice2Identity = sessionIdentity(aliceSignIn2.tokens);
 
-    const count = await t.withIdentity(alice2Identity).mutation(api.account.sessions.signOutAll, {});
+    const count = await t
+      .withIdentity(alice2Identity)
+      .mutation(api.account.sessions.signOutAll, {});
     expect(count).toBe(2);
 
-    expect(
-      await t.withIdentity(alice1.identity).query(api.auth.isAuthenticated, {}),
-    ).toBe(false);
-    expect(
-      await t.withIdentity(alice2Identity).query(api.auth.isAuthenticated, {}),
-    ).toBe(false);
+    expect(await t.withIdentity(alice1.identity).query(api.auth.isAuthenticated, {})).toBe(false);
+    expect(await t.withIdentity(alice2Identity).query(api.auth.isAuthenticated, {})).toBe(false);
   });
 });

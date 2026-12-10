@@ -1,13 +1,5 @@
 import { useAuthActions } from "@convex-dev/auth/react";
-import {
-  Button,
-  GateKeyLogo,
-  HudPanel,
-  Input,
-  Label,
-  MmloLogo,
-  SectionTitle,
-} from "@gatekey/ui";
+import { Button, GateKeyLogo, HudPanel, Input, Label, MmloLogo, SectionTitle } from "@gatekey/ui";
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import {
   ArrowLeft,
@@ -93,7 +85,10 @@ function PasswordSection() {
 
   return (
     <HudPanel className="grid gap-4 p-6">
-      <SectionTitle title="Alterar senha" subtitle="Atualize sua senha de acesso por e-mail." />
+      <div className="grid gap-1">
+        <SectionTitle>Alterar senha</SectionTitle>
+        <p className="text-xs text-gk-muted">Atualize sua senha de acesso por e-mail.</p>
+      </div>
 
       <form onSubmit={handleSubmit} className="grid gap-4">
         <div className="grid gap-1.5">
@@ -228,10 +223,12 @@ function PasskeysSection({ enabled }: { enabled: boolean }) {
 
   return (
     <HudPanel className="grid gap-4 p-6">
-      <SectionTitle
-        title="Passkeys"
-        subtitle="Login sem senha com biometria ou chave de segurança (dispensa MFA)."
-      />
+      <div className="grid gap-1">
+        <SectionTitle>Passkeys</SectionTitle>
+        <p className="text-xs text-gk-muted">
+          Login sem senha com biometria ou chave de segurança (dispensa MFA).
+        </p>
+      </div>
 
       <form onSubmit={handleAddPasskey} className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="grid flex-1 gap-1.5">
@@ -391,12 +388,12 @@ function MfaSection({ enabled }: { enabled: boolean }) {
 
   return (
     <HudPanel className="grid gap-4 p-6">
-      <SectionTitle
-        title="Verificação em duas etapas (MFA)"
-        subtitle="Autenticador TOTP e códigos de recuperação."
-      />
+      <div className="grid gap-1">
+        <SectionTitle>Verificação em duas etapas (MFA)</SectionTitle>
+        <p className="text-xs text-gk-muted">Autenticador TOTP e códigos de recuperação.</p>
+      </div>
 
-      {mfaStatus === undefined ? (
+      {!mfaStatus ? (
         <p className="text-xs text-gk-muted">Carregando estado do MFA...</p>
       ) : (
         <div className="grid gap-4">
@@ -589,10 +586,10 @@ function SessionsSection({ enabled }: { enabled: boolean }) {
   return (
     <HudPanel className="grid gap-4 p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <SectionTitle
-          title="Sessões ativas"
-          subtitle="Gerencie onde sua conta está conectada."
-        />
+        <div className="grid gap-1">
+          <SectionTitle>Sessões ativas</SectionTitle>
+          <p className="text-xs text-gk-muted">Gerencie onde sua conta está conectada.</p>
+        </div>
         <Button
           type="button"
           variant="outline"

@@ -29,11 +29,9 @@ describe("mfaHelpers", () => {
   });
 
   it("formats MFA_INVALID_CODE and MFA_ENROLLMENT_EXPIRED", () => {
-    expect(formatMfaError(new ConvexError({ code: "MFA_INVALID_CODE", message: "bad" }))).toEqual(
-      {
-        message: "Código inválido. Confira o aplicativo autenticador ou o código de recuperação.",
-      },
-    );
+    expect(formatMfaError(new ConvexError({ code: "MFA_INVALID_CODE", message: "bad" }))).toEqual({
+      message: "Código inválido. Confira o aplicativo autenticador ou o código de recuperação.",
+    });
     expect(
       formatMfaError(new ConvexError({ code: "MFA_ENROLLMENT_EXPIRED", message: "expired" })),
     ).toEqual({

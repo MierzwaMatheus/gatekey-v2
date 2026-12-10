@@ -41,8 +41,7 @@ export function formatMfaError(err: unknown): { message: string; retryAfter?: nu
     }
     case "MFA_INVALID_CODE":
       return {
-        message:
-          "Código inválido. Confira o aplicativo autenticador ou o código de recuperação.",
+        message: "Código inválido. Confira o aplicativo autenticador ou o código de recuperação.",
       };
     case "MFA_ENROLLMENT_EXPIRED":
       return {

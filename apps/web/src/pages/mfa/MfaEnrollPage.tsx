@@ -85,7 +85,9 @@ export function MfaEnrollPage() {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/admin/entrar" state={{ from: location.pathname + location.search }} replace />;
+    return (
+      <Navigate to="/admin/entrar" state={{ from: location.pathname + location.search }} replace />
+    );
   }
 
   if (session?.mfaStatus === "pending") {
@@ -112,7 +114,10 @@ export function MfaEnrollPage() {
             className="grid grid-cols-2 gap-2 rounded-lg border border-white/10 bg-gk-bg/80 p-3 font-mono text-xs text-gk-fg-strong"
           >
             {backupCodes.map((item) => (
-              <li key={item} className="rounded border border-white/10 bg-white/5 px-2.5 py-1.5 text-center">
+              <li
+                key={item}
+                className="rounded border border-white/10 bg-white/5 px-2.5 py-1.5 text-center"
+              >
                 {item}
               </li>
             ))}
@@ -227,7 +232,11 @@ export function MfaEnrollPage() {
                   }
                 }}
               >
-                {copiedSecret ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedSecret ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
                 {copiedSecret ? "Copiado" : "Copiar"}
               </Button>
             </div>

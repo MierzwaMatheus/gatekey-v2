@@ -144,78 +144,78 @@ export function AdminLayout() {
     <ProtectedRoute>
       <ToastProvider>
         <div className="flex min-h-screen flex-col bg-gk-bg text-gk-fg lg:flex-row">
-        <Sidebar
-          navItems={navItems}
-          user={{
-            name: session?.email?.split("@")[0] ?? "Admin",
-            email: session?.email ?? undefined,
-            role: me?.isSuperAdmin ? "super_admin" : "tenant_admin",
-          }}
-          onNavigate={(item) => navigate(item.href)}
-          footerExtra={
-            <div className="grid gap-2">
-              {tenants && tenants.length > 0 ? (
-                <div className="grid gap-1">
-                  <label
-                    htmlFor="sidebar-tenant-select"
-                    className="font-mono text-[10px] uppercase tracking-wider text-gk-muted"
-                  >
-                    Tenant ativo
-                  </label>
-                  <select
-                    id="sidebar-tenant-select"
-                    value={effectiveTenantId ?? ""}
-                    onChange={(e) => {
-                      setSelectedTenantId(e.target.value as Id<"tenants">);
-                      setSelectedClientId(null);
-                    }}
-                    className="h-8 rounded border border-white/15 bg-gk-surface px-2 text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
-                  >
-                    {tenants.map((t) => (
-                      <option key={t._id} value={t._id}>
-                        {t.name} ({t.slug})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="justify-start gap-2 text-gk-muted hover:text-gk-fg-strong"
-                onClick={() => navigate("/conta")}
-              >
-                <UserCog className="h-3.5 w-3.5" />
-                Minha conta
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="justify-start gap-2 text-gk-muted hover:text-gk-fg-strong"
-                onClick={() => void signOut()}
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sair
-              </Button>
+          <Sidebar
+            navItems={navItems}
+            user={{
+              name: session?.email?.split("@")[0] ?? "Admin",
+              email: session?.email ?? undefined,
+              role: me?.isSuperAdmin ? "super_admin" : "tenant_admin",
+            }}
+            onNavigate={(item) => navigate(item.href)}
+            footerExtra={
+              <div className="grid gap-2">
+                {tenants && tenants.length > 0 ? (
+                  <div className="grid gap-1">
+                    <label
+                      htmlFor="sidebar-tenant-select"
+                      className="font-mono text-[10px] uppercase tracking-wider text-gk-muted"
+                    >
+                      Tenant ativo
+                    </label>
+                    <select
+                      id="sidebar-tenant-select"
+                      value={effectiveTenantId ?? ""}
+                      onChange={(e) => {
+                        setSelectedTenantId(e.target.value as Id<"tenants">);
+                        setSelectedClientId(null);
+                      }}
+                      className="h-8 rounded border border-white/15 bg-gk-surface px-2 text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
+                    >
+                      {tenants.map((t) => (
+                        <option key={t._id} value={t._id}>
+                          {t.name} ({t.slug})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="justify-start gap-2 text-gk-muted hover:text-gk-fg-strong"
+                  onClick={() => navigate("/conta")}
+                >
+                  <UserCog className="h-3.5 w-3.5" />
+                  Minha conta
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="justify-start gap-2 text-gk-muted hover:text-gk-fg-strong"
+                  onClick={() => void signOut()}
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sair
+                </Button>
+              </div>
+            }
+          />
+
+          <main className="flex-1 overflow-x-hidden px-4 py-6 sm:px-8 lg:px-10">
+            <div className="mx-auto max-w-6xl">
+              <Outlet context={contextValue} />
             </div>
-          }
-        />
+          </main>
+        </div>
 
-        <main className="flex-1 overflow-x-hidden px-4 py-6 sm:px-8 lg:px-10">
-          <div className="mx-auto max-w-6xl">
-            <Outlet context={contextValue} />
-          </div>
-        </main>
-      </div>
-
-      {toast ? (
-        <Toast open onOpenChange={(open) => !open && setToast(null)}>
-          <ToastTitle>{toast.title}</ToastTitle>
-          {toast.description ? <ToastDescription>{toast.description}</ToastDescription> : null}
-          <ToastClose />
-        </Toast>
-      ) : null}
-      <ToastViewport />
+        {toast ? (
+          <Toast open onOpenChange={(open) => !open && setToast(null)}>
+            <ToastTitle>{toast.title}</ToastTitle>
+            {toast.description ? <ToastDescription>{toast.description}</ToastDescription> : null}
+            <ToastClose />
+          </Toast>
+        ) : null}
+        <ToastViewport />
       </ToastProvider>
     </ProtectedRoute>
   );
