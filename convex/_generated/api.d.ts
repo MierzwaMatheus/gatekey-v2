@@ -33,6 +33,8 @@ import type * as authSession from "../authSession.js";
 import type * as clientAccess from "../clientAccess.js";
 import type * as clients from "../clients.js";
 import type * as crons from "../crons.js";
+import type * as emails_send from "../emails/send.js";
+import type * as emails_templates from "../emails/templates.js";
 import type * as entities from "../entities.js";
 import type * as grants from "../grants.js";
 import type * as health from "../health.js";
@@ -144,6 +146,8 @@ declare const fullApi: ApiFromModules<{
   clientAccess: typeof clientAccess;
   clients: typeof clients;
   crons: typeof crons;
+  "emails/send": typeof emails_send;
+  "emails/templates": typeof emails_templates;
   entities: typeof entities;
   grants: typeof grants;
   health: typeof health;

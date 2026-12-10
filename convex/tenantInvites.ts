@@ -21,7 +21,9 @@ import { normalizeEmail } from "./lib/emails";
 import { fail } from "./lib/errors";
 import { grantInput } from "./lib/grantInput";
 import { generateInviteToken, hashInviteToken } from "./lib/inviteTokens";
-import { getNormalizedVerifiedEmails } from "./lib/userEmails";
+import { getNormalizedVerifiedEmails, getPrimaryEmail } from "./lib/userEmails";
+import { getEffectivePrefs } from "./userPrefs";
+import { inviteEmail } from "./emails/templates";
 import { actor, type Actor } from "./lib/validators";
 import { INVITE_DEFAULT_TTL_SEC } from "./invites";
 
@@ -101,7 +103,21 @@ export const create = internalMutation({
       tenantId: args.tenantId,
       details: withAuditOrigin({ email, expiresAt }, args.auditOrigin),
     });
-    return { inviteId, email, expiresAt, tenant: { slug: tenant.slug, name: tenant.name } };
+    const inviterId =
+      args.invitedBy ?? (args.actor.type === "user" ? args.actor.userId : undefined);
+    const inviter = inviterId
+      ? {
+          name: (await getEffectivePrefs(ctx, inviterId, null)).name?.trim() || null,
+          email: await getPrimaryEmail(ctx, inviterId),
+        }
+      : { name: null, email: null };
+    return {
+      inviteId,
+      email,
+      expiresAt,
+      inviter,
+      tenant: { slug: tenant.slug, name: tenant.branding?.displayName ?? tenant.name },
+    };
   },
 });
 
@@ -131,6 +147,14 @@ export const send = internalAction({
     const link = `${SITE_URL}/convite?token=${encodeURIComponent(token)}`;
     let emailSent = true;
     try {
+      const mail = inviteEmail({
+        tenantName: created.tenant.name,
+        inviterName: created.inviter.name,
+        inviterEmail: created.inviter.email,
+        inviteeEmail: created.email,
+        link,
+        expiresAt: created.expiresAt,
+      });
       await ctx.runMutation(components.resend.lib.sendEmail, {
         options: {
           apiKey: RESEND_API_KEY,
@@ -140,15 +164,9 @@ export const send = internalAction({
         },
         from: `${SENDER_NAME} <${SENDER_EMAIL}>`,
         to: [created.email],
-        subject: `Convite para ${created.tenant.name}`,
-        text: [
-          `Você foi convidado para entrar em ${created.tenant.name}.`,
-          "",
-          `Aceite pelo link (vale até ${new Date(created.expiresAt).toLocaleDateString("pt-BR")}):`,
-          link,
-          "",
-          "Se não esperava este convite, ignore este e-mail.",
-        ].join("\n"),
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text,
       });
     } catch {
       // O convite continua valendo; o painel mostra o link para copiar.

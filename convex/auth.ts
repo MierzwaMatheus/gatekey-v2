@@ -1,5 +1,6 @@
 import { setupConvexAuth } from "@convex-dev/auth/server";
 import { setupEmailPassword } from "@convex-dev/auth/methods/email-password/server";
+import { makeFunctionReference } from "convex/server";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { env, query } from "./_generated/server";
@@ -38,7 +39,11 @@ export const {
   passwordComponent: components.authPassword,
   emailSender: {
     kind: "resend",
-    sendEmail: components.resend.lib.sendEmail,
+    // Passa pelo modelo em pt-BR antes do Resend (o Convex Auth só manda texto em inglês).
+    // Referência por nome: `internal.emails...` aqui faria um ciclo de tipos com este arquivo.
+    sendEmail: makeFunctionReference<"mutation">(
+      "emails/send:authSend",
+    ) as unknown as typeof components.resend.lib.sendEmail,
     apiKey: RESEND_API_KEY,
     from: `${SENDER_NAME} <${SENDER_EMAIL}>`,
   },

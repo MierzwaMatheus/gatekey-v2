@@ -147,7 +147,13 @@ function validityPt(text: string): string | null {
   const m = /stops working after (\d+) (minute|minutes|hour|hours)/.exec(text);
   if (!m) return null;
   const n = Number(m[1]);
-  const unit = m[2]!.startsWith("hour") ? (n === 1 ? "hora" : "horas") : n === 1 ? "minuto" : "minutos";
+  const unit = m[2]!.startsWith("hour")
+    ? n === 1
+      ? "hora"
+      : "horas"
+    : n === 1
+      ? "minuto"
+      : "minutos";
   return `${n} ${unit}`;
 }
 
@@ -169,7 +175,9 @@ export function authEmailInPortuguese(subject: string, text: string): EmailWithS
         ...renderEmail({
           preheader: "Use o link para criar uma senha nova.",
           title: "Redefina sua senha",
-          paragraphs: ["Recebemos um pedido para criar uma senha nova para a sua conta do GateKey."],
+          paragraphs: [
+            "Recebemos um pedido para criar uma senha nova para a sua conta do GateKey.",
+          ],
           button: link ? { label: "Criar senha nova", url: link } : undefined,
           note: linkNote,
         }),
