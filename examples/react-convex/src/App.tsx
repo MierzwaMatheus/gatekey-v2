@@ -1,4 +1,11 @@
-import { RequireAccess, useAccess, useGateKey } from "@gatekey/react";
+import {
+  NotificationBell,
+  RequireAccess,
+  useAccess,
+  useGateKey,
+  UserMenu,
+  WhatsNew,
+} from "@gatekey/react";
 
 export function App() {
   const { status, user, login, logout } = useGateKey();
@@ -27,7 +34,10 @@ export function App() {
         <button type="button" onClick={() => void logout()}>
           Sair
         </button>
+        <NotificationBell />
+        <UserMenu />
       </header>
+      <WhatsNew />
 
       <RequireAccess
         profile="gerente"

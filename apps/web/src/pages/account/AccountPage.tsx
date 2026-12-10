@@ -24,6 +24,7 @@ import {
 } from "../../lib/mfaHelpers";
 import { registerPasskeyWithBrowser, type PasskeyCreationOptionsJSON } from "../../lib/webauthn";
 import { formatTimestamp } from "../admin/adminUtils";
+import { ProfileSection } from "./ProfileSection";
 
 function formatPasswordError(error: {
   error: string;
@@ -713,6 +714,7 @@ export function AccountPage() {
             </div>
           </header>
 
+          <ProfileSection enabled={queriesEnabled} />
           <PasswordSection />
           <PasskeysSection enabled={queriesEnabled} />
           <MfaSection enabled={queriesEnabled} />

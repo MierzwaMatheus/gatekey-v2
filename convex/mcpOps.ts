@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { getAccessSchema } from "./accessSchema";
+import { listAllByClient } from "./announcements";
 import {
   assertUserIsClientAdmin,
   assertUserIsSuperAdmin,
@@ -16,6 +17,7 @@ import { toPublicClient, type PublicClient } from "./admin/clients";
 import type { ClientUserGrants } from "./admin/grants";
 import type { SigningKeyMetadata } from "./admin/keys";
 import type { PublicInvite } from "./invites";
+import { notificationAudience } from "./schema/notifications";
 import { fail } from "./lib/errors";
 import { grantInput } from "./lib/grantInput";
 import {
@@ -426,5 +428,115 @@ export const keysList = internalQuery({
   handler: async (ctx, { userId }): Promise<SigningKeyMetadata[]> => {
     await assertUserIsSuperAdmin(ctx, userId);
     return await ctx.runQuery(internal.keyring.store.listKeys, {});
+  },
+});
+
+// ---- Novidades e notificações (T15) -----------------------------------------
+
+const announcementFields = {
+  title: v.string(),
+  description: v.string(),
+  link: v.optional(v.string()),
+  imageStorageIds: v.array(v.id("_storage")),
+  audience: notificationAudience,
+  expiresAt: v.number(),
+};
+
+export const announcementsList = internalQuery({
+  args: { userId: v.id("users"), clientId: v.id("clients") },
+  handler: async (ctx, { userId, clientId }) => {
+    await assertUserIsClientAdmin(ctx, userId, clientId);
+    return await listAllByClient(ctx, clientId);
+  },
+});
+
+export const announcementsCreate = internalMutation({
+  args: { userId: v.id("users"), clientId: v.id("clients"), ...announcementFields },
+  handler: async (
+    ctx,
+    { userId, ...args },
+  ): Promise<{ announcementId: Id<"announcements">; recipientCount: number }> => {
+    await assertUserIsClientAdmin(ctx, userId, args.clientId);
+    return await ctx.runMutation(internal.announcements.create, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+export const announcementsUpdate = internalMutation({
+  args: { userId: v.id("users"), announcementId: v.id("announcements"), ...announcementFields },
+  handler: async (
+    ctx,
+    { userId, ...args },
+  ): Promise<{ announcementId: Id<"announcements">; recipientCount: number }> => {
+    const existing = await ctx.db.get("announcements", args.announcementId);
+    if (!existing) fail("NOT_FOUND", "Novidade não encontrada.");
+    await assertUserIsClientAdmin(ctx, userId, existing.clientId);
+    return await ctx.runMutation(internal.announcements.update, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+export const announcementsRemove = internalMutation({
+  args: { userId: v.id("users"), announcementId: v.id("announcements") },
+  handler: async (ctx, { userId, announcementId }): Promise<void> => {
+    const existing = await ctx.db.get("announcements", announcementId);
+    if (!existing) fail("NOT_FOUND", "Novidade não encontrada.");
+    await assertUserIsClientAdmin(ctx, userId, existing.clientId);
+    await ctx.runMutation(internal.announcements.remove, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      announcementId,
+    });
+  },
+});
+
+export const notificationsList = internalQuery({
+  args: { userId: v.id("users"), clientId: v.id("clients"), limit: v.optional(v.number()) },
+  handler: async (ctx, { userId, clientId, limit }): Promise<Doc<"notifications">[]> => {
+    await assertUserIsClientAdmin(ctx, userId, clientId);
+    return await ctx.db
+      .query("notifications")
+      .withIndex("by_client_createdAt", (q) => q.eq("clientId", clientId))
+      .order("desc")
+      .take(Math.min(Math.max(limit ?? 50, 1), 200));
+  },
+});
+
+export const notificationsSend = internalMutation({
+  args: {
+    userId: v.id("users"),
+    clientId: v.id("clients"),
+    title: v.string(),
+    body: v.string(),
+    link: v.optional(v.string()),
+    audience: notificationAudience,
+  },
+  handler: async (
+    ctx,
+    { userId, ...args },
+  ): Promise<{ notificationId: Id<"notifications">; recipientCount: number }> => {
+    await assertUserIsClientAdmin(ctx, userId, args.clientId);
+    return await ctx.runMutation(internal.notifications.create, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+/** Imagens atuais (o update pelo MCP preserva as enviadas pelo painel). */
+export const announcementImages = internalQuery({
+  args: { userId: v.id("users"), announcementId: v.id("announcements") },
+  handler: async (ctx, { userId, announcementId }): Promise<Id<"_storage">[]> => {
+    const existing = await ctx.db.get("announcements", announcementId);
+    if (!existing) fail("NOT_FOUND", "Novidade não encontrada.");
+    await assertUserIsClientAdmin(ctx, userId, existing.clientId);
+    return existing.imageStorageIds;
   },
 });

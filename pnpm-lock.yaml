@@ -139,6 +139,9 @@ importers:
 
   packages/sdk-react:
     dependencies:
+      convex:
+        specifier: ^1.51.2
+        version: 1.51.2(react@19.3.1)
       jose:
         specifier: ^6.3.1
         version: 6.3.1

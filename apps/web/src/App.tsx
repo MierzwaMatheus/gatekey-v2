@@ -3,6 +3,7 @@ import { DevUiPage } from "./pages/DevUiPage";
 import { AccountPage } from "./pages/account/AccountPage";
 import { AccessSchemaSection } from "./pages/admin/AccessSchemaSection";
 import { AdminLayout } from "./pages/admin/AdminLayout";
+import { AnnouncementsSection } from "./pages/admin/AnnouncementsSection";
 import { AuditLogSection } from "./pages/admin/AuditLogSection";
 import { ClientsSection } from "./pages/admin/ClientsSection";
 import { EntitiesSection } from "./pages/admin/EntitiesSection";
@@ -46,6 +47,7 @@ export function App() {
           <Route path="users" element={<UsersGrantsSection />} />
           <Route path="invites" element={<InvitesSection />} />
           <Route path="pending" element={<PendingAccessSection />} />
+          <Route path="novidades" element={<AnnouncementsSection />} />
           <Route path="audit" element={<AuditLogSection />} />
           <Route path="keys" element={<KeysSection />} />
         </Route>

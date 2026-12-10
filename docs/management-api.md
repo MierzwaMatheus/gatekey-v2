@@ -183,7 +183,7 @@ curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" $API/notification
 # {"data":{"id":"...","recipientCount":3}}
 ```
 
-## Para quem vai ler as notificações (T15)
+## Leitura das notificações (T15)
 
 Tabelas em `convex/schema/notifications.ts`:
 
@@ -191,3 +191,7 @@ Tabelas em `convex/schema/notifications.ts`:
 - `notificationReads`: uma linha por (usuário, notificação) lida. Índices `by_user_notification` e `by_user_client`.
 - `userMatchesAudience(audience, userId, grantsDoUsuarioNoClient)` em `convex/lib/notificationAudience.ts` é a regra única de "esta notificação é para este usuário".
 - Leitura sugerida: para cada client em que o usuário tem grant, ler `notifications` por `by_client_createdAt` (mais recentes), filtrar com `userMatchesAudience` e cruzar com `notificationReads`.
+
+A leitura foi entregue na T15: funções `sdk.notifications.*` (ver `docs/sdk.md`, seção
+"Preferências, novidades e notificações") e componente `NotificationBell` do `@gatekey/react`. O
+painel (`/admin/novidades`) e o MCP (`notifications_send`) usam o mesmo `internal.notifications.create`.

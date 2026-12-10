@@ -182,6 +182,94 @@ O SDK **não faz polling fixo** (`setInterval`). A renovação com refresh token
 
 ---
 
+## 9. Preferências, novidades e notificações (`UserMenu`, `NotificationBell`, `WhatsNew`)
+
+Portado do `packages/user-prefs` (decisão #22). Além da conexão Convex própria do app, o SDK abre
+**uma conexão Convex só para o GateKey** (`GateKeyRealtimeProvider`), por onde chegam em tempo
+real as preferências do usuário, as notificações e as novidades.
+
+```tsx
+import {
+  GateKeyProvider,
+  GateKeyRealtimeProvider,
+  NotificationBell,
+  UserMenu,
+  WhatsNew,
+} from "@gatekey/react";
+
+<GateKeyProvider issuer="https://auth.mmlo.app/t/mmlo" clientId="gk_meu_app" redirectUri={...}>
+  {/* URL do deployment Convex do GateKey (https://<deployment>.convex.cloud) */}
+  <GateKeyRealtimeProvider url={import.meta.env.VITE_GATEKEY_CONVEX_URL}>
+    <header>
+      <NotificationBell onNavigate={(link) => navigate(link)} />
+      <UserMenu />
+    </header>
+    <WhatsNew />
+    <App />
+  </GateKeyRealtimeProvider>
+</GateKeyProvider>;
+```
+
+- **`UserMenu`**: avatar (foto ou iniciais), nome e e-mail; edita nome, foto, tema e cor de
+  destaque conforme o `userPrefsMode` do client; botão Sair.
+- **`NotificationBell`**: sino com contador de não lidas; abrir mostra a lista; clicar marca como
+  lida e abre o link (`onNavigate`); "Marcar todas como lidas".
+- **`WhatsNew`**: abre sozinho quando há novidade vigente e não vista; carrossel com imagens e
+  "Saiba mais"; cada uma é marcada como vista ao avançar.
+- `applyPrefs` (padrão `true`) aplica o tema em `<html data-gk-theme="light|dark|system">` e a cor
+  em `--gk-accent`. Os componentes usam classes `gk-*` e as variáveis `--gk-accent`,
+  `--gk-surface` e `--gk-fg` para o app estilizar.
+- Hooks para UI própria: `useUserPrefs()`, `useNotifications()`, `useAnnouncements()` e, em
+  baixo nível, `useGateKeyQuery(nome)` / `useGateKeyMutation(nome)`.
+
+### `userPrefsMode` do client
+
+| Modo | Lê | Grava |
+|---|---|---|
+| `shared` (padrão) | preferências globais (as mesmas da tela `/conta` e dos outros apps `shared`) | no global |
+| `own` | as do client; o que faltar cai no global | só no client |
+| `off` | só nome e foto globais (identidade); sem tema/cor | recusa (`PREFS_DISABLED`); o `UserMenu` esconde os controles |
+
+Nome e foto também vão no token: `profile.name`/`profile.picture` (e `name`/`picture` do id_token e
+do `/userinfo`) seguem a mesma regra, com fallback para `metadata.name`/`metadata.picture`.
+
+### Público de notificações e novidades
+
+Sempre dentro do client: só quem tem grant nele. `audience` = `{ kind: "all" }`,
+`{ kind: "users", userIds }` ou `{ kind: "grants", profiles, scopes }` (qualquer perfil **ou**
+escopo). O público é resolvido na leitura: quem ganha o grant depois também vê; quem perde o
+acesso deixa de ver na hora (as queries são reativas aos grants). Publicação: painel
+(`/admin/novidades`), MCP (`announcements_*`, `notifications_*`) e, para notificações, a
+Management API (`POST /notifications`).
+
+### Autenticação das funções do SDK (decisão técnica)
+
+As funções `sdk/prefs:*`, `sdk/notifications:*` e `sdk/announcements:*` recebem o **access token
+do GateKey emitido para o app** como argumento `token` (padrão "token por args" do
+`packages/user-prefs`). O GateKey confere o token no próprio chaveiro: `typ: at+jwt`, assinatura
+pelo `kid` (chave ativa ou em sobreposição), `iss` = issuer do tenant do client, `aud` = client do
+tenant (ativo), `exp`, usuário existente, não bloqueado e com ao menos um grant no client. O client
+sai sempre do token, nunca dos argumentos. Token de `client_credentials` e id_token são recusados.
+
+Por que **não** pelo `convex/auth.config.ts` (o painel continua só com o Convex Auth):
+
+1. Os tenants e clients são criados em tempo de execução; o `auth.config.ts` é estático e exigiria
+   redeploy a cada tenant (um `issuer` por entrada) e a cada client (um `applicationID` por entrada).
+2. Sem `applicationID`, o Convex não confere o `aud`, e a identidade (`ctx.auth`) não expõe o `aud`:
+   não haveria como saber de qual client veio o token (isolamento por client).
+3. O access token usa `typ: at+jwt` (RFC 9068) e o guia de depuração do Convex pede `typ: JWT` no header (não testado contra um deployment real).
+
+Também não por HTTP actions com Bearer: perderiam o tempo real (o sino e o WhatsNew são
+assinaturas de query). Com o token nos argumentos, a assinatura troca de token sozinha quando o SDK
+renova (o último valor fica na tela até o novo chegar).
+
+Limite conhecido: o Convex guarda em cache o resultado de uma query enquanto nada que ela leu muda;
+uma assinatura aberta com um token que acabou de vencer pode continuar recebendo o mesmo valor em
+cache até o próximo refresh do SDK (que acontece antes do `exp`). Mutations sempre conferem o
+`exp` na hora.
+
+---
+
 ## Exemplo completo
 
 Veja um exemplo mínimo pronto em [`examples/react-convex/`](../examples/react-convex/).

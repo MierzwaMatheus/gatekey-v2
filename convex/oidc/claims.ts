@@ -33,8 +33,10 @@ export type TokenUserContext = {
   gv: number;
   /** E-mail principal verificado, ou `null`. */
   email: string | null;
-  /** `metadata` livre do userProfile (fonte de `name`, `picture` e do mapper `userAttribute`). */
+  /** `metadata` livre do userProfile (fallback de `name`/`picture` e fonte do mapper `userAttribute`). */
   metadata?: Record<string, unknown> | null;
+  /** Nome e foto das preferências do usuário no client (T15); têm prioridade sobre o metadata. */
+  prefs?: { name?: string; picture?: string } | null;
   grants: TokenGrant[];
 };
 
@@ -78,16 +80,19 @@ function stringField(metadata: Record<string, unknown> | null | undefined, key: 
   return typeof value === "string" && value !== "" ? value : undefined;
 }
 
-/** Perfil do usuário: e-mail verificado principal e, se houver, `name`/`picture` do metadata. */
+/**
+ * Perfil do usuário: e-mail verificado principal e, se houver, `name`/`picture` das preferências
+ * (T15) ou, na falta delas, do metadata.
+ */
 export function userProfileClaims(user: TokenUserContext): UserProfileClaims {
   const profile: UserProfileClaims = {};
   if (user.email) {
     profile.email = user.email;
     profile.email_verified = true;
   }
-  const name = stringField(user.metadata, "name");
+  const name = user.prefs?.name || stringField(user.metadata, "name");
   if (name) profile.name = name;
-  const picture = stringField(user.metadata, "picture");
+  const picture = user.prefs?.picture || stringField(user.metadata, "picture");
   if (picture) profile.picture = picture;
   return profile;
 }

@@ -82,6 +82,32 @@ describe("buildAccessClaims — base fixa (#12)", () => {
     expect(claims.grants).toEqual([]);
     expect(claims.access).toEqual({ profiles: [], scopes: [], modifiers: [] });
   });
+
+  test("nome e foto vêm das preferências (T15) e caem no metadata quando faltam", () => {
+    const fromPrefs = buildAccessClaims({
+      user: { ...alice, prefs: { name: "Alice Prefs", picture: "https://cdn/prefs.png" } },
+      clientId: "gk_app",
+    });
+    expect(fromPrefs.profile).toMatchObject({
+      name: "Alice Prefs",
+      picture: "https://cdn/prefs.png",
+    });
+
+    const onlyName = buildAccessClaims({
+      user: { ...alice, prefs: { name: "Alice Prefs" } },
+      clientId: "gk_app",
+    });
+    expect(onlyName.profile).toMatchObject({
+      name: "Alice Prefs",
+      picture: "https://cdn.mmlo.app/a.png",
+    });
+
+    const userinfo = buildUserInfoClaims(
+      { user: { ...alice, prefs: { name: "Alice Prefs" } }, clientId: "gk_app" },
+      ["openid", "profile"],
+    );
+    expect(userinfo.name).toBe("Alice Prefs");
+  });
 });
 
 const access = (mappers: Mapper[], user: TokenUserContext = alice) =>
