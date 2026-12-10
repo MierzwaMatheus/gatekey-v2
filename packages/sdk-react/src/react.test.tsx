@@ -125,10 +125,14 @@ describe("GateKeyProvider, hooks e RequireAccess", () => {
           <span data-testid="has-token">{accessToken ? "yes" : "no"}</span>
           <span data-testid="roles">{roles.join(",")}</span>
           <span data-testid="can-sp">
-            {String(can("gerente", { scope: "pedidos:escrever", dimension: { unidade: "loja-sp" } }))}
+            {String(
+              can("gerente", { scope: "pedidos:escrever", dimension: { unidade: "loja-sp" } }),
+            )}
           </span>
           <span data-testid="can-rj">
-            {String(can("gerente", { scope: "pedidos:escrever", dimension: { unidade: "loja-rj" } }))}
+            {String(
+              can("gerente", { scope: "pedidos:escrever", dimension: { unidade: "loja-rj" } }),
+            )}
           </span>
         </div>
       );

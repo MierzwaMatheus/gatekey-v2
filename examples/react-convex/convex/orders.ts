@@ -5,10 +5,7 @@ import { requireAccess, type ConvexAuthCtxLike } from "@gatekey/convex/server";
  * No seu app real, envolva esta função em `query(...)` ou `mutation(...)`
  * importado de `./_generated/server`.
  */
-export async function listStoreOrdersHandler(
-  ctx: ConvexAuthCtxLike,
-  args: { storeId: string },
-) {
+export async function listStoreOrdersHandler(ctx: ConvexAuthCtxLike, args: { storeId: string }) {
   const { identity, access } = await requireAccess(ctx, {
     profile: "gerente",
     scope: "pedidos:ler",

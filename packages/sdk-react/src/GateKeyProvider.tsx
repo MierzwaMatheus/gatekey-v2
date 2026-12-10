@@ -4,7 +4,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -51,13 +50,11 @@ export function GateKeyProvider({
   fetch: customFetch,
   onNavigate,
 }: GateKeyProviderProps) {
-  const ownedClientRef = useRef<GateKeyClient | null>(null);
   const scopesKey = scopes?.join(" ") ?? "";
 
   const client = useMemo(() => {
     if (externalClient) return externalClient;
-    ownedClientRef.current?.dispose();
-    const created = new GateKeyClient({
+    return new GateKeyClient({
       issuer,
       clientId,
       redirectUri,
@@ -70,8 +67,6 @@ export function GateKeyProvider({
       fetch: customFetch,
       onNavigate,
     });
-    ownedClientRef.current = created;
-    return created;
   }, [
     externalClient,
     issuer,
@@ -98,9 +93,6 @@ export function GateKeyProvider({
       detach();
       if (!externalClient) {
         client.dispose();
-        if (ownedClientRef.current === client) {
-          ownedClientRef.current = null;
-        }
       }
     };
   }, [client, externalClient]);
@@ -200,10 +192,7 @@ export function useAccess(): UseAccessResult {
     (role: string) => parsed.roles.includes(role) || parsed.access.profiles.includes(role),
     [parsed],
   );
-  const hasScope = useCallback(
-    (scope: string) => parsed.access.scopes.includes(scope),
-    [parsed],
-  );
+  const hasScope = useCallback((scope: string) => parsed.access.scopes.includes(scope), [parsed]);
   const hasModifier = useCallback(
     (modifier: string) => parsed.access.modifiers.includes(modifier),
     [parsed],

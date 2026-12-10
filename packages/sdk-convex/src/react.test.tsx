@@ -39,7 +39,9 @@ describe("useConvexAuthFromGateKey", () => {
         tokenVersion += 1;
         const now = Math.floor(Date.now() / 1000);
         const nonce =
-          tokenVersion === 1 ? (new URL(navigated).searchParams.get("nonce") ?? undefined) : undefined;
+          tokenVersion === 1
+            ? (new URL(navigated).searchParams.get("nonce") ?? undefined)
+            : undefined;
 
         const accessToken = await new SignJWT({
           iss: ISSUER,

@@ -41,9 +41,7 @@ export function createMemoryRefreshStore(): RefreshTokenStorage {
  * Alternativa opcional com escopo de aba (`sessionStorage`), apagada ao fechar a aba.
  * Ainda assim nunca utiliza `localStorage`.
  */
-export function createSessionStorageRefreshStore(
-  storageKey = "gatekey:rt",
-): RefreshTokenStorage {
+export function createSessionStorageRefreshStore(storageKey = "gatekey:rt"): RefreshTokenStorage {
   return {
     get: () => {
       try {
@@ -204,7 +202,8 @@ export class GateKeyClient {
     this.redirectUri = config.redirectUri;
     this.postLogoutRedirectUri = config.postLogoutRedirectUri;
     this.scopes = config.scopes ?? DEFAULT_SCOPES;
-    this.refreshBufferMs = Math.max(0, config.refreshBufferSeconds ?? DEFAULT_REFRESH_BUFFER_SECONDS) * 1000;
+    this.refreshBufferMs =
+      Math.max(0, config.refreshBufferSeconds ?? DEFAULT_REFRESH_BUFFER_SECONDS) * 1000;
     this.refreshStorage = config.refreshStorage ?? createMemoryRefreshStore();
     this.fetchImpl = config.fetch ?? globalThis.fetch.bind(globalThis);
     this.navigate =
@@ -268,10 +267,7 @@ export class GateKeyClient {
     return resolved;
   }
 
-  async login(options?: {
-    scope?: string;
-    extraParams?: Record<string, string>;
-  }): Promise<void> {
+  async login(options?: { scope?: string; extraParams?: Record<string, string> }): Promise<void> {
     const pkce = await createPkcePair();
     const { state, nonce } = createAuthState();
 

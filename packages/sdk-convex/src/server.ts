@@ -91,9 +91,7 @@ function normalizeIssuer(issuer: string): string {
 /**
  * Gera a entrada `customJwt` (RS256) para `convex/auth.config.ts` apontando para o tenant do GateKey.
  */
-export function gateKeyAuthProvider(
-  options: GateKeyAuthProviderOptions,
-): GateKeyCustomJwtProvider {
+export function gateKeyAuthProvider(options: GateKeyAuthProviderOptions): GateKeyCustomJwtProvider {
   const issuer = normalizeIssuer(options.issuer);
   return {
     type: "customJwt",
@@ -248,10 +246,7 @@ function normalizeDimensionMatch(dimension?: DimensionMatch): Array<[string, str
   );
 }
 
-export function hasAccess(
-  parsed: ParsedGateKeyAccess,
-  requirement: RequireAccessOptions,
-): boolean {
+export function hasAccess(parsed: ParsedGateKeyAccess, requirement: RequireAccessOptions): boolean {
   const { profile, scope, modifier, dimension } = requirement;
   const requiredDims = normalizeDimensionMatch(dimension);
 
@@ -303,10 +298,7 @@ export async function requireAccess(
   const access = getAccessFromIdentity(identity);
 
   if (!hasAccess(access, requirement)) {
-    throw new GateKeyAuthError(
-      "FORBIDDEN",
-      "Permissão insuficiente para executar esta operação.",
-    );
+    throw new GateKeyAuthError("FORBIDDEN", "Permissão insuficiente para executar esta operação.");
   }
 
   return { identity, access };
