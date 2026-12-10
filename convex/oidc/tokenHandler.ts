@@ -36,8 +36,12 @@ function tokenError(
 export function extractClientIp(request: Request): string {
   const xff = request.headers.get("x-forwarded-for");
   if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first) return first;
+    const parts = xff
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const last = parts[parts.length - 1];
+    if (last) return last;
   }
   return (
     request.headers.get("cf-connecting-ip")?.trim() ||
