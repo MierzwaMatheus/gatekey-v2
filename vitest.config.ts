@@ -20,6 +20,8 @@ function convexWasmModulePlugin(): Plugin {
 
 export default defineConfig({
   test: {
+    // Limite de CPU: vários agentes rodam testes ao mesmo tempo nesta máquina.
+    maxWorkers: 4,
     projects: [
       {
         plugins: [convexWasmModulePlugin()],
