@@ -1,6 +1,6 @@
 # GateKey SDK — Guia de Integração (`@gatekey/react` e `@gatekey/convex`)
 
-Este guia mostra o passo a passo para conectar um app novo (React + deployment Convex próprio) ao GateKey usando os pacotes `@gatekey/react` e `@gatekey/convex`.
+Este guia mostra o passo a passo para conectar um app novo (React + deployment Convex próprio) ao GateKey usando os pacotes `@gatekey/react` e `@gatekey/convex`. Para trocar o login de um app que já existe, veja também o [roteiro de migração](migracao.md).
 
 ## Arquitetura ("Conexão Convex própria")
 
@@ -14,22 +14,38 @@ O app continua usando o **próprio deployment Convex** para seus dados e funçõ
 
 ## 1. Cadastre o client no GateKey
 
-No painel admin do GateKey (ou via MCP), crie um client **público** (`SPA`) no seu tenant `<slug>`:
+No painel admin do GateKey (ou via MCP, `clients_create`), crie um client **público** (`SPA`) no seu tenant `<slug>`:
 
-- **Redirect URIs**: `https://meu-app.mmlo.app/callback` (e `http://localhost:5173/callback` para dev).
-- **Post-logout Redirect URIs**: `https://meu-app.mmlo.app` (e `http://localhost:5173`).
+- **ID público** (`publicId`): curto e legível, ex.: `meuapp`. É o `clientId` e o `aud` do token.
+- **Redirect URIs**: `https://meu-app.mmlo.app/callback` em cada domínio do app e
+  `http://127.0.0.1:5173/callback` para dev (`localhost` é recusado; use `127.0.0.1`).
+- **Post-logout Redirect URIs**: `https://meu-app.mmlo.app/` (e `http://127.0.0.1:5173/`).
 - **Web Origins (CORS)**: `"+"` (deriva das Redirect URIs) ou as origens exatas.
-- Anote o `clientId` gerado (ex.: `gk_...`) e o issuer do tenant: `https://auth.mmlo.app/t/<slug>`.
+- **Cadastro**: `signupMode: "open"` com `defaultProfile` (qualquer um entra e já ganha um perfil) ou
+  `"invite"` (só convidados).
+- **Permissões** (`access_schema_set`): escopos do app (ex.: `meuapp:read`, `meuapp:write`) e
+  perfis com `defaultScopes`, para que dar o perfil já dê as permissões.
+- Issuer do tenant: `https://auth.mmlo.app/t/<slug>`.
+- Homologação e produção usam clients separados (ex.: `meuapp` e `meuapp-hml`).
 
 ---
 
 ## 2. Instale os pacotes
 
+Os pacotes ainda não estão num registro npm. Gere os arquivos no repositório do GateKey e copie
+para uma pasta `vendor/` do app:
+
 ```bash
-pnpm add @gatekey/react @gatekey/convex
+# no gatekey-v2
+pnpm --filter @gatekey/convex --filter @gatekey/react build
+cd packages/sdk-convex && pnpm pack && cd ../sdk-react && pnpm pack
+# no app
+mkdir -p vendor && cp <gatekey-v2>/packages/sdk-*/gatekey-*.tgz vendor/
+npm install ./vendor/gatekey-convex-0.1.0.tgz ./vendor/gatekey-react-0.1.0.tgz
 ```
 
-> Se o app não usa Convex, instale apenas `@gatekey/react`.
+Faça commit da pasta `vendor/`: a Vercel instala de lá. Se o app não usa Convex, instale apenas
+`@gatekey/react`.
 
 ---
 
@@ -42,12 +58,14 @@ Use o entrypoint `@gatekey/convex/server` (sem dependência de React) para gerar
 import { createGateKeyAuthConfig } from "@gatekey/convex/server";
 
 export default createGateKeyAuthConfig({
-  issuer: process.env.GATEKEY_ISSUER ?? "https://auth.mmlo.app/t/mmlo",
-  clientId: process.env.GATEKEY_CLIENT_ID ?? "gk_meu_app",
+  issuer: "https://auth.mmlo.app/t/mmlo",
+  clientId: "meuapp",
 });
 ```
 
-Durante migrações de um provedor antigo (decisão #16), passe `extraProviders: [provedorAntigo]` para manter convivência no mesmo `auth.config.ts`.
+Deixe o issuer e o `clientId` fixos no código (ex.: `convex/lib/gatekey.ts`): o `convex codegen`
+e o deploy leem o `auth.config.ts` antes das variáveis de ambiente existirem. Em migração, não
+mantenha o provedor antigo ao lado (veja o [roteiro](migracao.md)).
 
 ---
 
@@ -80,6 +98,11 @@ export const listStoreOrders = query({
 - Se não houver sessão válida, lança `GateKeyAuthError` com `code: "UNAUTHENTICATED"`.
 - Se o usuário não tiver um grant compatível com `profile`, `scope`, `modifier` e `dimension`, lança `GateKeyAuthError` com `code: "FORBIDDEN"`.
 - O helper lê tanto claims aninhadas quanto chaves achatadas com ponto (`access.profiles`, `access.scopes`) geradas pelo `customJwt` do Convex.
+
+Para o dados do app, você ainda precisa saber **qual conta do app** é a pessoa: veja a seção 10.
+Um padrão simples para apps de uma permissão de ver e uma de gravar: uma função
+`getAuthUserId(ctx)` do próprio app que exige `app:write` quando `ctx.db` tem `insert`
+(mutation) e `app:read` nos outros casos, e devolve a conta ligada.
 
 ---
 
@@ -114,6 +137,9 @@ createRoot(document.getElementById("root")!).render(
 ```
 
 O `<GateKeyProvider>` detecta automaticamente o retorno no `redirectUri` (`?code=...&state=...`), valida `state`, troca o código usando o `code_verifier` PKCE, verifica o `id_token` via JWKS e limpa os parâmetros da URL via `history.replaceState`.
+
+Para a sessão sobreviver ao F5, passe `refreshStorage={createSessionStorageRefreshStore("meuapp:rt")}`
+(seção 8). A página `/callback` tem uma armadilha: veja a seção 11.
 
 ---
 
@@ -267,6 +293,108 @@ Limite conhecido: o Convex guarda em cache o resultado de uma query enquanto nad
 uma assinatura aberta com um token que acabou de vencer pode continuar recebendo o mesmo valor em
 cache até o próximo refresh do SDK (que acontece antes do `exp`). Mutations sempre conferem o
 `exp` na hora.
+
+---
+
+## 10. Conta do app ligada ao GateKey
+
+O `sub` do token é o ID global da pessoa no GateKey. O app guarda a ligação numa tabela própria e
+liga no primeiro login, pelo e-mail verificado:
+
+```ts
+// convex/schema.ts
+gatekeyAccounts: defineTable({ sub: v.string(), userId: v.id("users"), linkedAt: v.number() })
+  .index("by_sub", ["sub"])
+  .index("by_user", ["userId"]),
+
+// convex/account.ts: a tela chama logo depois do login
+export const ensure = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity || !isGateKey(identity)) throw new ConvexError("Usuário não autenticado");
+    const linked = await ctx.db
+      .query("gatekeyAccounts")
+      .withIndex("by_sub", (q) => q.eq("sub", identity.subject))
+      .unique();
+    if (linked) return linked.userId;
+    const email = emailOf(identity); // profile.email, em minúsculas
+    const existing = await ctx.db.query("users").withIndex("email", (q) => q.eq("email", email)).first();
+    const userId = existing?._id ?? (await ctx.db.insert("users", { email }));
+    await ctx.db.insert("gatekeyAccounts", { sub: identity.subject, userId, linkedAt: Date.now() });
+    return userId;
+  },
+});
+```
+
+- O e-mail pode vir em `profile.email` como objeto, como chave achatada (`"profile.email"`) ou
+  como JSON em texto. Leia os três.
+- `isGateKey(identity)`: `identity.issuer` igual ao issuer do tenant.
+- Na tela, um componente acima das rotas chama `ensure` quando `useConvexAuth().isAuthenticated`
+  vira `true` e só mostra o app depois que ela termina.
+- **Perfil**: nome e foto vêm de `profile.name` e `profile.picture` do token. Mostre-os e aponte
+  "Editar" para `https://auth.mmlo.app/conta`, em vez de manter uma tela de perfil própria. Se o
+  servidor do app (Telegram, agente) precisa do nome, copie-o na `ensure`.
+
+## 11. Entrar, voltar e sair
+
+- **Entrar**: `useGateKey().login()`. Guarde antes o caminho atual (ex.: em `sessionStorage`)
+  para voltar a ele depois.
+- **Voltar (`/callback`)**: a página **não pode sair do endereço antes do GateKey ler o código**.
+  Os efeitos das telas rodam antes do `GateKeyProvider` começar; um `<Navigate>` imediato apaga o
+  `?code=` e o login trava na tela de entrada. Fique em `/callback` mostrando "Entrando..." até
+  `useConvexAuth().isAuthenticated`, e só mande de volta à entrada se `useGateKey().error` vier:
+
+```tsx
+export function CallbackPage() {
+  const gk = useGateKey();
+  const { isAuthenticated } = useConvexAuth();
+  const [to] = useState(takeReturnPath);
+  if (isAuthenticated) return <Navigate to={to} replace />;
+  if (!gk.error) return <p>Entrando...</p>;
+  return <Navigate to="/" replace />;
+}
+```
+
+- **Sair**: `useGateKey().logout()` (encerra a sessão no GateKey e volta ao
+  `postLogoutRedirectUri`).
+
+## 12. Servidor e agente do app (credencial de servidor)
+
+O agente do app (MCP) e outros processos do servidor não recebem o token do GateKey da pessoa.
+Para conferir o acesso dela a cada uso, o app público ganha uma **credencial de servidor**: um
+segredo que só o backend usa para pedir um token `client_credentials` e ler os grants na
+[Management API](management-api.md).
+
+1. Gere pelo MCP (`clients_rotate_server_secret`, padrão `grants:read`) ou na tela de Clients
+   ("Credencial de servidor"). O segredo aparece uma vez.
+2. Guarde no Convex do app: `npx convex env set GATEKEY_SERVER_SECRET ...` (dev e `--prod`).
+3. No servidor:
+
+```ts
+// token do app (guarde em memória até perto do vencimento)
+const res = await fetch(`${ISSUER}/token`, {
+  method: "POST",
+  headers: { "Content-Type": "application/x-www-form-urlencoded" },
+  body: new URLSearchParams({
+    grant_type: "client_credentials",
+    client_id: "meuapp",
+    client_secret: process.env.GATEKEY_SERVER_SECRET!,
+    scope: "grants:read",
+  }).toString(),
+});
+// acesso atual da pessoa (sub = ID dela no GateKey)
+const grants = await fetch(`${ISSUER}/api/v1/grants?userId=${sub}`, {
+  headers: { Authorization: `Bearer ${token}` },
+});
+// data[0] ausente = sem acesso; data[0].suspended = suspenso; grants[].scopes = permissões
+```
+
+4. No MCP (`@convex-dev/mcp`): envolva o `createTool` para que toda ferramenta confira o acesso
+   antes de rodar (escopo de gravação nas ferramentas de escrita), e resolva o `getUserId` pela
+   sessão do GateKey (`gatekeyAccounts`). Conta sem ligação ao GateKey não usa o agente.
+
+Tirar a credencial (`clients_remove_server_secret`) corta o acesso do servidor na hora.
 
 ---
 
