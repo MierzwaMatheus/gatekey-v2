@@ -20,6 +20,8 @@ describe("OIDC discovery and JWKS endpoints", () => {
     expect(body.userinfo_endpoint).toBe("https://auth.mmlo.app/t/mmlo/userinfo");
     expect(body.end_session_endpoint).toBe("https://auth.mmlo.app/t/mmlo/logout");
     expect(body.revocation_endpoint).toBe("https://auth.mmlo.app/t/mmlo/revoke");
+    expect(body.backchannel_logout_supported).toBe(true);
+    expect(body.backchannel_logout_session_supported).toBe(false);
   });
 
   test("returns 404 for unknown tenant slug on discovery and jwks", async () => {
