@@ -22,6 +22,7 @@ import { SignUpPage } from "./pages/auth/SignUpPage";
 import { ValidateEmailPage } from "./pages/auth/ValidateEmailPage";
 import { MfaEnrollPage } from "./pages/mfa/MfaEnrollPage";
 import { MfaVerifyPage } from "./pages/mfa/MfaVerifyPage";
+import { ConnectPage } from "./pages/connect/ConnectPage";
 
 export function App() {
   return (
@@ -38,6 +39,7 @@ export function App() {
         <Route path="/mfa/cadastrar" element={<MfaEnrollPage />} />
         <Route path="/mfa/verificar" element={<MfaVerifyPage />} />
         <Route path="/conta" element={<AccountPage />} />
+        <Route path="/connect" element={<ConnectPage />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<TenantsSection />} />
           <Route path="tenants" element={<TenantsSection />} />
