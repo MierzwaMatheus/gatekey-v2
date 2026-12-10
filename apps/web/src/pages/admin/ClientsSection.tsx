@@ -61,6 +61,7 @@ export function ClientsSection() {
   const [type, setType] = useState<ClientType>("public");
   const [redirectUris, setRedirectUris] = useState("");
   const [postLogoutUris, setPostLogoutUris] = useState("");
+  const [webOrigins, setWebOrigins] = useState("+");
   const [signupMode, setSignupMode] = useState<SignupMode>("invite");
   const [defaultProfile, setDefaultProfile] = useState("");
   const [userPrefsMode, setUserPrefsMode] = useState<UserPrefsMode>("shared");
@@ -78,6 +79,7 @@ export function ClientsSection() {
     setType("public");
     setRedirectUris("");
     setPostLogoutUris("");
+    setWebOrigins("+");
     setSignupMode("invite");
     setDefaultProfile("");
     setUserPrefsMode("shared");
@@ -112,6 +114,7 @@ export function ClientsSection() {
         type,
         redirectUris: splitLinesOrCommas(redirectUris),
         postLogoutRedirectUris: splitLinesOrCommas(postLogoutUris),
+        webOrigins: splitLinesOrCommas(webOrigins),
         signupMode,
         defaultProfile:
           signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : undefined,
@@ -138,6 +141,7 @@ export function ClientsSection() {
     setPublicIdTouched(true);
     setRedirectUris(client.redirectUris.join("\n"));
     setPostLogoutUris(client.postLogoutRedirectUris.join("\n"));
+    setWebOrigins((client.webOrigins ?? []).join("\n"));
     setSignupMode(client.signupMode);
     setDefaultProfile(client.defaultProfile ?? "");
     setUserPrefsMode(client.userPrefsMode);
@@ -160,6 +164,7 @@ export function ClientsSection() {
         publicId: publicId.trim(),
         redirectUris: splitLinesOrCommas(redirectUris),
         postLogoutRedirectUris: splitLinesOrCommas(postLogoutUris),
+        webOrigins: splitLinesOrCommas(webOrigins),
         signupMode,
         defaultProfile:
           signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : null,
@@ -384,6 +389,21 @@ export function ClientsSection() {
                 onChange={(e) => setPostLogoutUris(e.target.value)}
                 className="rounded-md border border-white/15 bg-gk-surface p-2.5 font-mono text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
               />
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="client-web-origins">Origens web (CORS)</Label>
+              <textarea
+                id="client-web-origins"
+                rows={2}
+                value={webOrigins}
+                onChange={(e) => setWebOrigins(e.target.value)}
+                className="rounded-md border border-white/15 bg-gk-surface p-2.5 font-mono text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
+              />
+              <p className="text-xs text-gk-muted">
+                "+" libera as origens das Redirect URIs. Vazio bloqueia o login feito pelo navegador
+                do app.
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">

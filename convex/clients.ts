@@ -168,6 +168,7 @@ export const update = internalMutation({
     publicId: v.optional(v.string()),
     redirectUris: v.optional(v.array(v.string())),
     postLogoutRedirectUris: v.optional(v.array(v.string())),
+    webOrigins: v.optional(v.array(v.string())),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.union(v.string(), v.null())),
     userPrefsMode: v.optional(userPrefsMode),
@@ -196,6 +197,10 @@ export const update = internalMutation({
     if (args.postLogoutRedirectUris !== undefined) {
       assertRedirectUris(args.postLogoutRedirectUris, { required: false });
       patch.postLogoutRedirectUris = args.postLogoutRedirectUris;
+    }
+    if (args.webOrigins !== undefined) {
+      assertWebOrigins(args.webOrigins);
+      patch.webOrigins = args.webOrigins;
     }
     const nextSignupMode = args.signupMode ?? client.signupMode;
     if (args.signupMode !== undefined) {

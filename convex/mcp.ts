@@ -149,6 +149,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         type: clientType,
         redirectUris: v.array(v.string()),
         postLogoutRedirectUris: v.optional(v.array(v.string())),
+        /** Origens liberadas no CORS: "+" usa as das redirectUris, ou origens exatas. */
+        webOrigins: v.optional(v.array(v.string())),
         signupMode: v.optional(signupMode),
         defaultProfile: v.optional(v.string()),
         userPrefsMode: v.optional(userPrefsMode),
@@ -190,6 +192,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         publicId: v.optional(v.string()),
         redirectUris: v.optional(v.array(v.string())),
         postLogoutRedirectUris: v.optional(v.array(v.string())),
+        /** Origens liberadas no CORS: "+" usa as das redirectUris, ou origens exatas. */
+        webOrigins: v.optional(v.array(v.string())),
         signupMode: v.optional(signupMode),
         defaultProfile: v.optional(v.union(v.string(), v.null())),
         userPrefsMode: v.optional(userPrefsMode),
