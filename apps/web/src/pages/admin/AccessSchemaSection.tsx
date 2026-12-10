@@ -31,7 +31,7 @@ import { api, type Doc, type Id } from "../../lib/convexApi";
 import { AccessSchemaGuideModal } from "./AccessSchemaGuideModal";
 import { AccessSchemaPreview } from "./AccessSchemaPreview";
 import { useAdminContext } from "./AdminContext";
-import { ClientSelector, useTenantClients, type PublicClient } from "./ClientSelector";
+import { ClientSelector, useTenantClients } from "./ClientSelector";
 import { EntityTypesCatalog } from "./EntityTypesCatalog";
 import { formatError } from "./adminUtils";
 import {
@@ -41,6 +41,7 @@ import {
   slugifyKey,
   toSchemaPayload,
   validateSchemaDraft,
+  type ClientSummary,
   type DimensionDraft,
   type ModifierDraft,
   type ProfileDraft,
@@ -85,7 +86,7 @@ function AccessSchemaEditor({
   entityTypes,
 }: {
   tenantId: Id<"tenants">;
-  client: PublicClient;
+  client: ClientSummary;
   schema: Doc<"accessSchemas"> | null | undefined;
   entityTypes: Doc<"entityTypes">[];
 }) {

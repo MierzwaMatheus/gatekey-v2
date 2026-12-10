@@ -3,10 +3,10 @@ import { useQuery } from "convex/react";
 import { Check, Copy, Eye, KeyRound, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api, type Id } from "../../lib/convexApi";
-import type { PublicClient } from "./ClientSelector";
 import { toggleModifier } from "./UserAppAccessCard";
 import {
   buildPreviewTokenClaims,
+  type ClientSummary,
   type DimensionDraft,
   type PreviewEntity,
   type ProfileDraft,
@@ -16,7 +16,7 @@ import {
 type Props = {
   tenantId: Id<"tenants">;
   clientId: string;
-  mappers?: PublicClient["mappers"];
+  mappers?: ClientSummary["mappers"];
   draft: SchemaDraft;
 };
 

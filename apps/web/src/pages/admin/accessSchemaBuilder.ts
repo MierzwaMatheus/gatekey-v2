@@ -1,5 +1,7 @@
-import type { Doc } from "../../lib/convexApi";
-import type { PublicClient } from "./ClientSelector";
+import type { FunctionReturnType } from "convex/server";
+import type { api, Doc } from "../../lib/convexApi";
+
+export type ClientSummary = FunctionReturnType<typeof api.admin.clients.listByTenant>[number];
 
 export type DimensionDraft = {
   key: string;
@@ -464,7 +466,7 @@ export type PreviewGrantInput = {
   dimensions: Array<{ dimension: string; entityId: string }>;
 };
 
-type MapperItem = NonNullable<PublicClient["mappers"]>[number];
+type MapperItem = NonNullable<ClientSummary["mappers"]>[number];
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
