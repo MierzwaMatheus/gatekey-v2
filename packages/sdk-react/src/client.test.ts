@@ -183,7 +183,9 @@ describe("GateKeyClient", () => {
   });
 
   it("renova por evento: antes de expirar (fake timers), ao voltar o foco e ao receber 401 — com rotação de refresh token e sem polling fixo", async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+    });
     vi.setSystemTime(new Date("2026-12-09T12:00:00Z"));
 
     let navigatedUrl = "";
@@ -247,20 +249,46 @@ describe("GateKeyClient", () => {
     await client.handleCallback(`${REDIRECT_URI}?code=c1&state=${state}`);
     expect(refreshCount).toBe(0);
 
+    const waitForGv = (expectedGv: number) =>
+      new Promise<void>((resolve, reject) => {
+        const snap = client.getSnapshot();
+        if (snap.error) {
+          reject(snap.error);
+          return;
+        }
+        if (snap.access.gv === expectedGv) {
+          resolve();
+          return;
+        }
+        const unsub = client.subscribe(() => {
+          const next = client.getSnapshot();
+          if (next.error) {
+            unsub();
+            reject(next.error);
+          } else if (next.access.gv === expectedGv) {
+            unsub();
+            resolve();
+          }
+        });
+      });
+
     // 1) Antes do buffer (269s): nenhum refresh disparado (sem polling!)
     await vi.advanceTimersByTimeAsync(269_000);
     expect(refreshCount).toBe(0);
 
     // Aos 270s (30s antes de expirar): renova automaticamente
+    const gv2 = waitForGv(2);
     await vi.advanceTimersByTimeAsync(1_000);
+    await gv2;
     expect(refreshCount).toBe(1);
     expect(seenRefreshTokens).toEqual(["rt_1"]);
     expect(client.getSnapshot().access.gv).toBe(2);
 
     // 2) Ao voltar o foco da aba: renova com o refresh rotacionado rt_2
     client.attachWindowListeners();
+    const gv3 = waitForGv(3);
     window.dispatchEvent(new Event("focus"));
-    await vi.advanceTimersByTimeAsync(0);
+    await gv3;
     expect(refreshCount).toBe(2);
     expect(seenRefreshTokens).toEqual(["rt_1", "rt_2"]);
     expect(client.getSnapshot().access.gv).toBe(3);
