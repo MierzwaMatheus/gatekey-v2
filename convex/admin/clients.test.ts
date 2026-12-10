@@ -90,6 +90,7 @@ describe("convex/admin/clients", () => {
       await asOther.action(api.admin.clients.create, {
         tenantId: tenantA,
         name: "Cross",
+        publicId: "cross",
         type: "public",
         redirectUris: ["https://app.example.com/cb"],
       });
@@ -103,13 +104,14 @@ describe("convex/admin/clients", () => {
     const created = await asAdmin.action(api.admin.clients.create, {
       tenantId: tenantA,
       name: "Backend App",
+      publicId: "backend-app",
       type: "confidential",
       redirectUris: ["https://api.mmlo.app/callback"],
       signupMode: "invite",
       userPrefsMode: "shared",
       session: { accessTokenTtlSec: 600 },
     });
-    expect(created.clientId).toMatch(/^gk_/);
+    expect(created.clientId).toBe("backend-app");
     expect(typeof created.secret).toBe("string");
     expect(created.secret!.length).toBeGreaterThan(20);
 

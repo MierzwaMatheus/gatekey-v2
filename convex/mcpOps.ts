@@ -133,6 +133,7 @@ export const clientsUpdate = internalMutation({
     userId: v.id("users"),
     clientId: v.id("clients"),
     name: v.optional(v.string()),
+    publicId: v.optional(v.string()),
     redirectUris: v.optional(v.array(v.string())),
     postLogoutRedirectUris: v.optional(v.array(v.string())),
     signupMode: v.optional(signupMode),

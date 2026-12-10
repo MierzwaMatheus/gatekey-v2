@@ -141,10 +141,12 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 
     clients_create: tool({
       description:
-        "Cria um client OIDC/OAuth num tenant. Se for confidential, gera e retorna o secret em claro uma única vez.",
+        "Cria um client OIDC/OAuth num tenant com o ID público escolhido (publicId, ex.: myshort). Se for confidential, gera e retorna o secret em claro uma única vez.",
       args: {
         tenantId: v.id("tenants"),
         name: v.string(),
+        /** ID público legível (ex.: myshort): vai na URL de login e no `aud`. Único no GateKey. */
+        publicId: v.string(),
         type: clientType,
         redirectUris: v.array(v.string()),
         postLogoutRedirectUris: v.optional(v.array(v.string())),
@@ -181,10 +183,12 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 
     clients_update: tool({
       description:
-        "Atualiza configurações de um client (nome, redirectUris, signupMode, defaultProfile, sessão, mappers, branding ou disabled).",
+        "Atualiza configurações de um client (nome, ID público, redirectUris, signupMode, defaultProfile, sessão, mappers, branding ou disabled).",
       args: {
         clientId: v.id("clients"),
         name: v.optional(v.string()),
+        /** Troca o ID público (ex.: myshort). Apps que usam o ID antigo param de logar. */
+        publicId: v.optional(v.string()),
         redirectUris: v.optional(v.array(v.string())),
         postLogoutRedirectUris: v.optional(v.array(v.string())),
         signupMode: v.optional(signupMode),

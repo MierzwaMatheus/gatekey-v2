@@ -33,6 +33,8 @@ export const create = action({
   args: {
     tenantId: v.id("tenants"),
     name: v.string(),
+    /** ID público legível (ex.: myshort): vai na URL de login e no `aud`. */
+    publicId: v.string(),
     type: clientType,
     redirectUris: v.array(v.string()),
     postLogoutRedirectUris: v.optional(v.array(v.string())),
@@ -71,6 +73,8 @@ export const update = mutation({
   args: {
     clientId: v.id("clients"),
     name: v.optional(v.string()),
+    /** Troca o ID público. Apps que usam o ID antigo param de logar. */
+    publicId: v.optional(v.string()),
     redirectUris: v.optional(v.array(v.string())),
     postLogoutRedirectUris: v.optional(v.array(v.string())),
     signupMode: v.optional(signupMode),

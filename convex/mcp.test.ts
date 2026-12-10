@@ -247,6 +247,7 @@ describe("Servidor MCP do root", () => {
           arguments: {
             tenantId: tenantA,
             name: "App Confidencial",
+            publicId: "app-confidencial",
             type: "confidential",
             redirectUris: ["https://app.mmlo.app/cb"],
             signupMode: "open",

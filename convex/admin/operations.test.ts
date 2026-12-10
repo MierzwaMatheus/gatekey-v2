@@ -89,6 +89,7 @@ describe("convex/admin endpoints (entities, schema, grants, invites, access, aud
     const createdClient = await asAdminA.action(api.admin.clients.create, {
       tenantId: tenantA,
       name: "Portal",
+      publicId: "portal",
       type: "public",
       redirectUris: ["https://portal.mmlo.app/cb"],
       signupMode: "open",
