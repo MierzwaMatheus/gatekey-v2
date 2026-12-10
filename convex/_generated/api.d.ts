@@ -44,6 +44,7 @@ import type * as lib_clientIds from "../lib/clientIds.js";
 import type * as lib_clientSecret from "../lib/clientSecret.js";
 import type * as lib_emails from "../lib/emails.js";
 import type * as lib_errors from "../lib/errors.js";
+import type * as lib_grantInput from "../lib/grantInput.js";
 import type * as lib_inviteMailer from "../lib/inviteMailer.js";
 import type * as lib_inviteTokens from "../lib/inviteTokens.js";
 import type * as lib_keys from "../lib/keys.js";
@@ -127,6 +128,7 @@ declare const fullApi: ApiFromModules<{
   "lib/clientSecret": typeof lib_clientSecret;
   "lib/emails": typeof lib_emails;
   "lib/errors": typeof lib_errors;
+  "lib/grantInput": typeof lib_grantInput;
   "lib/inviteMailer": typeof lib_inviteMailer;
   "lib/inviteTokens": typeof lib_inviteTokens;
   "lib/keys": typeof lib_keys;
@@ -200,4 +202,5 @@ export declare const components: {
   authEmail: import("@convex-dev/auth/components/email/_generated/component.js").ComponentApi<"authEmail">;
   authPasskey: import("@convex-dev/auth/components/passkey/_generated/component.js").ComponentApi<"authPasskey">;
   resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
+  mcp: import("@convex-dev/mcp/_generated/component.js").ComponentApi<"mcp">;
 };
