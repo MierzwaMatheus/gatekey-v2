@@ -117,9 +117,15 @@ export async function validateGrantInput(
         fail("INVALID_DIMENSION_VALUE", `Entidade inválida para a dimensão "${dk}".`);
       }
       if (def.dependsOn !== undefined) {
-        // A dimensão pai nunca é múltipla quando tem dependente (regra do JSON).
-        const parentEntity = byDim.get(def.dependsOn)?.[0];
-        if (!parentEntity || !(await isSelfOrDescendant(ctx, entityId, parentEntity))) {
+        const parentIds = byDim.get(def.dependsOn) ?? [];
+        let matchesAnyParent = false;
+        for (const parentEntity of parentIds) {
+          if (await isSelfOrDescendant(ctx, entityId, parentEntity)) {
+            matchesAnyParent = true;
+            break;
+          }
+        }
+        if (!matchesAnyParent) {
           fail(
             "DEPENDENCY_MISMATCH",
             `A entidade de "${dk}" não está dentro da escolhida em "${def.dependsOn}".`,

@@ -156,32 +156,25 @@ function modifierItems(schema: Schema, list: Modifier[]) {
 const selectClass =
   "h-10 rounded-md border border-white/15 bg-gk-surface px-3 text-sm text-gk-fg-strong focus:border-gk-accent focus:outline-none";
 
-function DimensionField({
+function DimensionGroup({
   id,
-  tenantId,
-  dimension,
+  label,
   multiple,
+  entities,
   values,
-  parentEntityId,
   onChange,
 }: {
   id: string;
-  tenantId: Id<"tenants">;
-  dimension: Schema["dimensions"][number];
+  label: string;
   multiple: boolean;
+  entities: { _id: string; name: string }[];
   values: string[];
-  parentEntityId: string | undefined;
   onChange: (values: string[]) => void;
 }) {
-  const entities = useEntities(tenantId, dimension.entityType).filter(
-    (e) => !dimension.dependsOn || !parentEntityId || e.parentId === parentEntityId,
-  );
   if (multiple) {
     return (
       <fieldset className="grid gap-1.5">
-        <legend className="mb-1 text-sm font-medium text-gk-fg-strong">
-          {dimLabel(dimension)}
-        </legend>
+        <legend className="mb-1 text-sm font-medium text-gk-fg-strong">{label}</legend>
         <CheckList
           idPrefix={id}
           items={entities.map((e) => ({ key: e._id, label: e.name }))}
@@ -196,7 +189,7 @@ function DimensionField({
   }
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={id}>{dimLabel(dimension)}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <select
         id={id}
         value={values[0] ?? ""}
@@ -211,6 +204,74 @@ function DimensionField({
         ))}
       </select>
     </div>
+  );
+}
+
+function DimensionField({
+  id,
+  tenantId,
+  dimension,
+  multiple,
+  values,
+  parentEntityIds,
+  parentEntityType,
+  onChange,
+}: {
+  id: string;
+  tenantId: Id<"tenants">;
+  dimension: Schema["dimensions"][number];
+  multiple: boolean;
+  values: string[];
+  parentEntityIds: string[];
+  parentEntityType?: string;
+  onChange: (values: string[]) => void;
+}) {
+  const allEntities = useEntities(tenantId, dimension.entityType);
+  const parentEntitiesAll = useEntities(tenantId, parentEntityType ?? "__none__");
+  const selectedParents = parentEntityType
+    ? parentEntitiesAll.filter((p) => parentEntityIds.includes(p._id))
+    : [];
+
+  if (dimension.dependsOn && selectedParents.length > 1) {
+    return (
+      <div className="grid gap-2.5">
+        {selectedParents.map((parent) => {
+          const groupEntities = allEntities.filter((e) => e.parentId === parent._id);
+          const groupIds = new Set<string>(groupEntities.map((e) => e._id));
+          const groupSelected = values.filter((v) => groupIds.has(v));
+          return (
+            <DimensionGroup
+              key={parent._id}
+              id={`${id}-${parent._id}`}
+              label={`${dimLabel(dimension)} · ${parent.name}`}
+              multiple={multiple}
+              entities={groupEntities}
+              values={groupSelected}
+              onChange={(nextGroup) => {
+                const others = values.filter((v) => !groupIds.has(v));
+                onChange([...others, ...nextGroup]);
+              }}
+            />
+          );
+        })}
+      </div>
+    );
+  }
+
+  const singleParentId = parentEntityIds[0];
+  const entities = allEntities.filter(
+    (e) => !dimension.dependsOn || !singleParentId || e.parentId === singleParentId,
+  );
+
+  return (
+    <DimensionGroup
+      id={id}
+      label={dimLabel(dimension)}
+      multiple={multiple}
+      entities={entities}
+      values={values}
+      onChange={onChange}
+    />
   );
 }
 
@@ -273,6 +334,9 @@ function GrantForm({
       {profile?.dimensions.map((dk) => {
         const def = schema.dimensions.find((d) => d.key === dk);
         if (!def) return null;
+        const parentDef = def.dependsOn
+          ? schema.dimensions.find((d) => d.key === def.dependsOn)
+          : undefined;
         return (
           <DimensionField
             key={dk}
@@ -281,7 +345,8 @@ function GrantForm({
             dimension={def}
             multiple={profile.multiple?.includes(dk) ?? false}
             values={dims[dk] ?? []}
-            parentEntityId={def.dependsOn ? dims[def.dependsOn]?.[0] : undefined}
+            parentEntityIds={def.dependsOn ? (dims[def.dependsOn] ?? []) : []}
+            parentEntityType={parentDef?.entityType}
             onChange={(values) => {
               const next = { ...dims, [dk]: values };
               // Trocar o pai limpa os filhos que dependem dele.

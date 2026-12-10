@@ -243,4 +243,115 @@ describe("permissões que vêm com o perfil", () => {
       }),
     ).rejects.toThrow(/UNKNOWN_SCOPE/);
   });
+
+  test("dimensão pai com multiple aceita dimensão dependente de qualquer pai selecionado", async () => {
+    const t = convexTest(schema, modules);
+    const tenantId = await t.mutation(internal.tenants.create, {
+      actor: system,
+      slug: "acme",
+      name: "Acme",
+    });
+    await t.mutation(internal.entities.createType, {
+      actor: system,
+      tenantId,
+      key: "empresa",
+      name: "Empresa",
+    });
+    await t.mutation(internal.entities.createType, {
+      actor: system,
+      tenantId,
+      key: "area",
+      name: "Área",
+    });
+    const empA = await t.mutation(internal.entities.create, {
+      actor: system,
+      tenantId,
+      type: "empresa",
+      name: "Empresa A",
+    });
+    const empB = await t.mutation(internal.entities.create, {
+      actor: system,
+      tenantId,
+      type: "empresa",
+      name: "Empresa B",
+    });
+    const areaA = await t.mutation(internal.entities.create, {
+      actor: system,
+      tenantId,
+      type: "area",
+      name: "Área A1",
+      parentId: empA,
+    });
+    const areaB = await t.mutation(internal.entities.create, {
+      actor: system,
+      tenantId,
+      type: "area",
+      name: "Área B1",
+      parentId: empB,
+    });
+    const empC = await t.mutation(internal.entities.create, {
+      actor: system,
+      tenantId,
+      type: "empresa",
+      name: "Empresa C",
+    });
+    const areaC = await t.mutation(internal.entities.create, {
+      actor: system,
+      tenantId,
+      type: "area",
+      name: "Área C1",
+      parentId: empC,
+    });
+    const clientId = await t.mutation(internal.clients.create, {
+      actor: system,
+      tenantId,
+      name: "InTable",
+      publicId: "intable",
+      type: "public",
+      redirectUris: ["https://intable.test/cb"],
+    });
+    await t.mutation(internal.accessSchema.set, {
+      actor: system,
+      clientId,
+      profiles: [
+        {
+          key: "gestor",
+          dimensions: ["empresa", "area"],
+          multiple: ["empresa", "area"],
+        },
+      ],
+      scopes: [],
+      modifiers: [],
+      dimensions: [
+        { key: "empresa", entityType: "empresa" },
+        { key: "area", entityType: "area", dependsOn: "empresa" },
+      ],
+    });
+    const userId = await t.run((ctx) => ctx.db.insert("users", { createdAt: Date.now() }));
+    await set(t, clientId, userId, [
+      {
+        profile: "gestor",
+        dimensions: [
+          { dimension: "empresa", entityId: empA },
+          { dimension: "empresa", entityId: empB },
+          { dimension: "area", entityId: areaA },
+          { dimension: "area", entityId: areaB },
+        ],
+      },
+    ]);
+    const [grant] = await t.query(internal.grants.listForUserClient, { userId, clientId });
+    expect(grant!.dimensions).toHaveLength(4);
+
+    await expect(
+      set(t, clientId, userId, [
+        {
+          profile: "gestor",
+          dimensions: [
+            { dimension: "empresa", entityId: empA },
+            { dimension: "area", entityId: areaC },
+          ],
+        },
+      ]),
+    ).rejects.toThrow(/DEPENDENCY_MISMATCH/);
+  });
 });

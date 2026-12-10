@@ -167,8 +167,13 @@ describe("Painel /admin — seções", () => {
     };
     mockMutationFn.mockResolvedValueOnce(1);
 
-    render(<AccessSchemaSection />);
+    render(
+      <MemoryRouter>
+        <AccessSchemaSection />
+      </MemoryRouter>,
+    );
 
+    expect(screen.getByRole("heading", { name: /regras de acesso/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^perfil$/i }));
     fireEvent.change(screen.getByPlaceholderText(/key \(ex: admin\)/i), {
       target: { value: "admin" },
@@ -300,6 +305,8 @@ describe("Painel /admin — seções", () => {
     expect(screen.getByText(/desenvolvido por/i)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "mmlo" })).toBeInTheDocument();
     expect(screen.getByText("Conteúdo Tenants")).toBeInTheDocument();
+    expect(screen.getAllByText("Regras de acesso").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Access Schema")).not.toBeInTheDocument();
   });
   it("AdminLayout mostra na barra lateral o nome e a cor escolhidos em Minha conta", () => {
     queryResolver = (name) => {
