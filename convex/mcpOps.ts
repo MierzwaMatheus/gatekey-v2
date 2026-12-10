@@ -37,6 +37,7 @@ import {
   listTenantUsers,
   userAccessOverview,
 } from "./tenantUsers";
+import type { AuditEntryLabeled } from "./lib/auditLabels";
 import { getPrimaryEmail } from "./lib/userEmails";
 import {
   actor as actorValidator,
@@ -396,9 +397,9 @@ export const auditSearch = internalQuery({
     from: v.optional(v.number()),
     to: v.optional(v.number()),
   },
-  handler: async (ctx, { userId, ...args }): Promise<PaginationResult<Doc<"auditLog">>> => {
+  handler: async (ctx, { userId, ...args }): Promise<PaginationResult<AuditEntryLabeled>> => {
     await assertUserIsTenantAdmin(ctx, userId, args.tenantId);
-    return await ctx.runQuery(internal.audit.search, args);
+    return await ctx.runQuery(internal.audit.searchLabeled, args);
   },
 });
 

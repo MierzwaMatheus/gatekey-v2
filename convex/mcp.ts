@@ -816,7 +816,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
     // ---- Audit log e retenção -----------------------------------------------
     audit_search: tool({
       description:
-        "Busca entradas no audit log de um tenant (mais recentes primeiro, paginado) com filtros opcionais de ação, ator, client e intervalo de datas (ms).",
+        "Busca entradas no audit log de um tenant (mais recentes primeiro, paginado) com filtros opcionais de ação, ator, client e intervalo de datas (ms). Cada entrada traz `labels` legíveis (ator, alvo, pessoa citada, app, tenant, perfil) além dos ids.",
       args: {
         tenantId: v.id("tenants"),
         numItems: v.optional(v.number()),
