@@ -31,6 +31,7 @@ export async function createTenantAndClient(
     webOrigins?: string[];
     signupMode?: "invite" | "open";
     defaultProfile?: string;
+    managementScopes?: string[];
     session?: {
       accessTokenTtlSec?: number;
       refreshIdleSec?: number;
@@ -68,6 +69,7 @@ export async function createTenantAndClient(
     signupMode,
     defaultProfile,
     session: opts.session,
+    managementScopes: opts.managementScopes,
   });
 
   if (autoOpen) {
