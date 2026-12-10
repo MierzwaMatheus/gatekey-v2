@@ -1,6 +1,6 @@
 {
   "name": "@gatekey/convex",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Convex integration for GateKey: auth.config.ts, ConvexProviderWithAuth hook and server-side access guards",
   "license": "MIT",
   "type": "module",
