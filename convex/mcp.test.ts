@@ -123,7 +123,10 @@ describe("Servidor MCP do root", () => {
         "entities_list_types",
         "entities_create_type",
         "entities_list_by_type",
+        "entities_list_all",
         "entities_create",
+        "entities_update",
+        "entities_remove",
         "grants_list_users",
         "grants_grant",
         "grants_revoke",
@@ -383,6 +386,81 @@ describe("Servidor MCP do root", () => {
       ),
     ) as Array<{ name: string }>;
     expect(lojas.map((l) => l.name)).toEqual(["Centro"]);
+
+    const todas = parseToolJson(
+      await rpc(
+        root,
+        "tools/call",
+        { name: "entities_list_all", arguments: { tenantId: tenantA } },
+        adminAKey,
+      ),
+    ) as Array<{ _id: Id<"entities"> }>;
+    expect(todas.map((e) => e._id)).toEqual([loja.entityId]);
+
+    const lojaTemp = parseToolJson(
+      await rpc(
+        root,
+        "tools/call",
+        {
+          name: "entities_create",
+          arguments: { tenantId: tenantA, type: "loja", name: "Temporária", parentId: loja.entityId },
+        },
+        adminAKey,
+      ),
+    ) as { entityId: Id<"entities"> };
+    await rpc(
+      root,
+      "tools/call",
+      {
+        name: "entities_update",
+        arguments: {
+          tenantId: tenantA,
+          entityId: lojaTemp.entityId,
+          name: "Temp Editada",
+          parentId: null,
+        },
+      },
+      adminAKey,
+    );
+    const aposUpdate = parseToolJson(
+      await rpc(
+        root,
+        "tools/call",
+        { name: "entities_list_all", arguments: { tenantId: tenantA } },
+        adminAKey,
+      ),
+    ) as Array<{ _id: Id<"entities">; name: string; parentId?: string }>;
+    expect(aposUpdate.find((e) => e._id === lojaTemp.entityId)).toMatchObject({
+      name: "Temp Editada",
+    });
+    expect(aposUpdate.find((e) => e._id === lojaTemp.entityId)?.parentId).toBeUndefined();
+
+    const removeSemConfirm = await rpc(
+      root,
+      "tools/call",
+      { name: "entities_remove", arguments: { tenantId: tenantA, entityId: lojaTemp.entityId } },
+      adminAKey,
+    );
+    expect(removeSemConfirm.body.error || (removeSemConfirm.body.result as { isError?: boolean })?.isError).toBeTruthy();
+
+    await rpc(
+      root,
+      "tools/call",
+      {
+        name: "entities_remove",
+        arguments: { tenantId: tenantA, entityId: lojaTemp.entityId, confirm: true },
+      },
+      adminAKey,
+    );
+    const aposRemove = parseToolJson(
+      await rpc(
+        root,
+        "tools/call",
+        { name: "entities_list_all", arguments: { tenantId: tenantA } },
+        adminAKey,
+      ),
+    ) as Array<{ _id: Id<"entities"> }>;
+    expect(aposRemove.map((e) => e._id)).toEqual([loja.entityId]);
 
     // 4. AccessSchema
     const schemaVersion = parseToolJson(

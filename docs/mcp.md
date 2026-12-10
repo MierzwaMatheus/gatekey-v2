@@ -82,7 +82,10 @@ claude mcp add --transport http gatekey https://<deployment>.convex.site/mcp \
 | `entities_list_types` | `admin:read` | Admin do tenant | Lista tipos de entidade configurados no tenant. |
 | `entities_create_type` | `admin:write` | Admin do tenant | Cria um tipo de entidade (`key`, `name`). |
 | `entities_list_by_type` | `admin:read` | Admin do tenant | Lista entidades de um tipo no tenant. |
+| `entities_list_all` | `admin:read` | Admin do tenant | Lista todas as entidades do tenant (todos os tipos e `parentId`). |
 | `entities_create` | `admin:write` | Admin do tenant | Cria uma entidade (`type`, `name`, `parentId?`, `externalId?`). |
+| `entities_update` | `admin:write` | Admin do tenant | Atualiza `name`, `parentId` ou `externalId` (`null` limpa). |
+| `entities_remove` | `admin:write` | Admin do tenant | Remove entidade sem filhos nem grants/convites vinculados. **Exige `confirm: true`.** |
 
 ### Usuários e Grants
 

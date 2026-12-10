@@ -236,6 +236,14 @@ export const entitiesListByType = internalQuery({
   },
 });
 
+export const entitiesListAll = internalQuery({
+  args: { userId: v.id("users"), tenantId: v.id("tenants") },
+  handler: async (ctx, { userId, tenantId }): Promise<Doc<"entities">[]> => {
+    await assertUserIsTenantAdmin(ctx, userId, tenantId);
+    return await ctx.runQuery(internal.entities.listAll, { tenantId });
+  },
+});
+
 export const entitiesCreate = internalMutation({
   args: {
     userId: v.id("users"),
@@ -248,6 +256,41 @@ export const entitiesCreate = internalMutation({
   handler: async (ctx, { userId, ...args }): Promise<Id<"entities">> => {
     await assertUserIsTenantAdmin(ctx, userId, args.tenantId);
     return await ctx.runMutation(internal.entities.create, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+export const entitiesUpdate = internalMutation({
+  args: {
+    userId: v.id("users"),
+    tenantId: v.id("tenants"),
+    entityId: v.id("entities"),
+    name: v.optional(v.string()),
+    parentId: v.optional(v.union(v.id("entities"), v.null())),
+    externalId: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, { userId, ...args }): Promise<Id<"entities">> => {
+    await assertUserIsTenantAdmin(ctx, userId, args.tenantId);
+    return await ctx.runMutation(internal.entities.update, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+export const entitiesRemove = internalMutation({
+  args: {
+    userId: v.id("users"),
+    tenantId: v.id("tenants"),
+    entityId: v.id("entities"),
+  },
+  handler: async (ctx, { userId, ...args }): Promise<Id<"entities">> => {
+    await assertUserIsTenantAdmin(ctx, userId, args.tenantId);
+    return await ctx.runMutation(internal.entities.remove, {
       actor: userActor(userId),
       auditOrigin: "mcp",
       ...args,
