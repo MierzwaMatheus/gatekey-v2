@@ -101,7 +101,7 @@ describe("tenants.addMember", () => {
       slug: "mmlo",
       name: "mmlo",
     });
-    const userId = await t.run((ctx) => ctx.db.insert("users", { email: "a@b.c" }));
+    const userId = await t.run((ctx) => ctx.db.insert("users", { createdAt: Date.now() }));
     await t.mutation(internal.tenants.addMember, {
       actor: system,
       tenantId,
@@ -119,7 +119,7 @@ describe("tenants.addMember", () => {
 describe("super admin", () => {
   test("marca e consulta super admin", async () => {
     const t = convexTest(schema, modules);
-    const userId = await t.run((ctx) => ctx.db.insert("users", {}));
+    const userId = await t.run((ctx) => ctx.db.insert("users", { createdAt: Date.now() }));
     expect(await t.query(internal.tenants.isSuperAdmin, { userId })).toBe(false);
     await t.mutation(internal.tenants.addSuperAdmin, { actor: system, userId });
     expect(await t.query(internal.tenants.isSuperAdmin, { userId })).toBe(true);

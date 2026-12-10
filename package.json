@@ -6,11 +6,13 @@
   "scripts": {
     "dev:web": "pnpm --filter @gatekey/web dev",
     "test": "vitest run",
-    "typecheck": "tsc -p convex/tsconfig.json --noEmit && pnpm -r typecheck",
+    "typecheck": "tsc -p convex/tsconfig.json --noEmit && tsc -p convex/tsconfig.test.json --noEmit && pnpm -r typecheck",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write ."
   },
   "dependencies": {
+    "@convex-dev/auth": "^2.1.0",
+    "@convex-dev/resend": "^0.2.10",
     "convex": "^1.51.2",
     "jose": "^6.3.1"
   },

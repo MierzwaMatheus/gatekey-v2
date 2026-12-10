@@ -1,14 +1,14 @@
 import { defineSchema } from "convex/server";
 import { accessTables } from "./schema/access";
 import { auditTables } from "./schema/audit";
+import { authTables } from "./schema/auth";
 import { clientsTables } from "./schema/clients";
 import { keysTables } from "./schema/keys";
 import { tenantsTables } from "./schema/tenants";
 import { userProfilesTables } from "./schema/userProfiles";
-import { usersPlaceholderTables } from "./schema/usersPlaceholder";
 
 export default defineSchema({
-  ...usersPlaceholderTables,
+  ...authTables,
   ...tenantsTables,
   ...clientsTables,
   ...accessTables,

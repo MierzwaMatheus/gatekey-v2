@@ -8,7 +8,7 @@ const system = { type: "system" as const };
 
 test("cria e substitui o metadata livre do usuário", async () => {
   const t = convexTest(schema, modules);
-  const userId = await t.run((ctx) => ctx.db.insert("users", {}));
+  const userId = await t.run((ctx) => ctx.db.insert("users", { createdAt: Date.now() }));
   expect(await t.query(internal.userProfiles.get, { userId })).toBeNull();
 
   await t.mutation(internal.userProfiles.setMetadata, {
@@ -30,7 +30,7 @@ test("cria e substitui o metadata livre do usuário", async () => {
 test("usuário inexistente dá NOT_FOUND", async () => {
   const t = convexTest(schema, modules);
   const userId = await t.run(async (ctx) => {
-    const id = await ctx.db.insert("users", {});
+    const id = await ctx.db.insert("users", { createdAt: Date.now() });
     await ctx.db.delete("users", id);
     return id;
   });

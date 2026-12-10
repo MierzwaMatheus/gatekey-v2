@@ -10,6 +10,9 @@
 
 import type * as accessSchema from "../accessSchema.js";
 import type * as audit from "../audit.js";
+import type * as auth from "../auth.js";
+import type * as authPasskey from "../authPasskey.js";
+import type * as authSession from "../authSession.js";
 import type * as clients from "../clients.js";
 import type * as crons from "../crons.js";
 import type * as entities from "../entities.js";
@@ -29,13 +32,14 @@ import type * as lib_session from "../lib/session.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as schema_access from "../schema/access.js";
 import type * as schema_audit from "../schema/audit.js";
+import type * as schema_auth from "../schema/auth.js";
 import type * as schema_clients from "../schema/clients.js";
 import type * as schema_keys from "../schema/keys.js";
 import type * as schema_tenants from "../schema/tenants.js";
 import type * as schema_userProfiles from "../schema/userProfiles.js";
-import type * as schema_usersPlaceholder from "../schema/usersPlaceholder.js";
 import type * as tenants from "../tenants.js";
 import type * as userProfiles from "../userProfiles.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -46,6 +50,9 @@ import type {
 declare const fullApi: ApiFromModules<{
   accessSchema: typeof accessSchema;
   audit: typeof audit;
+  auth: typeof auth;
+  authPasskey: typeof authPasskey;
+  authSession: typeof authSession;
   clients: typeof clients;
   crons: typeof crons;
   entities: typeof entities;
@@ -65,13 +72,14 @@ declare const fullApi: ApiFromModules<{
   "lib/validators": typeof lib_validators;
   "schema/access": typeof schema_access;
   "schema/audit": typeof schema_audit;
+  "schema/auth": typeof schema_auth;
   "schema/clients": typeof schema_clients;
   "schema/keys": typeof schema_keys;
   "schema/tenants": typeof schema_tenants;
   "schema/userProfiles": typeof schema_userProfiles;
-  "schema/usersPlaceholder": typeof schema_usersPlaceholder;
   tenants: typeof tenants;
   userProfiles: typeof userProfiles;
+  users: typeof users;
 }>;
 
 /**
@@ -100,4 +108,10 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
+  authPassword: import("@convex-dev/auth/components/password/_generated/component.js").ComponentApi<"authPassword">;
+  authEmail: import("@convex-dev/auth/components/email/_generated/component.js").ComponentApi<"authEmail">;
+  authPasskey: import("@convex-dev/auth/components/passkey/_generated/component.js").ComponentApi<"authPasskey">;
+  resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
+};
