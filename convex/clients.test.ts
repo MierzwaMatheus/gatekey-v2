@@ -339,3 +339,21 @@ describe("clients: ID público legível", () => {
     expect(JSON.stringify(audit.at(-1)?.details)).toContain("myshort");
   });
 });
+
+describe("clients: origens web (CORS) na edição", () => {
+  test("update troca as origens e recusa origem inválida", async () => {
+    const { t, tenantId } = await setup();
+    const id = await t.mutation(internal.clients.create, {
+      actor: system,
+      tenantId,
+      ...spa,
+      publicId: "tucano",
+    });
+    await t.mutation(internal.clients.update, { actor: system, clientId: id, webOrigins: ["+"] });
+    const doc = await t.query(internal.clients.getById, { clientId: id });
+    expect(doc!.webOrigins).toEqual(["+"]);
+    await expect(
+      t.mutation(internal.clients.update, { actor: system, clientId: id, webOrigins: ["nao é url"] }),
+    ).rejects.toThrow();
+  });
+});
