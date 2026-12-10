@@ -20,7 +20,9 @@ async function env() {
   const call = (method: string, path: string, body?: unknown) =>
     api(e.harness, e.app.slug, token, method, path, body);
   const inviteMails = async (to: string) =>
-    (await sentEmails(e.harness.root)).filter((m) => m.to.includes(to) && /convite/i.test(m.subject));
+    (await sentEmails(e.harness.root)).filter(
+      (m) => m.to.includes(to) && `${m.text ?? ""}${m.html ?? ""}`.includes("/convite?token="),
+    );
   const pendingRows = async () =>
     await e.harness.root.run((ctx) => ctx.db.query("pendingAppAccess").collect());
   const tenantInvites = async () =>
@@ -238,7 +240,6 @@ describe("Management API: GET /invites", () => {
     const callB = (method: string, path: string, body?: unknown) =>
       api(harness, b.slug, tokenB, method, path, body);
     await call("POST", "/invites", { email: "a@x.com", profile: "gerente" });
-    // usa o mesmo convite aberto do tenant para o app B só com o acesso do B
     await callB("POST", "/invites", { email: "b@x.com", profile: "operador" });
     expect(
       (await call("GET", "/invites")).json.data.map((i: { email: string }) => i.email),

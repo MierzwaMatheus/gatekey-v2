@@ -153,17 +153,6 @@ const entityOut = (e: Doc<"entities">) => ({
   externalId: e.externalId ?? null,
 });
 
-const inviteOut = (i: Omit<Doc<"invites">, "tokenHash">) => ({
-  id: i._id,
-  email: i.email,
-  profile: i.profile,
-  scopes: i.scopes,
-  modifiers: i.modifiers,
-  dimensions: i.dimensions,
-  status: i.status,
-  expiresAt: i.expiresAt,
-});
-
 const grantOut = (g: Doc<"grants">) => ({
   id: g._id,
   profile: g.profile,
@@ -286,7 +275,7 @@ const routes: Route[] = [
     },
   },
 
-  // Convites (só do próprio client)
+  // Convites (só do próprio client): convite do tenant com acesso pendente neste app
   {
     method: "GET",
     pattern: /^invites$/,
@@ -294,12 +283,22 @@ const routes: Route[] = [
     handle: async ({ ctx, auth, url }) => {
       const paginationOpts = page(url);
       const result = await paged(url, () =>
-        ctx.runQuery(internal.invites.listPendingByClient, {
+        ctx.runQuery(internal.management.invites.listPending, {
+          tenantId: auth.tenant._id,
           clientId: auth.client._id,
           paginationOpts,
         }),
       );
-      return list(result.page.map(inviteOut), result);
+      return list(
+        result.page.map(({ id, email, profile, grants, expiresAt }) => ({
+          id,
+          email,
+          profile,
+          grants: grants.map((g) => ({ ...g })),
+          expiresAt,
+        })),
+        result,
+      );
     },
   },
   {
@@ -308,27 +307,19 @@ const routes: Route[] = [
     scope: "invites:write",
     handle: async ({ ctx, auth, request }) => {
       const body = await readBody(request);
-      const expiresInSec = body.expiresInSec;
-      if (expiresInSec !== undefined && typeof expiresInSec !== "number") {
-        bad('O campo "expiresInSec" tem de ser número.');
-      }
-      const email = str(body, "email", true);
-      // O token em claro não sai pela API: o link vai por e-mail para a pessoa convidada.
-      const sent = await ctx.runAction(internal.invites.send, {
+      const result = await ctx.runAction(internal.management.invites.invite, {
         actor: actorOf(auth),
+        auditOrigin: ORIGIN,
+        tenantId: auth.tenant._id,
         clientId: auth.client._id,
-        email,
+        email: str(body, "email", true),
+        name: str(body, "name"),
         profile: str(body, "profile", true),
         scopes: strList(body, "scopes"),
         modifiers: strList(body, "modifiers"),
         dimensions: dimensions(body),
-        expiresInSec,
       });
-      const invite = await ctx.runQuery(internal.management.store.getInvite, {
-        clientId: auth.client._id,
-        id: sent.inviteId,
-      });
-      return apiJson({ data: { ...inviteOut(invite!), emailSent: sent.emailSent } }, 201);
+      return apiJson({ data: result }, 201);
     },
   },
   {
@@ -336,16 +327,19 @@ const routes: Route[] = [
     pattern: new RegExp(`^invites/${ID}$`),
     scope: "invites:write",
     handle: async ({ ctx, auth, params }) => {
-      const invite = await ctx.runQuery(internal.management.store.getInvite, {
+      const invite = await ctx.runQuery(internal.management.invites.getPending, {
+        tenantId: auth.tenant._id,
         clientId: auth.client._id,
         id: params[0]!,
       });
       if (!invite) return notFound("Convite");
-      await ctx.runMutation(internal.invites.revoke, {
+      const status = await ctx.runMutation(internal.management.invites.removeForClient, {
         actor: actorOf(auth),
-        inviteId: invite._id,
+        auditOrigin: ORIGIN,
+        inviteId: invite.id,
+        clientId: auth.client._id,
       });
-      return apiJson({ data: { id: invite._id, status: "revoked" } });
+      return apiJson({ data: { id: invite.id, status } });
     },
   },
 

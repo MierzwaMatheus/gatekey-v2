@@ -18,16 +18,6 @@ export const getEntity = internalQuery({
   },
 });
 
-export const getInvite = internalQuery({
-  args: { clientId: v.id("clients"), id: v.string() },
-  handler: async (ctx, { clientId, id }) => {
-    const inviteId = ctx.db.normalizeId("invites", id);
-    if (!inviteId) return null;
-    const invite = await ctx.db.get("invites", inviteId);
-    return invite && invite.clientId === clientId ? invite : null;
-  },
-});
-
 export const getGrant = internalQuery({
   args: { clientId: v.id("clients"), id: v.string() },
   handler: async (ctx, { clientId, id }) => {
