@@ -276,6 +276,38 @@ describe("Painel /admin — seções", () => {
     expect(screen.getByRole("img", { name: "mmlo" })).toBeInTheDocument();
     expect(screen.getByText("Conteúdo Tenants")).toBeInTheDocument();
   });
+  it("AdminLayout mostra na barra lateral o nome e a cor escolhidos em Minha conta", () => {
+    queryResolver = (name) => {
+      if (name === "auth:getCurrentSession") {
+        return {
+          sessionId: "s1",
+          userId: "u1",
+          email: "matheus@mmlo.app",
+          authMethod: "emailPassword",
+          mfaStatus: "not_required",
+          mfaPending: false,
+        };
+      }
+      if (name === "admin/tenants:me") return { userId: "u1", isSuperAdmin: true };
+      if (name === "admin/tenants:list") return mockContext.tenants;
+      if (name === "account/prefs:get") {
+        return { mode: "shared", name: "Matheus Lopes", accentColor: "#22d3ee", photoUrl: null };
+      }
+      return undefined;
+    };
+    render(
+      <MemoryRouter initialEntries={["/admin/tenants"]}>
+        <Routes>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route path="tenants" element={<div>Conteúdo Tenants</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByText("Matheus Lopes").length).toBeGreaterThan(0);
+    expect(document.documentElement.style.getPropertyValue("--gk-brand-color")).toBe("#22d3ee");
+  });
+
   it("AdminLayout não mostra o painel para conta sem papel de admin", () => {
     queryResolver = (name) => {
       if (name === "auth:getCurrentSession") {
