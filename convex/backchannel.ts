@@ -11,6 +11,7 @@ import {
   type MutationCtx,
 } from "./_generated/server";
 import { signJwt } from "./keyring/actions";
+import { isValidBackchannelLogoutUri } from "./lib/redirectUris";
 import { tenantIssuer } from "./oidc/config";
 import { generateJti } from "./oidc/tokens";
 
@@ -118,7 +119,7 @@ export const deliver = internalAction({
   },
   handler: async (ctx, { userId, clientId, gv, attempt }) => {
     const target = await ctx.runQuery(internal.backchannel.loadTarget, { clientId });
-    if (!target) return; // o app tirou a URL (ou o client sumiu) antes de enviar
+    if (!target || !isValidBackchannelLogoutUri(target.uri)) return;
 
     const { token } = await signJwt(ctx, {
       issuer: target.issuer,
@@ -140,8 +141,7 @@ export const deliver = internalAction({
         attempt,
         gv,
         target: safeTarget(target.uri),
-        ...(result.status !== undefined ? { status: result.status } : {}),
-        ...(result.error ? { error: result.error } : {}),
+        outcome: ok ? "ok" : "failed",
         ...(ok ? {} : { final }),
       },
     });
