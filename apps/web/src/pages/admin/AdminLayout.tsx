@@ -1,7 +1,6 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import {
   Button,
-  HudPanel,
   Sidebar,
   Toast,
   ToastClose,
@@ -21,16 +20,18 @@ import {
   MailPlus,
   ShieldCheck,
   UserCheck,
+  UserCog,
   Users,
 } from "lucide-react";
 import { useState } from "react";
-import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
+import { Outlet, useLocation, useNavigate } from "react-router";
 import { useConvexAuth, useQuery } from "convex/react";
+import { ProtectedRoute } from "../../components/ProtectedRoute";
 import { api, type Id } from "../../lib/convexApi";
 import type { AdminOutletContext } from "./AdminContext";
 
 export function AdminLayout() {
-  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { isAuthenticated } = useConvexAuth();
   const { signOut } = useAuthActions();
   const location = useLocation();
   const navigate = useNavigate();
@@ -52,34 +53,6 @@ export function AdminLayout() {
   const effectiveTenantId = tenants?.some((t) => t._id === selectedTenantId)
     ? selectedTenantId
     : (tenants?.[0]?._id ?? null);
-
-  if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-gk-bg text-sm text-gk-muted">
-        Carregando sessão...
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/admin/entrar" replace />;
-  }
-
-  if (session?.mfaPending) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-gk-bg p-6">
-        <HudPanel className="max-w-md space-y-4 p-6">
-          <h1 className="text-lg font-bold text-gk-fg-strong">Verificação MFA pendente</h1>
-          <p className="text-sm text-gk-muted">
-            Conclua a verificação de dois fatores antes de acessar o painel administrativo.
-          </p>
-          <Button variant="outline" onClick={() => void signOut()}>
-            Sair
-          </Button>
-        </HudPanel>
-      </div>
-    );
-  }
 
   const navItems: SidebarNavItem[] = [
     {
@@ -168,71 +141,82 @@ export function AdminLayout() {
   };
 
   return (
-    <ToastProvider>
-      <div className="flex min-h-screen flex-col bg-gk-bg text-gk-fg lg:flex-row">
-        <Sidebar
-          navItems={navItems}
-          user={{
-            name: session?.email?.split("@")[0] ?? "Admin",
-            email: session?.email ?? undefined,
-            role: me?.isSuperAdmin ? "super_admin" : "tenant_admin",
-          }}
-          onNavigate={(item) => navigate(item.href)}
-          footerExtra={
-            <div className="grid gap-2">
-              {tenants && tenants.length > 0 ? (
-                <div className="grid gap-1">
-                  <label
-                    htmlFor="sidebar-tenant-select"
-                    className="font-mono text-[10px] uppercase tracking-wider text-gk-muted"
-                  >
-                    Tenant ativo
-                  </label>
-                  <select
-                    id="sidebar-tenant-select"
-                    value={effectiveTenantId ?? ""}
-                    onChange={(e) => {
-                      setSelectedTenantId(e.target.value as Id<"tenants">);
-                      setSelectedClientId(null);
-                    }}
-                    className="h-8 rounded border border-white/15 bg-gk-surface px-2 text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
-                  >
-                    {tenants.map((t) => (
-                      <option key={t._id} value={t._id}>
-                        {t.name} ({t.slug})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="justify-start gap-2 text-gk-muted hover:text-gk-fg-strong"
-                onClick={() => void signOut()}
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sair
-              </Button>
+    <ProtectedRoute>
+      <ToastProvider>
+        <div className="flex min-h-screen flex-col bg-gk-bg text-gk-fg lg:flex-row">
+          <Sidebar
+            navItems={navItems}
+            user={{
+              name: session?.email?.split("@")[0] ?? "Admin",
+              email: session?.email ?? undefined,
+              role: me?.isSuperAdmin ? "super_admin" : "tenant_admin",
+            }}
+            onNavigate={(item) => navigate(item.href)}
+            footerExtra={
+              <div className="grid gap-2">
+                {tenants && tenants.length > 0 ? (
+                  <div className="grid gap-1">
+                    <label
+                      htmlFor="sidebar-tenant-select"
+                      className="font-mono text-[10px] uppercase tracking-wider text-gk-muted"
+                    >
+                      Tenant ativo
+                    </label>
+                    <select
+                      id="sidebar-tenant-select"
+                      value={effectiveTenantId ?? ""}
+                      onChange={(e) => {
+                        setSelectedTenantId(e.target.value as Id<"tenants">);
+                        setSelectedClientId(null);
+                      }}
+                      className="h-8 rounded border border-white/15 bg-gk-surface px-2 text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
+                    >
+                      {tenants.map((t) => (
+                        <option key={t._id} value={t._id}>
+                          {t.name} ({t.slug})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="justify-start gap-2 text-gk-muted hover:text-gk-fg-strong"
+                  onClick={() => navigate("/conta")}
+                >
+                  <UserCog className="h-3.5 w-3.5" />
+                  Minha conta
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="justify-start gap-2 text-gk-muted hover:text-gk-fg-strong"
+                  onClick={() => void signOut()}
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sair
+                </Button>
+              </div>
+            }
+          />
+
+          <main className="flex-1 overflow-x-hidden px-4 py-6 sm:px-8 lg:px-10">
+            <div className="mx-auto max-w-6xl">
+              <Outlet context={contextValue} />
             </div>
-          }
-        />
+          </main>
+        </div>
 
-        <main className="flex-1 overflow-x-hidden px-4 py-6 sm:px-8 lg:px-10">
-          <div className="mx-auto max-w-6xl">
-            <Outlet context={contextValue} />
-          </div>
-        </main>
-      </div>
-
-      {toast ? (
-        <Toast open onOpenChange={(open) => !open && setToast(null)}>
-          <ToastTitle>{toast.title}</ToastTitle>
-          {toast.description ? <ToastDescription>{toast.description}</ToastDescription> : null}
-          <ToastClose />
-        </Toast>
-      ) : null}
-      <ToastViewport />
-    </ToastProvider>
+        {toast ? (
+          <Toast open onOpenChange={(open) => !open && setToast(null)}>
+            <ToastTitle>{toast.title}</ToastTitle>
+            {toast.description ? <ToastDescription>{toast.description}</ToastDescription> : null}
+            <ToastClose />
+          </Toast>
+        ) : null}
+        <ToastViewport />
+      </ToastProvider>
+    </ProtectedRoute>
   );
 }

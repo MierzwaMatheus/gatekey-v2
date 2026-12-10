@@ -1,0 +1,145 @@
+import { useAuthActions } from "@convex-dev/auth/react";
+import { AuthShell, Button, Input, Label } from "@gatekey/ui";
+import { useAction, useConvexAuth, useQuery } from "convex/react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router";
+import { api } from "../../lib/convexApi";
+import { formatMfaError } from "../../lib/mfaHelpers";
+import { getRedirectTarget } from "../../lib/redirect";
+
+export function MfaVerifyPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { signOut } = useAuthActions();
+
+  const session = useQuery(api.auth.getCurrentSession, isAuthenticated ? {} : "skip");
+  const verifyChallenge = useAction(api.mfa.verifyChallenge);
+
+  const [mode, setMode] = useState<"totp" | "backup">("totp");
+  const [code, setCode] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retryAfter, setRetryAfter] = useState<number>(0);
+
+  const originRoute = getRedirectTarget(location);
+
+  useEffect(() => {
+    if (retryAfter <= 0) return;
+    const timer = setInterval(() => {
+      setRetryAfter((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [retryAfter]);
+
+  if (isLoading || (isAuthenticated && session === undefined)) {
+    return (
+      <AuthShell title="Verificação em duas etapas">
+        <p className="text-sm text-gk-muted">Carregando sessão...</p>
+      </AuthShell>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <Navigate to="/admin/entrar" state={{ from: location.pathname + location.search }} replace />
+    );
+  }
+
+  if (session?.mfaStatus === "enroll_required") {
+    return <Navigate to="/mfa/cadastrar" state={{ from: originRoute }} replace />;
+  }
+
+  if (session && !session.mfaPending) {
+    return <Navigate to={originRoute} replace />;
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setPending(true);
+    try {
+      await verifyChallenge({ code: code.trim() });
+      navigate(originRoute, { replace: true });
+    } catch (err) {
+      const formatted = formatMfaError(err);
+      setError(formatted.message);
+      if (formatted.retryAfter !== undefined) {
+        setRetryAfter(formatted.retryAfter);
+      }
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const displayError =
+    retryAfter > 0 ? `Muitas tentativas. Tente novamente em ${retryAfter}s.` : error;
+
+  return (
+    <AuthShell
+      title="Verificação em duas etapas"
+      subtitle={
+        mode === "totp"
+          ? "Digite o código de 6 dígitos do seu aplicativo autenticador."
+          : "Digite um dos seus códigos de recuperação (xxxxx-xxxxx)."
+      }
+    >
+      <form onSubmit={handleSubmit} className="grid gap-4">
+        <div className="grid gap-1.5">
+          <Label htmlFor="mfa-verify-code">
+            {mode === "totp" ? "Código de 6 dígitos" : "Código de recuperação"}
+          </Label>
+          <Input
+            id="mfa-verify-code"
+            type="text"
+            inputMode={mode === "totp" ? "numeric" : "text"}
+            autoComplete={mode === "totp" ? "one-time-code" : "off"}
+            placeholder={mode === "totp" ? "000000" : "xxxxx-xxxxx"}
+            required
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            disabled={pending || retryAfter > 0}
+          />
+        </div>
+
+        {displayError ? (
+          <p
+            role="alert"
+            className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+          >
+            {displayError}
+          </p>
+        ) : null}
+
+        <Button type="submit" disabled={pending || retryAfter > 0} className="w-full">
+          {pending ? "Verificando..." : "Verificar"}
+        </Button>
+
+        <div className="flex items-center justify-between border-t border-white/10 pt-3">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-xs text-gk-cyan"
+            onClick={() => {
+              setMode((m) => (m === "totp" ? "backup" : "totp"));
+              setCode("");
+              setError(null);
+            }}
+          >
+            {mode === "totp" ? "Usar código de recuperação" : "Usar código do autenticador"}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-xs text-gk-muted"
+            onClick={() => void signOut()}
+          >
+            Sair
+          </Button>
+        </div>
+      </form>
+    </AuthShell>
+  );
+}

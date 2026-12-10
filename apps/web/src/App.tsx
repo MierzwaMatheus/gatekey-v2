@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { DevUiPage } from "./pages/DevUiPage";
+import { AccountPage } from "./pages/account/AccountPage";
 import { AccessSchemaSection } from "./pages/admin/AccessSchemaSection";
 import { AdminLayout } from "./pages/admin/AdminLayout";
 import { AdminLoginPage } from "./pages/admin/AdminLoginPage";
@@ -11,6 +12,8 @@ import { KeysSection } from "./pages/admin/KeysSection";
 import { PendingAccessSection } from "./pages/admin/PendingAccessSection";
 import { TenantsSection } from "./pages/admin/TenantsSection";
 import { UsersGrantsSection } from "./pages/admin/UsersGrantsSection";
+import { MfaEnrollPage } from "./pages/mfa/MfaEnrollPage";
+import { MfaVerifyPage } from "./pages/mfa/MfaVerifyPage";
 
 function PlaceholderPage({ title }: { title: string }) {
   return <main>{title}</main>;
@@ -22,6 +25,9 @@ export function App() {
       <Routes>
         <Route path="/login" element={<PlaceholderPage title="Login" />} />
         <Route path="/consent" element={<PlaceholderPage title="Consent" />} />
+        <Route path="/mfa/cadastrar" element={<MfaEnrollPage />} />
+        <Route path="/mfa/verificar" element={<MfaVerifyPage />} />
+        <Route path="/conta" element={<AccountPage />} />
         <Route path="/admin/entrar" element={<AdminLoginPage />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<TenantsSection />} />
