@@ -1,0 +1,430 @@
+import { paginationOptsValidator, type PaginationResult } from "convex/server";
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, internalQuery } from "./_generated/server";
+import { getAccessSchema } from "./accessSchema";
+import {
+  assertUserIsClientAdmin,
+  assertUserIsSuperAdmin,
+  assertUserIsTenantAdmin,
+  isSuperAdminUser,
+  userActor,
+} from "./admin/auth";
+import type { PendingAccessItem } from "./admin/access";
+import { toPublicClient, type PublicClient } from "./admin/clients";
+import type { ClientUserGrants } from "./admin/grants";
+import type { SigningKeyMetadata } from "./admin/keys";
+import type { PublicInvite } from "./invites";
+import { fail } from "./lib/errors";
+import { grantInput } from "./lib/grantInput";
+import {
+  actor as actorValidator,
+  branding,
+  clientSessionConfig,
+  mapper,
+  mfaPolicy,
+  sessionConfigPatch,
+  signupMode,
+  userPrefsMode,
+} from "./lib/validators";
+
+const keyed = v.object({ key: v.string(), description: v.optional(v.string()) });
+
+// ---- Autorização para actions do MCP ----------------------------------------
+
+export const assertTenantAdmin = internalQuery({
+  args: { userId: v.id("users"), tenantId: v.id("tenants") },
+  handler: async (
+    ctx,
+    { userId, tenantId },
+  ): Promise<{ userId: Id<"users">; isSuperAdmin: boolean }> => {
+    return await assertUserIsTenantAdmin(ctx, userId, tenantId);
+  },
+});
+
+export const assertClientAdmin = internalQuery({
+  args: { userId: v.id("users"), clientId: v.id("clients") },
+  handler: async (
+    ctx,
+    { userId, clientId },
+  ): Promise<{ userId: Id<"users">; isSuperAdmin: boolean; tenantId: Id<"tenants"> }> => {
+    const { isSuperAdmin, client } = await assertUserIsClientAdmin(ctx, userId, clientId);
+    return { userId, isSuperAdmin, tenantId: client.tenantId };
+  },
+});
+
+// ---- Tenants ----------------------------------------------------------------
+
+export const tenantsMe = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }): Promise<{ userId: Id<"users">; isSuperAdmin: boolean }> => {
+    if (!(await ctx.db.get("users", userId))) {
+      fail("UNAUTHENTICATED", "Usuário não encontrado.");
+    }
+    const isSuperAdmin = await isSuperAdminUser(ctx, userId);
+    return { userId, isSuperAdmin };
+  },
+});
+
+export const tenantsList = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }): Promise<Doc<"tenants">[]> => {
+    if (!(await ctx.db.get("users", userId))) {
+      fail("UNAUTHENTICATED", "Usuário não encontrado.");
+    }
+    return await ctx.runQuery(internal.tenants.listAdministeredByUser, { userId });
+  },
+});
+
+export const tenantsCreate = internalMutation({
+  args: {
+    userId: v.id("users"),
+    slug: v.string(),
+    name: v.string(),
+    branding: v.optional(branding),
+    mfaPolicy: v.optional(mfaPolicy),
+    sessionDefaults: v.optional(sessionConfigPatch),
+  },
+  handler: async (ctx, { userId, ...args }): Promise<Id<"tenants">> => {
+    await assertUserIsSuperAdmin(ctx, userId);
+    return await ctx.runMutation(internal.tenants.create, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+export const tenantsUpdate = internalMutation({
+  args: {
+    userId: v.id("users"),
+    tenantId: v.id("tenants"),
+    name: v.optional(v.string()),
+    branding: v.optional(branding),
+    mfaPolicy: v.optional(mfaPolicy),
+    sessionDefaults: v.optional(sessionConfigPatch),
+  },
+  handler: async (ctx, { userId, ...args }): Promise<Id<"tenants">> => {
+    await assertUserIsTenantAdmin(ctx, userId, args.tenantId);
+    return await ctx.runMutation(internal.tenants.update, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+// ---- Clients ----------------------------------------------------------------
+
+export const clientsListByTenant = internalQuery({
+  args: { userId: v.id("users"), tenantId: v.id("tenants") },
+  handler: async (ctx, { userId, tenantId }): Promise<PublicClient[]> => {
+    await assertUserIsTenantAdmin(ctx, userId, tenantId);
+    const docs = await ctx.runQuery(internal.clients.listByTenant, { tenantId });
+    return docs.map(toPublicClient);
+  },
+});
+
+export const clientsUpdate = internalMutation({
+  args: {
+    userId: v.id("users"),
+    clientId: v.id("clients"),
+    name: v.optional(v.string()),
+    redirectUris: v.optional(v.array(v.string())),
+    postLogoutRedirectUris: v.optional(v.array(v.string())),
+    signupMode: v.optional(signupMode),
+    defaultProfile: v.optional(v.union(v.string(), v.null())),
+    userPrefsMode: v.optional(userPrefsMode),
+    session: v.optional(clientSessionConfig),
+    mappers: v.optional(v.array(mapper)),
+    branding: v.optional(branding),
+    disabled: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { userId, ...args }): Promise<Id<"clients">> => {
+    await assertUserIsClientAdmin(ctx, userId, args.clientId);
+    return await ctx.runMutation(internal.clients.update, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+// ---- Access Schema ----------------------------------------------------------
+
+export const accessSchemaGet = internalQuery({
+  args: { userId: v.id("users"), clientId: v.id("clients") },
+  handler: async (ctx, { userId, clientId }): Promise<Doc<"accessSchemas"> | null> => {
+    await assertUserIsClientAdmin(ctx, userId, clientId);
+    return await getAccessSchema(ctx, clientId);
+  },
+});
+
+export const accessSchemaSet = internalMutation({
+  args: {
+    userId: v.id("users"),
+    clientId: v.id("clients"),
+    profiles: v.array(
+      v.object({
+        key: v.string(),
+        name: v.optional(v.string()),
+        description: v.optional(v.string()),
+        dimensions: v.array(v.string()),
+      }),
+    ),
+    scopes: v.array(keyed),
+    modifiers: v.array(keyed),
+    dimensions: v.array(
+      v.object({
+        key: v.string(),
+        name: v.optional(v.string()),
+        entityType: v.string(),
+        dependsOn: v.optional(v.string()),
+      }),
+    ),
+  },
+  handler: async (ctx, { userId, ...args }): Promise<number> => {
+    await assertUserIsClientAdmin(ctx, userId, args.clientId);
+    return await ctx.runMutation(internal.accessSchema.set, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+// ---- Entidades --------------------------------------------------------------
+
+export const entitiesListTypes = internalQuery({
+  args: { userId: v.id("users"), tenantId: v.id("tenants") },
+  handler: async (ctx, { userId, tenantId }): Promise<Doc<"entityTypes">[]> => {
+    await assertUserIsTenantAdmin(ctx, userId, tenantId);
+    return await ctx.runQuery(internal.entities.listTypes, { tenantId });
+  },
+});
+
+export const entitiesCreateType = internalMutation({
+  args: {
+    userId: v.id("users"),
+    tenantId: v.id("tenants"),
+    key: v.string(),
+    name: v.string(),
+  },
+  handler: async (ctx, { userId, ...args }): Promise<Id<"entityTypes">> => {
+    await assertUserIsTenantAdmin(ctx, userId, args.tenantId);
+    return await ctx.runMutation(internal.entities.createType, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+export const entitiesListByType = internalQuery({
+  args: { userId: v.id("users"), tenantId: v.id("tenants"), type: v.string() },
+  handler: async (ctx, { userId, tenantId, type }): Promise<Doc<"entities">[]> => {
+    await assertUserIsTenantAdmin(ctx, userId, tenantId);
+    return await ctx.runQuery(internal.entities.listByType, { tenantId, type });
+  },
+});
+
+export const entitiesCreate = internalMutation({
+  args: {
+    userId: v.id("users"),
+    tenantId: v.id("tenants"),
+    type: v.string(),
+    name: v.string(),
+    parentId: v.optional(v.id("entities")),
+    externalId: v.optional(v.string()),
+  },
+  handler: async (ctx, { userId, ...args }): Promise<Id<"entities">> => {
+    await assertUserIsTenantAdmin(ctx, userId, args.tenantId);
+    return await ctx.runMutation(internal.entities.create, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+// ---- Grants -----------------------------------------------------------------
+
+export const grantsListUsersByClient = internalQuery({
+  args: {
+    userId: v.id("users"),
+    clientId: v.id("clients"),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (
+    ctx,
+    { userId, clientId, paginationOpts },
+  ): Promise<PaginationResult<ClientUserGrants>> => {
+    await assertUserIsClientAdmin(ctx, userId, clientId);
+    return await ctx.runQuery(internal.grants.listUsersByClient, { clientId, paginationOpts });
+  },
+});
+
+export const grantsGrant = internalMutation({
+  args: {
+    actorUserId: v.id("users"),
+    clientId: v.id("clients"),
+    userId: v.id("users"),
+    ...grantInput,
+  },
+  handler: async (ctx, { actorUserId, ...args }): Promise<Id<"grants">> => {
+    await assertUserIsClientAdmin(ctx, actorUserId, args.clientId);
+    return await ctx.runMutation(internal.grants.grant, {
+      actor: userActor(actorUserId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+export const grantsRevoke = internalMutation({
+  args: { userId: v.id("users"), grantId: v.id("grants") },
+  handler: async (ctx, { userId, grantId }): Promise<number> => {
+    const existing = await ctx.db.get("grants", grantId);
+    if (!existing) fail("NOT_FOUND", "Grant não existe.");
+    await assertUserIsTenantAdmin(ctx, userId, existing.tenantId);
+    return await ctx.runMutation(internal.grants.revoke, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      grantId,
+    });
+  },
+});
+
+// ---- Convites ---------------------------------------------------------------
+
+export const invitesListPendingByClient = internalQuery({
+  args: {
+    userId: v.id("users"),
+    clientId: v.id("clients"),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (
+    ctx,
+    { userId, clientId, paginationOpts },
+  ): Promise<PaginationResult<PublicInvite>> => {
+    await assertUserIsClientAdmin(ctx, userId, clientId);
+    return await ctx.runQuery(internal.invites.listPendingByClient, { clientId, paginationOpts });
+  },
+});
+
+export const invitesRevoke = internalMutation({
+  args: { userId: v.id("users"), inviteId: v.id("invites") },
+  handler: async (ctx, { userId, inviteId }): Promise<void> => {
+    const invite = await ctx.db.get("invites", inviteId);
+    if (!invite) fail("NOT_FOUND", "Convite não existe.");
+    await assertUserIsTenantAdmin(ctx, userId, invite.tenantId);
+    await ctx.runMutation(internal.invites.revoke, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      inviteId,
+    });
+  },
+});
+
+// ---- Acessos pendentes ------------------------------------------------------
+
+export const accessListPendingByClient = internalQuery({
+  args: {
+    userId: v.id("users"),
+    clientId: v.id("clients"),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (
+    ctx,
+    { userId, clientId, paginationOpts },
+  ): Promise<PaginationResult<PendingAccessItem>> => {
+    await assertUserIsClientAdmin(ctx, userId, clientId);
+    return await ctx.runQuery(internal.access.listPendingByClient, { clientId, paginationOpts });
+  },
+});
+
+export const accessApprove = internalMutation({
+  args: {
+    userId: v.id("users"),
+    accessId: v.id("clientAccess"),
+    ...grantInput,
+  },
+  handler: async (ctx, { userId, ...args }): Promise<Id<"grants">> => {
+    const row = await ctx.db.get("clientAccess", args.accessId);
+    if (!row) fail("NOT_FOUND", "Solicitação de acesso não existe.");
+    await assertUserIsTenantAdmin(ctx, userId, row.tenantId);
+    return await ctx.runMutation(internal.access.approve, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+export const accessReject = internalMutation({
+  args: {
+    userId: v.id("users"),
+    accessId: v.id("clientAccess"),
+    reason: v.optional(v.string()),
+  },
+  handler: async (ctx, { userId, ...args }): Promise<void> => {
+    const row = await ctx.db.get("clientAccess", args.accessId);
+    if (!row) fail("NOT_FOUND", "Solicitação de acesso não existe.");
+    await assertUserIsTenantAdmin(ctx, userId, row.tenantId);
+    await ctx.runMutation(internal.access.reject, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+  },
+});
+
+// ---- Audit log --------------------------------------------------------------
+
+export const auditSearch = internalQuery({
+  args: {
+    userId: v.id("users"),
+    tenantId: v.id("tenants"),
+    paginationOpts: paginationOptsValidator,
+    action: v.optional(v.string()),
+    actor: v.optional(actorValidator),
+    clientId: v.optional(v.id("clients")),
+    from: v.optional(v.number()),
+    to: v.optional(v.number()),
+  },
+  handler: async (ctx, { userId, ...args }): Promise<PaginationResult<Doc<"auditLog">>> => {
+    await assertUserIsTenantAdmin(ctx, userId, args.tenantId);
+    return await ctx.runQuery(internal.audit.search, args);
+  },
+});
+
+export const auditGetRetentionDays = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }): Promise<number> => {
+    await assertUserIsSuperAdmin(ctx, userId);
+    return await ctx.runQuery(internal.audit.getRetentionDays, {});
+  },
+});
+
+export const auditSetRetentionDays = internalMutation({
+  args: { userId: v.id("users"), days: v.number() },
+  handler: async (ctx, { userId, days }): Promise<void> => {
+    await assertUserIsSuperAdmin(ctx, userId);
+    await ctx.runMutation(internal.audit.setRetentionDays, {
+      actor: userActor(userId),
+      auditOrigin: "mcp",
+      days,
+    });
+  },
+});
+
+// ---- Chaves de assinatura ---------------------------------------------------
+
+export const keysList = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }): Promise<SigningKeyMetadata[]> => {
+    await assertUserIsSuperAdmin(ctx, userId);
+    return await ctx.runQuery(internal.keyring.store.listKeys, {});
+  },
+});

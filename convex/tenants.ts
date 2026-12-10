@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
-import { recordAudit } from "./audit";
+import { recordAudit, withAuditOrigin } from "./audit";
 import { fail } from "./lib/errors";
 import { DEFAULT_SESSION, resolveSession } from "./lib/session";
 import { actor, branding, mfaPolicy, sessionConfigPatch } from "./lib/validators";
@@ -15,6 +15,7 @@ export const create = internalMutation({
     branding: v.optional(branding),
     mfaPolicy: v.optional(mfaPolicy),
     sessionDefaults: v.optional(sessionConfigPatch),
+    auditOrigin: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     if (!SLUG.test(args.slug)) {
@@ -38,7 +39,7 @@ export const create = internalMutation({
       action: "tenant.created",
       target: { type: "tenant", id: tenantId },
       tenantId,
-      details: { slug: args.slug },
+      details: withAuditOrigin({ slug: args.slug }, args.auditOrigin),
     });
     return tenantId;
   },
@@ -153,6 +154,7 @@ export const update = internalMutation({
     branding: v.optional(branding),
     mfaPolicy: v.optional(mfaPolicy),
     sessionDefaults: v.optional(sessionConfigPatch),
+    auditOrigin: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const existing = await ctx.db.get("tenants", args.tenantId);
@@ -170,11 +172,14 @@ export const update = internalMutation({
       action: "tenant.updated",
       target: { type: "tenant", id: args.tenantId },
       tenantId: args.tenantId,
-      details: {
-        ...(args.name !== undefined ? { name: args.name } : {}),
-        ...(args.mfaPolicy !== undefined ? { mfaPolicy: args.mfaPolicy } : {}),
-        ...(args.branding !== undefined ? { brandingUpdated: true } : {}),
-      },
+      details: withAuditOrigin(
+        {
+          ...(args.name !== undefined ? { name: args.name } : {}),
+          ...(args.mfaPolicy !== undefined ? { mfaPolicy: args.mfaPolicy } : {}),
+          ...(args.branding !== undefined ? { brandingUpdated: true } : {}),
+        },
+        args.auditOrigin,
+      ),
     });
     return args.tenantId;
   },

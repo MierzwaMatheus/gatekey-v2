@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { getAccessSchema } from "./accessSchema";
-import { recordAudit } from "./audit";
+import { recordAudit, withAuditOrigin } from "./audit";
 import { isExclusiveProfile } from "./lib/accessSchemaRules";
 import { generateClientId } from "./lib/clientIds";
 import { fail } from "./lib/errors";
@@ -41,6 +41,7 @@ export const create = internalMutation({
     mappers: v.optional(v.array(mapper)),
     managementScopes: v.optional(v.array(v.string())),
     branding: v.optional(branding),
+    auditOrigin: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const tenant = await ctx.db.get("tenants", args.tenantId);
@@ -101,7 +102,7 @@ export const create = internalMutation({
       target: { type: "client", id },
       tenantId: args.tenantId,
       clientId: id,
-      details: { clientId, name: args.name, type: args.type },
+      details: withAuditOrigin({ clientId, name: args.name, type: args.type }, args.auditOrigin),
     });
     return id;
   },
@@ -157,6 +158,7 @@ export const update = internalMutation({
     managementScopes: v.optional(v.array(v.string())),
     branding: v.optional(branding),
     disabled: v.optional(v.boolean()),
+    auditOrigin: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const client = await ctx.db.get("clients", args.clientId);
@@ -234,10 +236,13 @@ export const update = internalMutation({
       target: { type: "client", id: client._id },
       tenantId: client.tenantId,
       clientId: client._id,
-      details: {
-        clientId: client.clientId,
-        ...(patch.managementScopes ? { managementScopes: patch.managementScopes } : {}),
-      },
+      details: withAuditOrigin(
+        {
+          clientId: client.clientId,
+          ...(patch.managementScopes ? { managementScopes: patch.managementScopes } : {}),
+        },
+        args.auditOrigin,
+      ),
     });
     return client._id;
   },
@@ -246,10 +251,11 @@ export const update = internalMutation({
 export const rotateSecret = internalMutation({
   args: {
     actor,
+    auditOrigin: v.optional(v.string()),
     clientId: v.id("clients"),
     secretHash: v.string(),
   },
-  handler: async (ctx, { actor, clientId, secretHash }) => {
+  handler: async (ctx, { actor, auditOrigin, clientId, secretHash }) => {
     const client = await ctx.db.get("clients", clientId);
     if (!client) fail("NOT_FOUND", "Client não existe.");
     if (client.type !== "confidential") {
@@ -262,7 +268,7 @@ export const rotateSecret = internalMutation({
       target: { type: "client", id: clientId },
       tenantId: client.tenantId,
       clientId,
-      details: { clientId: client.clientId },
+      details: withAuditOrigin({ clientId: client.clientId }, auditOrigin),
     });
     return clientId;
   },

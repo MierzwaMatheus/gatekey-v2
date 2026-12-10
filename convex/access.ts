@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
 import { getAccessSchema } from "./accessSchema";
-import { recordAudit } from "./audit";
+import { recordAudit, withAuditOrigin } from "./audit";
 import { getClientAccess } from "./clientAccess";
 import { checkGrantConflict, createGrant, validateGrantInput } from "./grants";
 import { grantInput } from "./lib/grantInput";
@@ -156,14 +156,20 @@ async function loadRequest(ctx: MutationCtx, accessId: Id<"clientAccess">) {
 
 /** Aprova um acesso pendente (ou recusado antes) concedendo o grant escolhido pelo admin. */
 export const approve = internalMutation({
-  args: { actor, accessId: v.id("clientAccess"), ...grantInput },
-  handler: async (ctx, { actor, accessId, ...input }) => {
+  args: {
+    actor,
+    auditOrigin: v.optional(v.string()),
+    accessId: v.id("clientAccess"),
+    ...grantInput,
+  },
+  handler: async (ctx, { actor, auditOrigin, accessId, ...input }) => {
     const { row, client } = await loadRequest(ctx, accessId);
     if (row.status === "approved") {
       fail("ACCESS_ALREADY_APPROVED", "Acesso já aprovado: conceda grants pelo caminho normal.");
     }
     const grantId = await createGrant(ctx, {
       actor,
+      auditOrigin,
       client,
       userId: row.userId,
       input,
@@ -175,15 +181,20 @@ export const approve = internalMutation({
       target: { type: "clientAccess", id: accessId },
       tenantId: row.tenantId,
       clientId: row.clientId,
-      details: { userId: row.userId, grantId, previous: row.status },
+      details: withAuditOrigin({ userId: row.userId, grantId, previous: row.status }, auditOrigin),
     });
     return grantId;
   },
 });
 
 export const reject = internalMutation({
-  args: { actor, accessId: v.id("clientAccess"), reason: v.optional(v.string()) },
-  handler: async (ctx, { actor, accessId, reason }) => {
+  args: {
+    actor,
+    auditOrigin: v.optional(v.string()),
+    accessId: v.id("clientAccess"),
+    reason: v.optional(v.string()),
+  },
+  handler: async (ctx, { actor, auditOrigin, accessId, reason }) => {
     const { row } = await loadRequest(ctx, accessId);
     if (row.status !== "pending") fail("ACCESS_NOT_PENDING", "Solicitação não está pendente.");
     await ctx.db.patch("clientAccess", accessId, {
@@ -198,7 +209,7 @@ export const reject = internalMutation({
       target: { type: "clientAccess", id: accessId },
       tenantId: row.tenantId,
       clientId: row.clientId,
-      details: { userId: row.userId, reason },
+      details: withAuditOrigin({ userId: row.userId, reason }, auditOrigin),
     });
   },
 });

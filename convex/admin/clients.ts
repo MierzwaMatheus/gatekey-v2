@@ -15,7 +15,7 @@ import { requireClientAdmin, requireTenantAdmin, userActor } from "./auth";
 
 export type PublicClient = Omit<Doc<"clients">, "secretHash"> & { hasSecret: boolean };
 
-function toPublicClient(doc: Doc<"clients">): PublicClient {
+export function toPublicClient(doc: Doc<"clients">): PublicClient {
   const { secretHash, ...rest } = doc;
   return { ...rest, hasSecret: Boolean(secretHash) };
 }

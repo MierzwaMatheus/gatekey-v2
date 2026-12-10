@@ -9,7 +9,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { recordAudit } from "./audit";
+import { recordAudit, withAuditOrigin } from "./audit";
 import { createGrant, validateGrantInput } from "./grants";
 import { grantInput } from "./lib/grantInput";
 import { findGrantConflict } from "./lib/accessSchemaRules";
@@ -102,6 +102,7 @@ export const create = internalMutation({
     tokenHash: v.string(),
     expiresInSec: v.optional(v.number()),
     invitedBy: v.optional(v.id("users")),
+    auditOrigin: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const client = await ctx.db.get("clients", args.clientId);
@@ -140,7 +141,7 @@ export const create = internalMutation({
       target: { type: "invite", id: inviteId },
       tenantId: client.tenantId,
       clientId: client._id,
-      details: { email, ...grant, expiresAt },
+      details: withAuditOrigin({ email, ...grant, expiresAt }, args.auditOrigin),
     });
     return {
       inviteId,
@@ -160,6 +161,7 @@ export const create = internalMutation({
 export const send = internalAction({
   args: {
     actor,
+    auditOrigin: v.optional(v.string()),
     clientId: v.id("clients"),
     email: v.string(),
     ...grantInput,
@@ -217,8 +219,8 @@ export const accept = internalMutation({
 });
 
 export const revoke = internalMutation({
-  args: { actor, inviteId: v.id("invites") },
-  handler: async (ctx, { actor, inviteId }) => {
+  args: { actor, auditOrigin: v.optional(v.string()), inviteId: v.id("invites") },
+  handler: async (ctx, { actor, auditOrigin, inviteId }) => {
     const invite = await ctx.db.get("invites", inviteId);
     if (!invite) fail("NOT_FOUND", "Convite não existe.");
     if (invite.status !== "pending") fail("INVITE_NOT_PENDING", "Convite já usado ou revogado.");
@@ -229,7 +231,7 @@ export const revoke = internalMutation({
       target: { type: "invite", id: inviteId },
       tenantId: invite.tenantId,
       clientId: invite.clientId,
-      details: { email: invite.email, profile: invite.profile },
+      details: withAuditOrigin({ email: invite.email, profile: invite.profile }, auditOrigin),
     });
   },
 });
