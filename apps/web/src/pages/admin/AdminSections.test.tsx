@@ -118,6 +118,9 @@ describe("Painel /admin — seções", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /novo client/i }));
     fireEvent.change(screen.getByLabelText(/^nome$/i), { target: { value: "MY·SHORT" } });
+    // O ID do app é sugerido a partir do nome e pode ser editado.
+    expect(screen.getByLabelText(/id do app/i)).toHaveValue("myshort");
+    fireEvent.change(screen.getByLabelText(/id do app/i), { target: { value: "my-short" } });
     fireEvent.change(screen.getByLabelText(/tipo/i), { target: { value: "confidential" } });
     fireEvent.change(screen.getByLabelText(/^redirect uris/i), {
       target: { value: "https://myshort.mmlo.app/cb" },
@@ -125,6 +128,7 @@ describe("Painel /admin — seções", () => {
     fireEvent.click(screen.getByRole("button", { name: /criar client/i }));
 
     expect(await screen.findByText("super-secret-value-once")).toBeInTheDocument();
+    expect(mockActionFn).toHaveBeenCalledWith(expect.objectContaining({ publicId: "my-short" }));
     expect(screen.getByText(/não será exibido novamente/i)).toBeInTheDocument();
   });
 
