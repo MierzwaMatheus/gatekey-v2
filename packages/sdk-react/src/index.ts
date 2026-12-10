@@ -50,3 +50,33 @@ export {
   type AuthStatePair,
   type PkcePair,
 } from "./pkce";
+
+export {
+  GateKeyRealtimeProvider,
+  useAnnouncements,
+  useGateKeyMutation,
+  useGateKeyQuery,
+  useNotifications,
+  useUserPrefs,
+  type GateKeyAnnouncement,
+  type GateKeyNotification,
+  type GateKeyPrefsPatch,
+  type GateKeyRealtimeProviderProps,
+  type GateKeyTheme,
+  type GateKeyUserPrefs,
+} from "./GateKeyRealtimeProvider";
+
+export {
+  NotificationBell,
+  UserMenu,
+  WhatsNew,
+  type NotificationBellProps,
+  type UserMenuProps,
+  type WhatsNewProps,
+} from "./components";
+
+export {
+  createConvexRealtimeClient,
+  GATEKEY_FUNCTIONS,
+  type GateKeyRealtimeClient,
+} from "./realtime";

@@ -135,11 +135,12 @@ describe("UserMenu", () => {
     render(wrap(<UserMenu />));
     await screen.findByText("AS");
     act(() => gk.setToken("tok_2"));
-    await waitFor(() =>
-      expect([...rt.subs].filter((s) => s.name === PREFS).map((s) => s.args)).toEqual([
-        { token: "tok_2" },
-      ]),
-    );
+    // UserMenu e o aplicador de tema assinam as prefs: todos trocam para o token novo.
+    await waitFor(() => {
+      const tokens = [...rt.subs].filter((s) => s.name === PREFS).map((s) => s.args.token);
+      expect(tokens.length).toBeGreaterThan(0);
+      expect(new Set(tokens)).toEqual(new Set(["tok_2"]));
+    });
     expect(screen.getByText("AS")).toBeInTheDocument();
   });
 
