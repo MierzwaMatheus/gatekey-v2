@@ -22,6 +22,56 @@ const spa = {
   redirectUris: ["https://tucano.mmlo.com.br/callback"],
 };
 
+describe("clients.managementScopes", () => {
+  test("nasce sem permissão de gestão e aceita escopos conhecidos", async () => {
+    const { t, tenantId } = await setup();
+    const id = await t.mutation(internal.clients.create, { actor: system, tenantId, ...spa });
+    expect((await t.run((ctx) => ctx.db.get("clients", id)))?.managementScopes).toEqual([]);
+    const id2 = await t.mutation(internal.clients.create, {
+      actor: system,
+      tenantId,
+      ...spa,
+      managementScopes: ["entities:read", "grants:write", "entities:read"],
+    });
+    expect((await t.run((ctx) => ctx.db.get("clients", id2)))?.managementScopes).toEqual([
+      "entities:read",
+      "grants:write",
+    ]);
+  });
+
+  test("recusa escopo fora da Management API", async () => {
+    const { t, tenantId } = await setup();
+    await expect(
+      t.mutation(internal.clients.create, {
+        actor: system,
+        tenantId,
+        ...spa,
+        managementScopes: ["clients:write"],
+      }),
+    ).rejects.toThrow();
+  });
+
+  test("update troca os escopos e grava no audit log", async () => {
+    const { t, tenantId } = await setup();
+    const id = await t.mutation(internal.clients.create, { actor: system, tenantId, ...spa });
+    await t.mutation(internal.clients.update, {
+      actor: system,
+      clientId: id,
+      managementScopes: ["invites:write"],
+    });
+    expect((await t.run((ctx) => ctx.db.get("clients", id)))?.managementScopes).toEqual([
+      "invites:write",
+    ]);
+    await expect(
+      t.mutation(internal.clients.update, {
+        actor: system,
+        clientId: id,
+        managementScopes: ["access_schema:write"],
+      }),
+    ).rejects.toThrow();
+  });
+});
+
 describe("clients.create", () => {
   test("cria SPA pública com padrões", async () => {
     const { t, tenantId } = await setup();
