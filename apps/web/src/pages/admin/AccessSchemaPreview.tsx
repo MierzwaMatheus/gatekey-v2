@@ -350,220 +350,222 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
   }
 
   return (
-    <HudPanel className="grid min-w-0 gap-4 overflow-x-hidden p-4 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
-      {uniqueEntityTypes.map((entityType) => (
-        <EntityTypeCollector
-          key={entityType}
-          tenantId={tenantId}
-          entityType={entityType}
-          onData={handleEntityData}
-        />
-      ))}
+    <HudPanel className="min-w-0 xl:sticky xl:top-6">
+      <div className="grid min-w-0 gap-4 overflow-x-hidden p-4 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
+        {uniqueEntityTypes.map((entityType) => (
+          <EntityTypeCollector
+            key={entityType}
+            tenantId={tenantId}
+            entityType={entityType}
+            onData={handleEntityData}
+          />
+        ))}
 
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Eye className="h-4 w-4 text-gk-accent" />
-          <h2 className="text-sm font-semibold text-gk-fg-strong">Preview ao vivo</h2>
-        </div>
-        <span className="rounded border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-gk-accent">
-          {format.title}
-        </span>
-      </div>
-
-      <p className="text-xs text-gk-muted">{format.hint}</p>
-
-      <div
-        role="tablist"
-        className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-black/30 p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "grant"}
-          onClick={() => setTab("grant")}
-          className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-            tab === "grant" ? "bg-white/10 text-gk-fg-strong" : "text-gk-muted hover:text-gk-fg"
-          }`}
-        >
-          <Users className="h-3.5 w-3.5" />
-          Tela de concessão
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "jwt"}
-          onClick={() => setTab("jwt")}
-          className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-            tab === "jwt" ? "bg-white/10 text-gk-fg-strong" : "text-gk-muted hover:text-gk-fg"
-          }`}
-        >
-          <KeyRound className="h-3.5 w-3.5" />
-          Token JWT
-        </button>
-      </div>
-
-      {draft.profiles.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-white/15 p-4 text-center text-xs text-gk-muted">
-          Adicione ao menos um Perfil (ou escolha um modelo pronto) para simular a concessão e o
-          Token JWT.
-        </div>
-      ) : tab === "grant" ? (
-        <div className="grid min-w-0 gap-3 rounded-lg border border-white/10 bg-black/25 p-3">
-          <div className="grid min-w-0 gap-1.5">
-            <Label htmlFor="preview-profile-select">Perfil (simulação)</Label>
-            <select
-              id="preview-profile-select"
-              value={activeProfileKey}
-              onChange={(e) => handleProfileChange(e.target.value)}
-              className="h-9 w-full min-w-0 rounded-md border border-white/15 bg-gk-surface px-2.5 text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
-            >
-              {draft.profiles.map((p, idx) => (
-                <option key={`${p.key}-${idx}`} value={p.key}>
-                  {p.name.trim() ? `${p.name} (${p.key})` : p.key || "(sem chave)"}
-                </option>
-              ))}
-            </select>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Eye className="h-4 w-4 text-gk-accent" />
+            <h2 className="text-sm font-semibold text-gk-fg-strong">Preview ao vivo</h2>
           </div>
-
-          {activeProfile ? (
-            <div className="flex flex-wrap gap-1.5">
-              <span className="rounded border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-gk-muted">
-                {(activeProfile.exclusive ?? activeProfile.dimensions.length === 0)
-                  ? "Exclusivo (não acumula)"
-                  : "Pode acumular com outros"}
-              </span>
-              {activeProfile.managesUsers ? (
-                <span className="rounded border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-200">
-                  Gerencia usuários do app
-                </span>
-              ) : null}
-              {activeProfile.atLeastOne ? (
-                <span className="rounded border border-amber-400/30 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-200">
-                  Obrigatório (ao menos 1)
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-
-          {activeProfile?.dimensions.map((dimKey) => {
-            const def = draft.dimensions.find((d) => d.key === dimKey);
-            if (!def) return null;
-            const entry = entitiesMap[def.entityType];
-            const items = entry?.items ?? makeFallbackEntities(def.entityType);
-            const isFallback = entry ? entry.isFallback : true;
-
-            let parentEntities: PreviewEntity[] = [];
-            if (def.dependsOn) {
-              const parentDef = draft.dimensions.find((d) => d.key === def.dependsOn);
-              const parentList = parentDef
-                ? (entitiesMap[parentDef.entityType]?.items ??
-                  makeFallbackEntities(parentDef.entityType))
-                : [];
-              const parentSelectedIds =
-                selectedDims[def.dependsOn] ?? (parentList[0] ? [parentList[0]._id] : []);
-              parentEntities = parentList.filter((e) => parentSelectedIds.includes(e._id));
-            }
-
-            return (
-              <PreviewDimensionField
-                key={dimKey}
-                dimension={def}
-                multiple={activeProfile.multiple.includes(dimKey)}
-                entities={items}
-                isFallback={isFallback}
-                selectedIds={selectedDims[dimKey] ?? (items[0] ? [items[0]._id] : [])}
-                parentEntities={parentEntities}
-                onChange={(nextIds) => setSelectedDims({ ...selectedDims, [dimKey]: nextIds })}
-              />
-            );
-          })}
-
-          {draft.scopes.length > 0 ? (
-            <div className="grid gap-1.5">
-              <Label>Escopos</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {draft.scopes.map((s, idx) => (
-                  <label
-                    key={`${s.key}-${idx}`}
-                    className="flex cursor-pointer items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2 py-1 text-xs text-gk-fg"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedScopes.includes(s.key)}
-                      onChange={() =>
-                        setSelectedScopes(
-                          selectedScopes.includes(s.key)
-                            ? selectedScopes.filter((x) => x !== s.key)
-                            : [...selectedScopes, s.key],
-                        )
-                      }
-                    />
-                    <span className="font-mono">{s.key || "escopo"}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          {allowedModifiers.length > 0 ? (
-            <div className="grid gap-1.5">
-              <Label>Modificadores</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {allowedModifiers.map((m, idx) => (
-                  <label
-                    key={`${m.key}-${idx}`}
-                    title={m.requires ? `Exige: ${m.requires}` : undefined}
-                    className="flex cursor-pointer items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2 py-1 text-xs text-gk-fg"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedModifiers.includes(m.key)}
-                      onChange={() =>
-                        setSelectedModifiers(
-                          toggleModifier(
-                            draft.modifiers.map((x) => ({
-                              key: x.key,
-                              description: x.description || undefined,
-                              requires: x.requires || undefined,
-                            })),
-                            selectedModifiers,
-                            m.key,
-                          ),
-                        )
-                      }
-                    />
-                    <span>{m.description.trim() || m.key}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          ) : null}
+          <span className="rounded border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-gk-accent">
+            {format.title}
+          </span>
         </div>
-      ) : (
-        <div className="grid min-w-0 gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-gk-muted">
-              {mappers && mappers.length > 0
-                ? `${mappers.length} mapper(s) do client aplicados`
-                : "Claims padrão do GateKey"}
-            </span>
-            <Button type="button" variant="outline" size="sm" onClick={() => void handleCopy()}>
-              {copied ? (
-                <Check className="mr-1 h-3.5 w-3.5" />
-              ) : (
-                <Copy className="mr-1 h-3.5 w-3.5" />
-              )}
-              {copied ? "Copiado" : "Copiar JSON"}
-            </Button>
-          </div>
-          <pre
-            data-testid="jwt-preview-json"
-            className="max-h-80 min-w-0 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-lg border border-white/10 bg-black/50 p-3 font-mono text-[11px] leading-relaxed text-emerald-200"
+
+        <p className="text-xs text-gk-muted">{format.hint}</p>
+
+        <div
+          role="tablist"
+          className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-black/30 p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "grant"}
+            onClick={() => setTab("grant")}
+            className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              tab === "grant" ? "bg-white/10 text-gk-fg-strong" : "text-gk-muted hover:text-gk-fg"
+            }`}
           >
-            {jwtJson}
-          </pre>
+            <Users className="h-3.5 w-3.5" />
+            Tela de concessão
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "jwt"}
+            onClick={() => setTab("jwt")}
+            className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              tab === "jwt" ? "bg-white/10 text-gk-fg-strong" : "text-gk-muted hover:text-gk-fg"
+            }`}
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            Token JWT
+          </button>
         </div>
-      )}
+
+        {draft.profiles.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-white/15 p-4 text-center text-xs text-gk-muted">
+            Adicione ao menos um Perfil (ou escolha um modelo pronto) para simular a concessão e o
+            Token JWT.
+          </div>
+        ) : tab === "grant" ? (
+          <div className="grid min-w-0 gap-3 rounded-lg border border-white/10 bg-black/25 p-3">
+            <div className="grid min-w-0 gap-1.5">
+              <Label htmlFor="preview-profile-select">Perfil (simulação)</Label>
+              <select
+                id="preview-profile-select"
+                value={activeProfileKey}
+                onChange={(e) => handleProfileChange(e.target.value)}
+                className="h-9 w-full min-w-0 rounded-md border border-white/15 bg-gk-surface px-2.5 text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
+              >
+                {draft.profiles.map((p, idx) => (
+                  <option key={`${p.key}-${idx}`} value={p.key}>
+                    {p.name.trim() ? `${p.name} (${p.key})` : p.key || "(sem chave)"}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {activeProfile ? (
+              <div className="flex flex-wrap gap-1.5">
+                <span className="rounded border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-gk-muted">
+                  {(activeProfile.exclusive ?? activeProfile.dimensions.length === 0)
+                    ? "Exclusivo (não acumula)"
+                    : "Pode acumular com outros"}
+                </span>
+                {activeProfile.managesUsers ? (
+                  <span className="rounded border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-200">
+                    Gerencia usuários do app
+                  </span>
+                ) : null}
+                {activeProfile.atLeastOne ? (
+                  <span className="rounded border border-amber-400/30 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-200">
+                    Obrigatório (ao menos 1)
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+
+            {activeProfile?.dimensions.map((dimKey) => {
+              const def = draft.dimensions.find((d) => d.key === dimKey);
+              if (!def) return null;
+              const entry = entitiesMap[def.entityType];
+              const items = entry?.items ?? makeFallbackEntities(def.entityType);
+              const isFallback = entry ? entry.isFallback : true;
+
+              let parentEntities: PreviewEntity[] = [];
+              if (def.dependsOn) {
+                const parentDef = draft.dimensions.find((d) => d.key === def.dependsOn);
+                const parentList = parentDef
+                  ? (entitiesMap[parentDef.entityType]?.items ??
+                    makeFallbackEntities(parentDef.entityType))
+                  : [];
+                const parentSelectedIds =
+                  selectedDims[def.dependsOn] ?? (parentList[0] ? [parentList[0]._id] : []);
+                parentEntities = parentList.filter((e) => parentSelectedIds.includes(e._id));
+              }
+
+              return (
+                <PreviewDimensionField
+                  key={dimKey}
+                  dimension={def}
+                  multiple={activeProfile.multiple.includes(dimKey)}
+                  entities={items}
+                  isFallback={isFallback}
+                  selectedIds={selectedDims[dimKey] ?? (items[0] ? [items[0]._id] : [])}
+                  parentEntities={parentEntities}
+                  onChange={(nextIds) => setSelectedDims({ ...selectedDims, [dimKey]: nextIds })}
+                />
+              );
+            })}
+
+            {draft.scopes.length > 0 ? (
+              <div className="grid gap-1.5">
+                <Label>Escopos</Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {draft.scopes.map((s, idx) => (
+                    <label
+                      key={`${s.key}-${idx}`}
+                      className="flex cursor-pointer items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2 py-1 text-xs text-gk-fg"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedScopes.includes(s.key)}
+                        onChange={() =>
+                          setSelectedScopes(
+                            selectedScopes.includes(s.key)
+                              ? selectedScopes.filter((x) => x !== s.key)
+                              : [...selectedScopes, s.key],
+                          )
+                        }
+                      />
+                      <span className="font-mono">{s.key || "escopo"}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {allowedModifiers.length > 0 ? (
+              <div className="grid gap-1.5">
+                <Label>Modificadores</Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {allowedModifiers.map((m, idx) => (
+                    <label
+                      key={`${m.key}-${idx}`}
+                      title={m.requires ? `Exige: ${m.requires}` : undefined}
+                      className="flex cursor-pointer items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2 py-1 text-xs text-gk-fg"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedModifiers.includes(m.key)}
+                        onChange={() =>
+                          setSelectedModifiers(
+                            toggleModifier(
+                              draft.modifiers.map((x) => ({
+                                key: x.key,
+                                description: x.description || undefined,
+                                requires: x.requires || undefined,
+                              })),
+                              selectedModifiers,
+                              m.key,
+                            ),
+                          )
+                        }
+                      />
+                      <span>{m.description.trim() || m.key}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="grid min-w-0 gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-gk-muted">
+                {mappers && mappers.length > 0
+                  ? `${mappers.length} mapper(s) do client aplicados`
+                  : "Claims padrão do GateKey"}
+              </span>
+              <Button type="button" variant="outline" size="sm" onClick={() => void handleCopy()}>
+                {copied ? (
+                  <Check className="mr-1 h-3.5 w-3.5" />
+                ) : (
+                  <Copy className="mr-1 h-3.5 w-3.5" />
+                )}
+                {copied ? "Copiado" : "Copiar JSON"}
+              </Button>
+            </div>
+            <pre
+              data-testid="jwt-preview-json"
+              className="max-h-80 min-w-0 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-lg border border-white/10 bg-black/50 p-3 font-mono text-[11px] leading-relaxed text-emerald-200"
+            >
+              {jwtJson}
+            </pre>
+          </div>
+        )}
+      </div>
     </HudPanel>
   );
 }
