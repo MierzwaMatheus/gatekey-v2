@@ -44,6 +44,9 @@
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "pnpm build"
   },
+  "dependencies": {
+    "jose": "^6.3.1"
+  },
   "peerDependencies": {
     "@gatekey/react": "^0.1.0",
     "convex": "^1.20.0",
