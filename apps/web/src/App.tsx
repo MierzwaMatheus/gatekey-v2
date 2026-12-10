@@ -16,6 +16,7 @@ import { UsersSection } from "./pages/admin/UsersSection";
 import { ConfirmEmailChangePage } from "./pages/auth/ConfirmEmailChangePage";
 import { ConsentPage } from "./pages/auth/ConsentPage";
 import { ErrorPage } from "./pages/auth/ErrorPage";
+import { InviteAcceptPage } from "./pages/auth/InviteAcceptPage";
 import { LoginPage } from "./pages/auth/LoginPage";
 import { PendingAccessPage } from "./pages/auth/PendingAccessPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
@@ -34,6 +35,7 @@ export function App() {
         <Route path="/validate-email" element={<ValidateEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/confirm-email-change" element={<ConfirmEmailChangePage />} />
+        <Route path="/convite" element={<InviteAcceptPage />} />
         <Route path="/consent" element={<ConsentPage />} />
         <Route path="/t/:slug/acesso-pendente" element={<PendingAccessPage />} />
         <Route path="/erro" element={<ErrorPage />} />

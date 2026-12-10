@@ -3,6 +3,7 @@ import { AuthShell, Button } from "@gatekey/ui";
 import { CheckCircle2 } from "lucide-react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { formatAuthError } from "../../lib/authErrors";
+import { PENDING_INVITE_KEY } from "./InviteAcceptPage";
 import { api } from "../../lib/convexApi";
 import { readPendingAuthRequest } from "../../lib/oidcFlow";
 
@@ -43,6 +44,11 @@ function ValidateEmailInner({ emailCode }: { emailCode: string }) {
       pendingAuth.tenant ? `&tenant=${encodeURIComponent(pendingAuth.tenant)}` : ""
     }`;
     return <Navigate to={`/login${query}`} replace />;
+  }
+
+  const pendingInvite = localStorage.getItem(PENDING_INVITE_KEY);
+  if (pendingInvite) {
+    return <Navigate to={`/convite?token=${encodeURIComponent(pendingInvite)}`} replace />;
   }
 
   return (

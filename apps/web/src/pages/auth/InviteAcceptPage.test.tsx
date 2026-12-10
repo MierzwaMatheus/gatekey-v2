@@ -46,7 +46,9 @@ describe("InviteAcceptPage", () => {
 
   it("logado: aceita e lista os apps liberados", async () => {
     authed = true;
-    accept.mockResolvedValue({ apps: [{ clientId: "c1", name: "MY·SHORT", url: "https://short.mmlo.app" }] });
+    accept.mockResolvedValue({
+      apps: [{ clientId: "c1", name: "MY·SHORT", url: "https://short.mmlo.app" }],
+    });
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /aceitar convite/i }));
     await waitFor(() => expect(accept).toHaveBeenCalledWith({ token: "abc" }));
