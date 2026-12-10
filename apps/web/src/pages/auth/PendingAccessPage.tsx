@@ -10,10 +10,7 @@ export function PendingAccessPage() {
   const { isAuthenticated } = useConvexAuth();
   const { signOut } = useAuthActions();
 
-  const tenantInfo = useQuery(
-    api.oidc.authorize.getPublicTenantBranding,
-    slug ? { slug } : "skip",
-  );
+  const tenantInfo = useQuery(api.oidc.authorize.getPublicTenantBranding, slug ? { slug } : "skip");
 
   return (
     <AuthShell

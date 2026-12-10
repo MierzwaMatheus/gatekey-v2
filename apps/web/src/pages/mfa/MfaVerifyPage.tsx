@@ -41,9 +41,7 @@ export function MfaVerifyPage() {
   }
 
   if (!isAuthenticated) {
-    return (
-      <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />
-    );
+    return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
   }
 
   if (session?.mfaStatus === "enroll_required") {

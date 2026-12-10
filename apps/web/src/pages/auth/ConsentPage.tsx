@@ -4,11 +4,7 @@ import { Check, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { api } from "../../lib/convexApi";
-import {
-  clearPendingAuthRequest,
-  describeScopes,
-  submitSsoSessionForm,
-} from "../../lib/oidcFlow";
+import { clearPendingAuthRequest, describeScopes, submitSsoSessionForm } from "../../lib/oidcFlow";
 
 export function ConsentPage() {
   const location = useLocation();
@@ -102,9 +98,7 @@ export function ConsentPage() {
       }
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível conceder autorização ao aplicativo.",
+        err instanceof Error ? err.message : "Não foi possível conceder autorização ao aplicativo.",
       );
       setPending(false);
     }
@@ -118,9 +112,7 @@ export function ConsentPage() {
       clearPendingAuthRequest();
       window.location.assign(res.redirectUrl);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Não foi possível recusar a solicitação.",
-      );
+      setError(err instanceof Error ? err.message : "Não foi possível recusar a solicitação.");
       setPending(false);
     }
   }
@@ -187,11 +179,7 @@ export function ConsentPage() {
           >
             Recusar
           </Button>
-          <Button
-            type="button"
-            disabled={pending}
-            onClick={() => void handleAllow()}
-          >
+          <Button type="button" disabled={pending} onClick={() => void handleAllow()}>
             {pending ? "Autorizando..." : "Permitir"}
           </Button>
         </div>

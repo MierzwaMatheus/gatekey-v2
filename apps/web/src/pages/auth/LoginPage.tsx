@@ -183,15 +183,16 @@ export function LoginPage() {
 
       await setSession(finished.tokens);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Não foi possível autenticar com a passkey.",
-      );
+      setError(err instanceof Error ? err.message : "Não foi possível autenticar com a passkey.");
     } finally {
       setPasskeyPending(false);
     }
   }
 
-  if (isLoading || (isAuthenticated && (session === undefined || (authRequestId && authRequest === undefined)))) {
+  if (
+    isLoading ||
+    (isAuthenticated && (session === undefined || (authRequestId && authRequest === undefined)))
+  ) {
     return (
       <AuthShell tenant={effectiveTenant} title="Entrar">
         <p className="text-sm text-gk-muted">Carregando sessão...</p>
@@ -203,7 +204,8 @@ export function LoginPage() {
     return (
       <AuthShell tenant={effectiveTenant} title="Redirecionando">
         <p className="text-sm text-gk-muted">
-          Concluindo autenticação para <strong className="text-gk-fg-strong">{authRequest?.clientName}</strong>...
+          Concluindo autenticação para{" "}
+          <strong className="text-gk-fg-strong">{authRequest?.clientName}</strong>...
         </p>
       </AuthShell>
     );

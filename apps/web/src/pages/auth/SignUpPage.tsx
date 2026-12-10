@@ -49,7 +49,8 @@ export function SignUpPage() {
             <div className="grid gap-1">
               <p className="font-medium text-gk-fg-strong">Link enviado para {sentTo}</p>
               <p className="text-xs text-gk-muted">
-                Abra o link recebido neste mesmo navegador para validar seu e-mail e concluir o acesso.
+                Abra o link recebido neste mesmo navegador para validar seu e-mail e concluir o
+                acesso.
               </p>
             </div>
           </div>
@@ -66,10 +67,7 @@ export function SignUpPage() {
   }
 
   return (
-    <AuthShell
-      title="Criar conta"
-      subtitle="Cadastre seu e-mail e senha para acessar o GateKey."
-    >
+    <AuthShell title="Criar conta" subtitle="Cadastre seu e-mail e senha para acessar o GateKey.">
       <form onSubmit={handleSubmit} className="grid gap-4">
         <div className="grid gap-1.5">
           <Label htmlFor="signup-email">E-mail</Label>

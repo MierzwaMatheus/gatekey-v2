@@ -4,7 +4,12 @@ import { buildDiscoveryDocument, getSpaBaseUrl } from "./config";
 import { buildStrictCorsHeaders } from "./cors";
 import { matchRedirectUri } from "./redirect";
 import { parseScopes } from "./store";
-import { handleCreateSsoSession, handleLogout, handleRevoke, handleUserInfo } from "./sessionHandlers";
+import {
+  handleCreateSsoSession,
+  handleLogout,
+  handleRevoke,
+  handleUserInfo,
+} from "./sessionHandlers";
 import { handleToken } from "./tokenHandler";
 import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
 

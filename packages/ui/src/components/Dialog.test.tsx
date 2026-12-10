@@ -18,7 +18,13 @@ describe("Dialog", () => {
     );
 
     const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveClass("fixed", "top-1/2", "left-1/2", "-translate-x-1/2", "-translate-y-1/2");
+    expect(dialog).toHaveClass(
+      "fixed",
+      "top-1/2",
+      "left-1/2",
+      "-translate-x-1/2",
+      "-translate-y-1/2",
+    );
     expect(dialog.className).toMatch(/max-h-\[/);
     expect(dialog).toHaveClass("overflow-y-auto");
   });

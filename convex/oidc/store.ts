@@ -866,7 +866,12 @@ export const validateSsoForSessionCookie = internalQuery({
       .query("oidcSsoSessions")
       .withIndex("by_tokenHash", (q) => q.eq("tokenHash", ssoTokenHash))
       .unique();
-    if (!sso || sso.revokedAt !== undefined || now >= sso.idleExpiresAt || now >= sso.absoluteExpiresAt) {
+    if (
+      !sso ||
+      sso.revokedAt !== undefined ||
+      now >= sso.idleExpiresAt ||
+      now >= sso.absoluteExpiresAt
+    ) {
       return { status: "invalid_sso" as const };
     }
 

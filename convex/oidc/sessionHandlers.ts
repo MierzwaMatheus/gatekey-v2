@@ -314,7 +314,10 @@ export async function handleLogout(
   );
 }
 
-function isAllowedSessionRedirectUrl(redirectUrl: string, redirectUris: readonly string[]): boolean {
+function isAllowedSessionRedirectUrl(
+  redirectUrl: string,
+  redirectUris: readonly string[],
+): boolean {
   let parsed: URL;
   try {
     parsed = new URL(redirectUrl);
@@ -381,7 +384,11 @@ export async function handleCreateSsoSession(
     return oauthErrorResponse("invalid_grant", "Sessão SSO inválida ou expirada.", 401);
   }
   if (!isAllowedSessionRedirectUrl(redirectUrl, check.redirectUris)) {
-    return oauthErrorResponse("invalid_request", "redirectUrl não autorizado para este tenant.", 400);
+    return oauthErrorResponse(
+      "invalid_request",
+      "redirectUrl não autorizado para este tenant.",
+      400,
+    );
   }
 
   const cookiePath = `/t/${encodeURIComponent(check.tenantSlug)}`;
