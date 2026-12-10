@@ -29,6 +29,7 @@ import type * as schema_tenants from "../schema/tenants.js";
 import type * as schema_userProfiles from "../schema/userProfiles.js";
 import type * as schema_usersPlaceholder from "../schema/usersPlaceholder.js";
 import type * as tenants from "../tenants.js";
+import type * as userProfiles from "../userProfiles.js";
 
 import type {
   ApiFromModules,
@@ -58,6 +59,7 @@ declare const fullApi: ApiFromModules<{
   "schema/userProfiles": typeof schema_userProfiles;
   "schema/usersPlaceholder": typeof schema_usersPlaceholder;
   tenants: typeof tenants;
+  userProfiles: typeof userProfiles;
 }>;
 
 /**
