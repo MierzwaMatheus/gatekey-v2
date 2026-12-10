@@ -3,6 +3,7 @@ import { components } from "../_generated/api";
 import { mutation, query, type QueryCtx } from "../_generated/server";
 import { getAuthSession, type AuthSessionInfo } from "../authSession";
 import { fail } from "../lib/errors";
+import { revokeOidcBySessionIds } from "../oidc/store";
 import { vAuthMethod, vMfaStatus } from "../schema/auth";
 
 async function requireVerifiedSession(ctx: QueryCtx): Promise<AuthSessionInfo> {
@@ -74,6 +75,7 @@ export const revoke = mutation({
     const revoked = await ctx.runMutation(components.auth.public.revokeSessions, {
       sessionIds: [sessionId],
     });
+    await revokeOidcBySessionIds(ctx, [sessionId], "session_ended");
     return revoked.length > 0;
   },
 });
@@ -90,9 +92,11 @@ export const signOutAll = mutation({
     if (sessions.length === 0) {
       return 0;
     }
+    const sessionIds = sessions.map((s) => s.sessionId);
     const revoked = await ctx.runMutation(components.auth.public.revokeSessions, {
-      sessionIds: sessions.map((s) => s.sessionId),
+      sessionIds,
     });
+    await revokeOidcBySessionIds(ctx, sessionIds, "session_ended");
     return revoked.length;
   },
 });

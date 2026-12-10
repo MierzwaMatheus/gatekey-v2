@@ -382,6 +382,14 @@ export const consumeAuthCode = internalMutation({
     // Marca como usado antes de emitir tokens (garante uso único mesmo sob erro posterior)
     await ctx.db.patch("oidcAuthCodes", row._id, { usedAt: now });
 
+    // Sessão no Convex Auth precisa estar viva
+    const liveSession = await ctx.runQuery(components.auth.public.getSession, {
+      sessionId: row.sessionId,
+    });
+    if (liveSession === null) {
+      return { ok: false as const, error: "invalid_grant" as const };
+    }
+
     // Checa bloqueio e MFA
     if (await isUserBlocked(ctx, row.userId, tenantId, clientDocId)) {
       return { ok: false as const, error: "user_blocked" as const };
@@ -508,6 +516,23 @@ export const rotateRefreshToken = internalMutation({
       now >= existing.idleExpiresAt ||
       now >= existing.absoluteExpiresAt
     ) {
+      return { ok: false as const, error: "invalid_grant" as const };
+    }
+
+    // Sessão no Convex Auth precisa estar viva; se encerrada, revoga a família inteira
+    const liveSession = await ctx.runQuery(components.auth.public.getSession, {
+      sessionId: existing.sessionId,
+    });
+    if (liveSession === null) {
+      await revokeRefreshFamily(ctx, existing.familyId, "session_ended");
+      await recordAudit(ctx, {
+        actor: { type: "system" },
+        action: "oidc.token_revoked",
+        target: { type: "oidcRefreshFamily", id: existing.familyId },
+        tenantId: existing.tenantId,
+        clientId: existing.clientId,
+        details: { userId: existing.userId, reason: "session_ended" },
+      });
       return { ok: false as const, error: "invalid_grant" as const };
     }
 
@@ -959,3 +984,39 @@ export const consumeSessionHandoff = internalMutation({
     };
   },
 });
+
+/**
+ * Revoga refresh tokens e sessões SSO vinculados a uma lista de `sessionId` do Convex Auth.
+ */
+export async function revokeOidcBySessionIds(
+  ctx: MutationCtx,
+  sessionIds: readonly string[],
+  reason: string,
+): Promise<void> {
+  const now = Date.now();
+  for (const sessionId of sessionIds) {
+    const refreshTokens = await ctx.db
+      .query("oidcRefreshTokens")
+      .withIndex("by_sessionId", (q) => q.eq("sessionId", sessionId))
+      .collect();
+    for (const rt of refreshTokens) {
+      if (rt.status !== "revoked") {
+        await ctx.db.patch("oidcRefreshTokens", rt._id, {
+          status: "revoked",
+          revokedAt: now,
+          revokedReason: reason,
+        });
+      }
+    }
+
+    const ssoSessions = await ctx.db
+      .query("oidcSsoSessions")
+      .withIndex("by_sessionId", (q) => q.eq("sessionId", sessionId))
+      .collect();
+    for (const sso of ssoSessions) {
+      if (sso.revokedAt === undefined) {
+        await ctx.db.patch("oidcSsoSessions", sso._id, { revokedAt: now });
+      }
+    }
+  }
+}
