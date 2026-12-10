@@ -39,7 +39,7 @@ export function isGateKeyAccessError(error: unknown): boolean {
 }
 
 type BoundaryProps = {
-  children: ReactNode;
+  children?: ReactNode;
   onAccessError: () => Promise<unknown>;
 };
 
