@@ -10,7 +10,7 @@ Origem: conversa "Keycloak com Convex" (PDF) + entrevista de escopo.
 | 4 | Métodos de login | E-mail+senha (verificação e reset) e passkey. |
 | 5 | MFA | TOTP + backup codes (camada própria, base no v1). Política por tenant: desligado/opcional/obrigatório. Super admin sempre obrigatório. Login por passkey dispensa MFA. MFA vale por login na central, não por app. |
 | 6 | Acesso ao app | `signupMode` por client: `invite` (padrão) ou `open` (com `defaultProfile`, ou fica pendente). Convite para conta existente só adiciona grant. |
-| 7 | Grants | Vários por usuário por client: `perfil + escopos + modificadores`. Perfis sem dimensão são exclusivos. |
+| 7 | Grants | Vários por usuário por client: `perfil + escopos + modificadores`. Perfis sem dimensão são exclusivos: quem tem um deles não pode ter nenhum outro grant no mesmo client (confirmado em 2026-12-09). |
 | 8 | Entidades | Do tenant, com `type` e `parentId` opcional. Dimensão declara `entityType` e `dependsOn`. |
 | 9 | API e MCP | Management API com `client_credentials` (escopo limitado ao tenant: entidades, convites, grants). App não cria clients nem mexe em accessSchema. MCP completo para o root: tudo o que a tela faz. |
 | 10 | Isolamento de tokens | Issuer por tenant (`/t/<slug>`), `aud` = clientId, chaveiro global com `kid`, rotação a cada 90 dias com sobreposição. |
