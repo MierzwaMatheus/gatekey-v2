@@ -82,8 +82,9 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
       sub: user.userId,
       email: "ui@mmlo.app",
       email_verified: true,
-      profile: { name: "Alice UI" },
+      name: "Alice UI",
     });
+    expect(body).not.toHaveProperty("profile");
 
     // Cross-tenant token must be rejected
     const crossTenant = await harness.root.fetch("/t/other/userinfo", {
