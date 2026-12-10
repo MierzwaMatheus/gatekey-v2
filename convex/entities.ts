@@ -127,6 +127,15 @@ export const listByType = internalQuery({
       .take(1000),
 });
 
+export const listAll = internalQuery({
+  args: { tenantId: v.id("tenants") },
+  handler: async (ctx, { tenantId }) =>
+    await ctx.db
+      .query("entities")
+      .withIndex("by_tenant_type", (q) => q.eq("tenantId", tenantId))
+      .take(2000),
+});
+
 /** Entidade do tenant, ou `null` se não existe ou é de outro tenant. */
 export const get = internalQuery({
   args: { tenantId: v.id("tenants"), entityId: v.id("entities") },
@@ -168,6 +177,7 @@ async function requireTenantEntity(
 export const update = internalMutation({
   args: {
     actor,
+    auditOrigin: v.optional(v.string()),
     tenantId: v.id("tenants"),
     entityId: v.id("entities"),
     name: v.optional(v.string()),
@@ -222,7 +232,7 @@ export const update = internalMutation({
       action: "entity.updated",
       target: { type: "entity", id: entity._id },
       tenantId: args.tenantId,
-      details: { changed },
+      details: withAuditOrigin({ changed }, args.auditOrigin),
     });
     return entity._id;
   },
@@ -253,7 +263,12 @@ async function isEntityInUse(ctx: QueryCtx, tenantId: Id<"tenants">, entityId: I
 
 /** Apaga a entidade. Recusa se tem filhos ou se algum grant/convite pendente depende dela. */
 export const remove = internalMutation({
-  args: { actor, tenantId: v.id("tenants"), entityId: v.id("entities") },
+  args: {
+    actor,
+    auditOrigin: v.optional(v.string()),
+    tenantId: v.id("tenants"),
+    entityId: v.id("entities"),
+  },
   handler: async (ctx, args) => {
     const entity = await requireTenantEntity(ctx, args.tenantId, args.entityId);
     const child = await ctx.db
@@ -270,7 +285,7 @@ export const remove = internalMutation({
       action: "entity.deleted",
       target: { type: "entity", id: entity._id },
       tenantId: args.tenantId,
-      details: { type: entity.type, name: entity.name },
+      details: withAuditOrigin({ type: entity.type, name: entity.name }, args.auditOrigin),
     });
     return entity._id;
   },

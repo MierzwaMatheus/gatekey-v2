@@ -461,6 +461,20 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         }),
     }),
 
+    entities_list_all: tool({
+      description: "Lista todas as entidades de um tenant (todos os tipos e vínculos parentId).",
+      args: {
+        tenantId: v.id("tenants"),
+      },
+      annotations: { readOnlyHint: true },
+      scope: "admin:read",
+      handler: async (ctx, args, user) =>
+        await ctx.runQuery(internal.mcpOps.entitiesListAll, {
+          userId: user.userId as Id<"users">,
+          ...args,
+        }),
+    }),
+
     entities_create: tool({
       description:
         "Cria uma nova entidade num tenant para uso em dimensões de grants (com parentId e externalId opcionais).",
@@ -478,6 +492,45 @@ export const mcp: McpServer = new McpServer(components.mcp, {
           ...args,
         }),
       }),
+    }),
+
+    entities_update: tool({
+      description:
+        "Atualiza nome, parentId ou externalId de uma entidade (informe null em parentId/externalId para limpar).",
+      args: {
+        tenantId: v.id("tenants"),
+        entityId: v.id("entities"),
+        name: v.optional(v.string()),
+        parentId: v.optional(v.union(v.id("entities"), v.null())),
+        externalId: v.optional(v.union(v.string(), v.null())),
+      },
+      scope: "admin:write",
+      handler: async (ctx, args, user) => ({
+        entityId: await ctx.runMutation(internal.mcpOps.entitiesUpdate, {
+          userId: user.userId as Id<"users">,
+          ...args,
+        }),
+      }),
+    }),
+
+    entities_remove: tool({
+      description:
+        "Remove uma entidade sem filhos nem grants/convites pendentes vinculados. Exige confirm: true.",
+      args: {
+        tenantId: v.id("tenants"),
+        entityId: v.id("entities"),
+        confirm: v.boolean(),
+      },
+      scope: "admin:write",
+      handler: async (ctx, { confirm, ...args }, user) => {
+        requireConfirm(confirm, "remover a entidade");
+        return {
+          entityId: await ctx.runMutation(internal.mcpOps.entitiesRemove, {
+            userId: user.userId as Id<"users">,
+            ...args,
+          }),
+        };
+      },
     }),
 
     // ---- Grants -------------------------------------------------------------
