@@ -585,6 +585,21 @@ export default http;
 **Admin > Clients > URL de back-channel logout**, ou `clients_update` com
 `backchannelLogoutUri` (tool MCP; `null` remove). Só https (http em `127.0.0.1`/`localhost`).
 
+### Na tela: `GateKeyAccessBoundary`
+
+Com o acesso cortado, as queries do app passam a ser recusadas. Sem tratamento, a tela quebra.
+Envolva o app com `GateKeyAccessBoundary` (de `@gatekey/convex/react`), dentro do
+`ConvexProviderWithAuth`: ao ver a recusa, ele força a renovação; ela falha e o app volta à tela
+de entrada com a mensagem do GateKey. Outros erros passam adiante.
+
+```tsx
+<ConvexProviderWithAuth client={convex} useAuth={useConvexAuthFromGateKey}>
+  <GateKeyAccessBoundary>
+    <App />
+  </GateKeyAccessBoundary>
+</ConvexProviderWithAuth>
+```
+
 ### Detalhes que valem saber
 
 - A chave é o `gv`, não a hora: aviso repetido ou fora de ordem não faz mal (guarde o maior).
