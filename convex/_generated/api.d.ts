@@ -10,9 +10,11 @@
 
 import type * as access from "../access.js";
 import type * as accessSchema from "../accessSchema.js";
+import type * as account_prefs from "../account/prefs.js";
 import type * as account_sessions from "../account/sessions.js";
 import type * as admin_access from "../admin/access.js";
 import type * as admin_accessSchema from "../admin/accessSchema.js";
+import type * as admin_announcements from "../admin/announcements.js";
 import type * as admin_audit from "../admin/audit.js";
 import type * as admin_auth from "../admin/auth.js";
 import type * as admin_clients from "../admin/clients.js";
@@ -20,6 +22,7 @@ import type * as admin_entities from "../admin/entities.js";
 import type * as admin_grants from "../admin/grants.js";
 import type * as admin_invites from "../admin/invites.js";
 import type * as admin_keys from "../admin/keys.js";
+import type * as admin_notifications from "../admin/notifications.js";
 import type * as admin_tenants from "../admin/tenants.js";
 import type * as announcements from "../announcements.js";
 import type * as audit from "../audit.js";
@@ -114,9 +117,11 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   accessSchema: typeof accessSchema;
+  "account/prefs": typeof account_prefs;
   "account/sessions": typeof account_sessions;
   "admin/access": typeof admin_access;
   "admin/accessSchema": typeof admin_accessSchema;
+  "admin/announcements": typeof admin_announcements;
   "admin/audit": typeof admin_audit;
   "admin/auth": typeof admin_auth;
   "admin/clients": typeof admin_clients;
@@ -124,6 +129,7 @@ declare const fullApi: ApiFromModules<{
   "admin/grants": typeof admin_grants;
   "admin/invites": typeof admin_invites;
   "admin/keys": typeof admin_keys;
+  "admin/notifications": typeof admin_notifications;
   "admin/tenants": typeof admin_tenants;
   announcements: typeof announcements;
   audit: typeof audit;
