@@ -159,3 +159,69 @@ describe("JSON de acesso no nível do inuser", () => {
     });
   });
 });
+
+describe("permissões que vêm com o perfil", () => {
+  async function shortApp() {
+    const t = convexTest(schema, modules);
+    const tenantId = await t.mutation(internal.tenants.create, { actor: system, slug: "mmlo", name: "mmlo" });
+    const clientId = await t.mutation(internal.clients.create, {
+      actor: system,
+      tenantId,
+      name: "MY·SHORT",
+      publicId: "myshort",
+      type: "public",
+      redirectUris: ["https://short.mmlo.app/callback"],
+    });
+    await t.mutation(internal.accessSchema.set, {
+      actor: system,
+      clientId,
+      profiles: [
+        { key: "usuario", dimensions: [], defaultScopes: ["links:read", "links:write"] },
+        { key: "leitor", dimensions: [], defaultScopes: ["links:read"] },
+      ],
+      scopes: [{ key: "links:read" }, { key: "links:write" }],
+      modifiers: [],
+      dimensions: [],
+    });
+    const userId = await t.run((ctx) => ctx.db.insert("users", { createdAt: Date.now() }));
+    return { t, clientId, userId };
+  }
+
+  test("grant só com o perfil recebe as permissões do perfil", async () => {
+    const { t, clientId, userId } = await shortApp();
+    await t.mutation(internal.grants.setForUserClient, {
+      actor: system,
+      clientId,
+      userId,
+      grants: [{ profile: "usuario" }],
+    });
+    const [g] = await t.query(internal.grants.listForUserClient, { userId, clientId });
+    expect(g!.scopes).toEqual(["links:read", "links:write"]);
+  });
+
+  test("permissões explícitas valem no lugar das do perfil", async () => {
+    const { t, clientId, userId } = await shortApp();
+    await t.mutation(internal.grants.setForUserClient, {
+      actor: system,
+      clientId,
+      userId,
+      grants: [{ profile: "usuario", scopes: ["links:read"] }],
+    });
+    const [g] = await t.query(internal.grants.listForUserClient, { userId, clientId });
+    expect(g!.scopes).toEqual(["links:read"]);
+  });
+
+  test("JSON com permissão do perfil que o app não tem é recusado", async () => {
+    const { t, clientId } = await shortApp();
+    await expect(
+      t.mutation(internal.accessSchema.set, {
+        actor: system,
+        clientId,
+        profiles: [{ key: "usuario", dimensions: [], defaultScopes: ["nao:existe"] }],
+        scopes: [{ key: "links:read" }],
+        modifiers: [],
+        dimensions: [],
+      }),
+    ).rejects.toThrow(/UNKNOWN_SCOPE/);
+  });
+});
