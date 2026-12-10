@@ -229,7 +229,9 @@ export const completeAuthorization = mutation({
       .withIndex("by_sessionId", (q) => q.eq("sessionId", session.sessionId))
       .unique();
 
-    let ssoSessionId: typeof existingSso extends null ? never : NonNullable<typeof existingSso>["_id"];
+    let ssoSessionId: typeof existingSso extends null
+      ? never
+      : NonNullable<typeof existingSso>["_id"];
     if (existingSso && existingSso.revokedAt === undefined && now < existingSso.absoluteExpiresAt) {
       const nextIdle = Math.min(now + ssoIdleSec * 1000, existingSso.absoluteExpiresAt);
       await ctx.db.patch("oidcSsoSessions", existingSso._id, {
