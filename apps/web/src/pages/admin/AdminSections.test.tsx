@@ -272,4 +272,36 @@ describe("Painel /admin — seções", () => {
     expect(screen.getByRole("img", { name: "mmlo" })).toBeInTheDocument();
     expect(screen.getByText("Conteúdo Tenants")).toBeInTheDocument();
   });
+  it("AdminLayout não mostra o painel para conta sem papel de admin", () => {
+    queryResolver = (name) => {
+      if (name === "auth:getCurrentSession") {
+        return {
+          sessionId: "s1",
+          userId: "u2",
+          email: "qualquer@exemplo.com",
+          authMethod: "emailPassword",
+          mfaStatus: "not_required",
+          mfaPending: false,
+        };
+      }
+      if (name === "admin/tenants:me") return { userId: "u2", isSuperAdmin: false };
+      if (name === "admin/tenants:list") return [];
+      return undefined;
+    };
+
+    render(
+      <MemoryRouter initialEntries={["/admin/tenants"]}>
+        <Routes>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route path="tenants" element={<div>Conteúdo Tenants</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByText("Conteúdo Tenants")).not.toBeInTheDocument();
+    expect(screen.queryByText("tenant_admin")).not.toBeInTheDocument();
+    expect(screen.getByText(/sem acesso ao painel/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /minha conta/i })).toHaveAttribute("href", "/conta");
+  });
 });
