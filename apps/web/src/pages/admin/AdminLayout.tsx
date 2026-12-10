@@ -30,6 +30,7 @@ import { useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { useConvexAuth, useQuery } from "convex/react";
 import { ProtectedRoute } from "../../components/ProtectedRoute";
+import { useUserLook } from "../../lib/useUserLook";
 import { api, type Id } from "../../lib/convexApi";
 import type { AdminOutletContext } from "./AdminContext";
 
@@ -40,6 +41,7 @@ export function AdminLayout() {
   const navigate = useNavigate();
 
   const session = useQuery(api.auth.getCurrentSession, isAuthenticated ? {} : "skip");
+  const look = useUserLook();
   const me = useQuery(
     api.admin.tenants.me,
     isAuthenticated && session && !session.mfaPending ? {} : "skip",
@@ -188,7 +190,8 @@ export function AdminLayout() {
           <Sidebar
             navItems={navItems}
             user={{
-              name: session?.email?.split("@")[0] ?? "Admin",
+              name: look.name ?? session?.email?.split("@")[0] ?? "Admin",
+              avatarSrc: look.photoUrl,
               email: session?.email ?? undefined,
               role: me?.isSuperAdmin ? "super_admin" : "tenant_admin",
             }}

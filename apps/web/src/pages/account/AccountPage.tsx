@@ -25,6 +25,7 @@ import {
 import { registerPasskeyWithBrowser, type PasskeyCreationOptionsJSON } from "../../lib/webauthn";
 import { formatTimestamp } from "../admin/adminUtils";
 import { ProfileSection } from "./ProfileSection";
+import { useUserLook } from "../../lib/useUserLook";
 
 function formatPasswordError(error: {
   error: string;
@@ -668,6 +669,7 @@ export function AccountPage() {
   const { isAuthenticated } = useConvexAuth();
   const { signOut } = useAuthActions();
   const session = useQuery(api.auth.getCurrentSession, isAuthenticated ? {} : "skip");
+  useUserLook();
   const queriesEnabled = Boolean(isAuthenticated && session && !session.mfaPending);
 
   return (
