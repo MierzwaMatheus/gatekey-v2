@@ -1,6 +1,6 @@
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { api, internal } from "../_generated/api";
+import { api, components, internal } from "../_generated/api";
 import { computeS256Challenge } from "./pkce";
 import { createOidcTest, createTenantAndClient, createVerifiedUser } from "../../tests/oidc/setup";
 
@@ -548,5 +548,125 @@ describe("OIDC /token endpoint", () => {
 
     const logs = await harness.root.query(internal.audit.listByTenant, { tenantId });
     expect(logs.some((l) => l.action === "oidc.token_revoked")).toBe(true);
+  });
+
+  test("signOutAll revoga oidcRefreshTokens e oidcSsoSessions e impede rotação", async () => {
+    const harness = createOidcTest();
+    const { clientId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      redirectUris: ["https://app.mmlo.app/callback"],
+    });
+    const user = await createVerifiedUser(harness, "signoutall@mmlo.app");
+    const code = await issueAuthCode(harness, {
+      slug: "mmlo",
+      clientId,
+      redirectUri: "https://app.mmlo.app/callback",
+      asUser: user.asUser,
+    });
+    const { refresh_token: r1 } = await (
+      await postToken(harness, "mmlo", {
+        grant_type: "authorization_code",
+        client_id: clientId,
+        redirect_uri: "https://app.mmlo.app/callback",
+        code,
+        code_verifier: VERIFIER,
+      })
+    ).json();
+
+    await user.asUser.mutation(api.account.sessions.signOutAll, {});
+
+    // Refresh token e SSO session devem estar revogados no banco imediatamente
+    const state = await harness.root.run(async (ctx) => {
+      const rts = await ctx.db
+        .query("oidcRefreshTokens")
+        .withIndex("by_sessionId", (q) => q.eq("sessionId", user.sessionId))
+        .collect();
+      const ssos = await ctx.db
+        .query("oidcSsoSessions")
+        .withIndex("by_sessionId", (q) => q.eq("sessionId", user.sessionId))
+        .collect();
+      return { rts, ssos };
+    });
+    expect(state.rts.length).toBeGreaterThan(0);
+    expect(state.rts.every((r) => r.status === "revoked")).toBe(true);
+    expect(state.ssos.length).toBeGreaterThan(0);
+    expect(state.ssos.every((s) => s.revokedAt !== undefined)).toBe(true);
+
+    const res = await postToken(harness, "mmlo", {
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: r1,
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("invalid_grant");
+  });
+
+  test("troca de senha / sessão encerrada no Convex Auth revoga refresh token e bloqueia auth code", async () => {
+    const harness = createOidcTest();
+    const { clientId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      redirectUris: ["https://app.mmlo.app/callback"],
+    });
+    const user = await createVerifiedUser(harness, "pwd-session@mmlo.app");
+    const code1 = await issueAuthCode(harness, {
+      slug: "mmlo",
+      clientId,
+      redirectUri: "https://app.mmlo.app/callback",
+      asUser: user.asUser,
+    });
+    const { refresh_token: r1 } = await (
+      await postToken(harness, "mmlo", {
+        grant_type: "authorization_code",
+        client_id: clientId,
+        redirect_uri: "https://app.mmlo.app/callback",
+        code: code1,
+        code_verifier: VERIFIER,
+      })
+    ).json();
+
+    // Emite segundo code ainda antes de encerrar a sessão
+    const code2 = await issueAuthCode(harness, {
+      slug: "mmlo",
+      clientId,
+      redirectUri: "https://app.mmlo.app/callback",
+      asUser: user.asUser,
+    });
+
+    // Encerra a sessão diretamente no Convex Auth (como ocorre em troca/recuperação de senha)
+    await harness.root.run(async (ctx) => {
+      await ctx.runMutation(components.auth.public.revokeSessions, {
+        sessionIds: [user.sessionId],
+      });
+    });
+
+    // consumeAuthCode deve falhar com invalid_grant
+    const codeRes = await postToken(harness, "mmlo", {
+      grant_type: "authorization_code",
+      client_id: clientId,
+      redirect_uri: "https://app.mmlo.app/callback",
+      code: code2,
+      code_verifier: VERIFIER,
+    });
+    expect(codeRes.status).toBe(400);
+    expect((await codeRes.json()).error).toBe("invalid_grant");
+
+    // rotateRefreshToken deve revogar a família (reason "session_ended") e falhar com invalid_grant
+    const rtRes = await postToken(harness, "mmlo", {
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: r1,
+    });
+    expect(rtRes.status).toBe(400);
+    expect((await rtRes.json()).error).toBe("invalid_grant");
+
+    const rts = await harness.root.run(async (ctx) =>
+      ctx.db
+        .query("oidcRefreshTokens")
+        .withIndex("by_sessionId", (q) => q.eq("sessionId", user.sessionId))
+        .collect(),
+    );
+    expect(rts.every((r) => r.status === "revoked" && r.revokedReason === "session_ended")).toBe(
+      true,
+    );
   });
 });
