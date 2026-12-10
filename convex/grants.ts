@@ -231,6 +231,95 @@ export const revoke = internalMutation({
   },
 });
 
+const grantKey = (g: NormalizedGrant) =>
+  JSON.stringify([
+    g.profile,
+    [...g.dimensions].map((d) => `${d.dimension}=${d.entityId}`).sort(),
+    g.scopes,
+    g.modifiers,
+  ]);
+
+/**
+ * Grava de uma vez todos os grants do usuário no client (painel lateral de usuários).
+ * Valida o conjunto final inteiro antes de escrever; o que não mudou fica como está,
+ * o `gv` sobe uma vez e a sessão do app só cai se o usuário ficar sem nenhum grant.
+ */
+export const setForUserClient = internalMutation({
+  args: {
+    actor,
+    auditOrigin: v.optional(v.string()),
+    clientId: v.id("clients"),
+    userId: v.id("users"),
+    grants: v.array(v.object(grantInput)),
+  },
+  handler: async (ctx, { actor, auditOrigin, clientId, userId, grants }) => {
+    const client = await ctx.db.get("clients", clientId);
+    if (!client) fail("NOT_FOUND", "Client não existe.");
+    if (!(await ctx.db.get("users", userId))) fail("NOT_FOUND", "Usuário não existe.");
+
+    const wanted: NormalizedGrant[] = [];
+    for (const input of grants) {
+      const { grant, schema } = await validateGrantInput(ctx, client, input);
+      const conflict = findGrantConflict(schema.profiles, grant, wanted);
+      if (conflict) fail(conflict, CONFLICT_MESSAGES[conflict]);
+      wanted.push(grant);
+    }
+
+    const existing = await listGrants(ctx, userId, clientId);
+    const pending = new Map<string, NormalizedGrant>();
+    for (const g of wanted) pending.set(grantKey(g), g);
+    const toDelete = existing.filter((g) => !pending.delete(grantKey(g)));
+    const toAdd = [...pending.values()];
+    if (toDelete.length === 0 && toAdd.length === 0) {
+      return (await readVersion(ctx, userId, clientId))?.gv ?? 0;
+    }
+
+    for (const g of toDelete) await ctx.db.delete("grants", g._id);
+    const added: Id<"grants">[] = [];
+    for (const g of toAdd) {
+      added.push(
+        await ctx.db.insert("grants", { tenantId: client.tenantId, clientId, userId, ...g }),
+      );
+    }
+    const gv = await bumpGrantVersion(ctx, userId, clientId);
+    if (wanted.length > 0) {
+      await markAccessApproved(ctx, client, userId, actor);
+    } else {
+      await revokeUserClientRefreshTokens(ctx, {
+        userId,
+        tenantId: client.tenantId,
+        clientId,
+        reason: "last_grant_revoked",
+      });
+    }
+    for (const g of toDelete) {
+      const { profile, scopes, modifiers, dimensions } = g;
+      await recordAudit(ctx, {
+        actor,
+        action: "grant.revoked",
+        target: { type: "grant", id: g._id },
+        tenantId: client.tenantId,
+        clientId,
+        details: withAuditOrigin(
+          { userId, profile, scopes, modifiers, dimensions, gv, source: "set" },
+          auditOrigin,
+        ),
+      });
+    }
+    for (const [i, g] of toAdd.entries()) {
+      await recordAudit(ctx, {
+        actor,
+        action: "grant.created",
+        target: { type: "grant", id: added[i] },
+        tenantId: client.tenantId,
+        clientId,
+        details: withAuditOrigin({ userId, ...g, gv, source: "set" }, auditOrigin),
+      });
+    }
+    return gv;
+  },
+});
+
 export const listForUserClient = internalQuery({
   args: { userId: v.id("users"), clientId: v.id("clients") },
   handler: async (ctx, { userId, clientId }) => await listGrants(ctx, userId, clientId),
