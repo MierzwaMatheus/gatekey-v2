@@ -500,7 +500,12 @@ export class GateKeyClient {
         if (this.inFlightRefresh === promise) {
           this.inFlightRefresh = null;
         }
-        const err = toGateKeyError(cause, "refresh_failed");
+        const raw = toGateKeyError(cause, "refresh_failed");
+        // invalid_grant aqui é o refresh recusado (sessão encerrada, acesso cortado), não o código do login.
+        const err =
+          raw instanceof GateKeyError && raw.code === "invalid_grant"
+            ? new GateKeyError("refresh_failed", raw.detail)
+            : raw;
         this.clearLocalSession(err);
         return null;
       }
