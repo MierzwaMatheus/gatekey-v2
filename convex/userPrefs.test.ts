@@ -146,7 +146,7 @@ describe("foto", () => {
     expect(prefs.photoUrl).toMatch(/^https?:\/\//);
   });
 
-  test("recusa arquivo que não é imagem ou acima de 2 MB (e apaga o enviado)", async () => {
+  test("recusa arquivo que não é imagem ou acima de 2 MB", async () => {
     const { harness, user, storeFile } = await env();
     const pdf = await storeFile("application/pdf");
     await expect(

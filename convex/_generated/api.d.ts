@@ -59,6 +59,7 @@ import type * as lib_redirectUris from "../lib/redirectUris.js";
 import type * as lib_session from "../lib/session.js";
 import type * as lib_totp from "../lib/totp.js";
 import type * as lib_userEmails from "../lib/userEmails.js";
+import type * as lib_userPrefsRules from "../lib/userPrefsRules.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as management_auth from "../management/auth.js";
 import type * as management_response from "../management/response.js";
@@ -95,6 +96,7 @@ import type * as schema_tenants from "../schema/tenants.js";
 import type * as schema_userPrefs from "../schema/userPrefs.js";
 import type * as schema_userProfiles from "../schema/userProfiles.js";
 import type * as tenants from "../tenants.js";
+import type * as userPrefs from "../userPrefs.js";
 import type * as userProfiles from "../userProfiles.js";
 import type * as users from "../users.js";
 
@@ -156,6 +158,7 @@ declare const fullApi: ApiFromModules<{
   "lib/session": typeof lib_session;
   "lib/totp": typeof lib_totp;
   "lib/userEmails": typeof lib_userEmails;
+  "lib/userPrefsRules": typeof lib_userPrefsRules;
   "lib/validators": typeof lib_validators;
   "management/auth": typeof management_auth;
   "management/response": typeof management_response;
@@ -192,6 +195,7 @@ declare const fullApi: ApiFromModules<{
   "schema/userPrefs": typeof schema_userPrefs;
   "schema/userProfiles": typeof schema_userProfiles;
   tenants: typeof tenants;
+  userPrefs: typeof userPrefs;
   userProfiles: typeof userProfiles;
   users: typeof users;
 }>;
