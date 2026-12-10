@@ -95,6 +95,16 @@ function page(url: URL): { numItems: number; cursor: string | null } {
   return { numItems, cursor: url.searchParams.get("cursor") || null };
 }
 
+/** Roda a consulta paginada; erro que não é de domínio, com cursor informado, é cursor inválido. */
+async function paged<T>(url: URL, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (!(err instanceof ConvexError) && url.searchParams.get("cursor")) bad("Cursor inválido.");
+    throw err;
+  }
+}
+
 function list<T>(data: T[], result: { isDone: boolean; continueCursor: string }): Response {
   return apiJson({ data, nextCursor: result.isDone ? null : result.continueCursor });
 }
@@ -152,11 +162,14 @@ const routes: Route[] = [
     pattern: /^entities$/,
     scope: "entities:read",
     handle: async ({ ctx, auth, url }) => {
-      const result = await ctx.runQuery(internal.entities.listPage, {
-        tenantId: auth.tenant._id,
-        type: url.searchParams.get("type") ?? undefined,
-        paginationOpts: page(url),
-      });
+      const paginationOpts = page(url);
+      const result = await paged(url, () =>
+        ctx.runQuery(internal.entities.listPage, {
+          tenantId: auth.tenant._id,
+          type: url.searchParams.get("type") ?? undefined,
+          paginationOpts,
+        }),
+      );
       return list(result.page.map(entityOut), result);
     },
   },
@@ -244,10 +257,13 @@ const routes: Route[] = [
     pattern: /^invites$/,
     scope: "invites:read",
     handle: async ({ ctx, auth, url }) => {
-      const result = await ctx.runQuery(internal.invites.listPendingByClient, {
-        clientId: auth.client._id,
-        paginationOpts: page(url),
-      });
+      const paginationOpts = page(url);
+      const result = await paged(url, () =>
+        ctx.runQuery(internal.invites.listPendingByClient, {
+          clientId: auth.client._id,
+          paginationOpts,
+        }),
+      );
       return list(result.page.map(inviteOut), result);
     },
   },
@@ -320,10 +336,13 @@ const routes: Route[] = [
           { isDone: true, continueCursor: "" },
         );
       }
-      const result = await ctx.runQuery(internal.grants.listUsersByClient, {
-        clientId: auth.client._id,
-        paginationOpts: page(url),
-      });
+      const paginationOpts = page(url);
+      const result = await paged(url, () =>
+        ctx.runQuery(internal.grants.listUsersByClient, {
+          clientId: auth.client._id,
+          paginationOpts,
+        }),
+      );
       return list(
         result.page.map((r) => ({
           userId: r.userId,
