@@ -1,15 +1,15 @@
 # Management API
 
-API REST para um app (client confidencial) gerenciar, no próprio tenant, entidades, convites, grants e notificações. Decisões #9 e #23 de `docs/escopo-decisoes.md`.
+API REST para um app (client confidencial) gerenciar, no próprio tenant, entidades, usuários (acesso, suspensão e convites), grants e notificações, como o painel do GateKey faz para aquele client. Decisões #9 e #23 de `docs/escopo-decisoes.md`.
 
 Base: `https://auth.mmlo.app/t/<slug>/api/v1` (o mesmo prefixo `/t/<slug>/` do OIDC, ver `docs/oidc.md`).
 
 ## O que o app pode e não pode
 
-- Pode: entidades do tenant, convites e grants do **próprio client**, notificações para quem tem grant no **próprio client**.
+- Pode: entidades do tenant; convites, grants e suspensão de usuários do **próprio client**; notificações para quem tem grant no **próprio client**.
 - Nunca: criar clients ou mexer no accessSchema. `/clients*` e `/access-schema*` respondem `403 forbidden`.
-- Um app não enxerga nem altera convites, grants ou notificações de outro app, mesmo no mesmo tenant (o id de outro app responde `404`).
-- Tudo que grava entra no audit log com ator = o client (`details` sem segredo; o token de convite nunca sai pela API).
+- Um app não enxerga nem altera convites, grants, suspensões ou notificações de outro app, mesmo no mesmo tenant (o id de outro app responde `404`).
+- Tudo que grava entra no audit log com ator = o client; convites, grants por usuário e suspensão levam `details.origin = "management_api"` (`details` sem segredo; o token de convite nunca sai pela API).
 
 ## Autenticação
 
@@ -33,9 +33,9 @@ O servidor confere assinatura (chaveiro), `iss` = issuer do tenant da URL, `aud`
 | `entities:read`       | listar/ver entidades e tipos de entidade        |
 | `entities:write`      | criar, editar e apagar entidades                |
 | `invites:read`        | listar convites pendentes do client             |
-| `invites:write`       | criar e revogar convites do client              |
+| `invites:write`       | convidar pessoas para o client e remover convites |
 | `grants:read`         | listar grants de usuários no client             |
-| `grants:write`        | conceder e revogar grants no client             |
+| `grants:write`        | conceder, trocar e revogar grants; suspender e reativar usuários no client |
 | `notifications:write` | notificar usuários que têm grant no client      |
 
 Rate limit: `management_api.client`, 300 chamadas por minuto por client. Estourou: `429` com `Retry-After`.
@@ -53,7 +53,7 @@ Rate limit: `management_api.client`, 300 chamadas por minuto por client. Estouro
 | 403    | `insufficient_scope`, `forbidden` (token de usuário; `/clients`, `/access-schema`)    |
 | 404    | `not_found`                                                                           |
 | 405    | `method_not_allowed` (com `Allow`)                                                    |
-| 409    | `duplicate_grant`, `exclusive_conflict`, `duplicate_invite`, `external_id_taken`, `entity_has_children`, `entity_in_use`, `invite_not_pending` |
+| 409    | `duplicate_grant`, `exclusive_conflict`, `duplicate_invite`, `external_id_taken`, `entity_has_children`, `entity_in_use`, `invite_not_pending`, `last_holder` |
 | 429    | `rate_limited`                                                                        |
 
 Nos exemplos: `API=https://auth.mmlo.app/t/mmlo/api/v1` e `AUTH="Authorization: Bearer $TOKEN"`.
@@ -111,25 +111,42 @@ curl -s -X DELETE -H "$AUTH" $API/entities/$ID
 
 ## Convites (só do próprio client)
 
+Usam o mesmo caminho do painel: o convite é do **tenant** (um e-mail por vez) e o acesso fica guardado por app. O app só enxerga e mexe no acesso pendente do **próprio client**.
+
 ### `POST /invites` — `invites:write`
 
-Campos: `email`, `profile` (obrigatórios), `scopes`, `modifiers`, `dimensions` (`[{"dimension":"loja","entityId":"..."}]`), `expiresInSec` (1 h a 30 dias, padrão 7 dias). Validado contra o accessSchema do client. O link vai por e-mail para o convidado; o token **não** volta na resposta. `emailSent: false` = o envio falhou, o convite continua válido. Responde `201`.
+Campos: `email`, `profile` (obrigatórios), `scopes`, `modifiers`, `dimensions` (`[{"dimension":"loja","entityId":"..."}]`), `name` (opcional, aparece no convite). Validado contra o accessSchema do client **antes** de enviar qualquer e-mail. Responde `201` em dois casos:
+
+- Já existe uma conta com esse e-mail (sem diferenciar maiúsculas) **neste tenant**: o grant é criado direto neste client, sem convite e sem e-mail. `409 exclusive_conflict` e `409 duplicate_grant` valem como em `POST /grants`.
 
 ```bash
 curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" $API/invites \
   -d '{"email":"ana@exemplo.com","profile":"gerente","scopes":["relatorios"]}'
-# {"data":{"id":"...","email":"ana@exemplo.com","profile":"gerente","scopes":["relatorios"],"modifiers":[],"dimensions":[],"status":"pending","expiresAt":1790000000000,"emailSent":true}}
+# {"data":{"status":"granted","userId":"..."}}
 ```
+
+- Não existe conta no tenant: cria o convite do tenant (o link sai por e-mail, via Resend) com o acesso pendente **só deste client**. O token **nunca** volta na resposta. `emailSent: false` = o envio falhou, o convite continua válido. Se o e-mail já tem convite aberto no tenant (por exemplo, criado pelo painel para outro app), o acesso deste client é somado a ele e nenhum e-mail novo é enviado (`emailSent: false`); se já há acesso pendente neste client, `409 duplicate_invite`.
+
+```bash
+curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" $API/invites \
+  -d '{"email":"nova@exemplo.com","profile":"gerente"}'
+# {"data":{"status":"pending","id":"...","email":"nova@exemplo.com","profile":"gerente","expiresAt":1790000000000,"emailSent":true}}
+```
+
+No aceite (pelo link ou ao entrar num app do tenant), o grant é criado como no painel. O convite vale 7 dias.
 
 ### `GET /invites?limit=&cursor=` — `invites:read`
 
-Convites pendentes e dentro do prazo do client.
+Convites pendentes e dentro do prazo que têm acesso pendente para este client. Cada item: `id`, `email`, `profile` (o primeiro do acesso pendente), `expiresAt` e `grants` (a lista completa de acessos pendentes neste client).
 
 ```bash
 curl -s -H "$AUTH" "$API/invites?limit=50"
+# {"data":[{"id":"...","email":"nova@exemplo.com","profile":"gerente","expiresAt":1790000000000,"grants":[{"profile":"gerente","scopes":[],"modifiers":[],"dimensions":[]}]}],"nextCursor":null}
 ```
 
 ### `DELETE /invites/:id` — `invites:write`
+
+Só vale para convite que tem acesso pendente neste client (senão `404`). Se mais nenhum app tem acesso pendente nele, o convite é revogado (`status: "revoked"`). Se outro app ainda tem, só o acesso deste client é removido e o convite segue válido (`status: "access_removed"`).
 
 ```bash
 curl -s -X DELETE -H "$AUTH" $API/invites/$ID
@@ -140,11 +157,11 @@ curl -s -X DELETE -H "$AUTH" $API/invites/$ID
 
 ### `GET /grants?userId=&limit=&cursor=` — `grants:read`
 
-Um item por usuário com os grants dele no client (`limit` conta usuários). Com `userId`, devolve só aquele usuário (lista vazia se não tem grant aqui).
+Um item por usuário com os grants dele no client (`limit` conta usuários). `suspended` diz se a pessoa está suspensa **neste client** (ver `POST /users/:userId/suspend`). Com `userId`, devolve só aquele usuário (lista vazia se não tem grant aqui).
 
 ```bash
 curl -s -H "$AUTH" "$API/grants?limit=50"
-# {"data":[{"userId":"...","email":"ana@exemplo.com","grants":[{"id":"...","profile":"gerente","scopes":["relatorios"],"modifiers":[],"dimensions":[]}]}],"nextCursor":null}
+# {"data":[{"userId":"...","email":"ana@exemplo.com","suspended":false,"grants":[{"id":"...","profile":"gerente","scopes":["relatorios"],"modifiers":[],"dimensions":[]}]}],"nextCursor":null}
 ```
 
 ### `POST /grants` — `grants:write`
@@ -156,6 +173,18 @@ curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" $API/grants \
   -d '{"userId":"<id do usuário>","profile":"lojista","dimensions":[{"dimension":"loja","entityId":"<id da loja>"}]}'
 ```
 
+### `PUT /grants/users/:userId` — `grants:write`
+
+Troca **todos** os grants do usuário neste client de uma vez (a mesma operação do painel, "Acesso ao app"). Corpo: `{"grants":[{"profile":"...","scopes":[],"modifiers":[],"dimensions":[]}]}`; `[]` remove todo o acesso (derruba os refresh tokens dele neste client). Atômico: valida o conjunto final inteiro e, se algo falhar, nada muda. Responde `200` com `{userId, email, suspended, grants}`.
+
+Erros: `404 not_found` (id inválido, usuário inexistente ou sem conta neste tenant), `400` (perfil, escopo ou dimensão fora do accessSchema), `409 exclusive_conflict`, `409 last_holder` (a troca deixaria um perfil `atLeastOne`, como `root`, sem nenhuma pessoa).
+
+```bash
+curl -s -X PUT -H "$AUTH" -H "Content-Type: application/json" $API/grants/users/$USER_ID \
+  -d '{"grants":[{"profile":"gerente","scopes":["relatorios"]}]}'
+# {"data":{"userId":"...","email":"ana@exemplo.com","suspended":false,"grants":[{"id":"...","profile":"gerente","scopes":["relatorios"],"modifiers":[],"dimensions":[]}]}}
+```
+
 ### `DELETE /grants/:id` — `grants:write`
 
 Revogar o último grant do usuário no client derruba os refresh tokens dele nesse client.
@@ -163,6 +192,29 @@ Revogar o último grant do usuário no client derruba os refresh tokens dele nes
 ```bash
 curl -s -X DELETE -H "$AUTH" $API/grants/$ID
 # {"data":{"id":"...","deleted":true}}
+```
+
+## Suspensão (só no próprio client)
+
+A pessoa mantém o acesso configurado, mas login e refresh são recusados **neste client** (nos outros apps nada muda). Só vale para quem tem ou já teve ligação com o client (grant, pedido de acesso ou suspensão); qualquer outro id responde `404`.
+
+### `POST /users/:userId/suspend` — `grants:write`
+
+Corpo opcional: `{"reason":"texto"}`. Idempotente. `409 last_holder` se a pessoa é o último titular ativo de um perfil `atLeastOne`.
+
+```bash
+curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" $API/users/$USER_ID/suspend \
+  -d '{"reason":"inadimplente"}'
+# {"data":{"userId":"...","suspended":true}}
+```
+
+### `POST /users/:userId/reactivate` — `grants:write`
+
+Idempotente.
+
+```bash
+curl -s -X POST -H "$AUTH" $API/users/$USER_ID/reactivate
+# {"data":{"userId":"...","suspended":false}}
 ```
 
 ## Notificações (#23)
