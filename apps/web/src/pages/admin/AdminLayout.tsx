@@ -23,7 +23,7 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { useConvexAuth, useQuery } from "convex/react";
 import { api, type Id } from "../../lib/convexApi";
@@ -49,15 +49,9 @@ export function AdminLayout() {
   const [selectedClientId, setSelectedClientId] = useState<Id<"clients"> | null>(null);
   const [toast, setToast] = useState<{ title: string; description?: string } | null>(null);
 
-  useEffect(() => {
-    if (tenants && tenants.length > 0) {
-      const stillExists = tenants.some((t) => t._id === selectedTenantId);
-      if (!stillExists) {
-        setSelectedTenantId(tenants[0]!._id);
-        setSelectedClientId(null);
-      }
-    }
-  }, [tenants, selectedTenantId]);
+  const effectiveTenantId = tenants?.some((t) => t._id === selectedTenantId)
+    ? selectedTenantId
+    : (tenants?.[0]?._id ?? null);
 
   if (isLoading) {
     return (
@@ -157,13 +151,13 @@ export function AdminLayout() {
       : []),
   ];
 
-  const selectedTenant = tenants?.find((t) => t._id === selectedTenantId) ?? null;
+  const selectedTenant = tenants?.find((t) => t._id === effectiveTenantId) ?? null;
 
   const contextValue: AdminOutletContext = {
     isSuperAdmin: me?.isSuperAdmin ?? false,
     tenants: tenants ?? [],
     selectedTenant,
-    selectedTenantId,
+    selectedTenantId: effectiveTenantId,
     setSelectedTenantId: (id) => {
       setSelectedTenantId(id);
       setSelectedClientId(null);
@@ -196,7 +190,7 @@ export function AdminLayout() {
                   </label>
                   <select
                     id="sidebar-tenant-select"
-                    value={selectedTenantId ?? ""}
+                    value={effectiveTenantId ?? ""}
                     onChange={(e) => {
                       setSelectedTenantId(e.target.value as Id<"tenants">);
                       setSelectedClientId(null);

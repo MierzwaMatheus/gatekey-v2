@@ -216,11 +216,7 @@ export function ClientsSection() {
 
               <div className="flex items-center gap-2">
                 {client.type === "confidential" ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void handleRotateSecret(client)}
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => void handleRotateSecret(client)}>
                     <KeyRound className="mr-1.5 h-3.5 w-3.5" />
                     Rotacionar secret
                   </Button>

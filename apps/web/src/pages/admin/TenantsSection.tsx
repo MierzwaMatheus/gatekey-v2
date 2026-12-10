@@ -152,12 +152,8 @@ export function TenantsSection() {
                   </div>
                   <p className="font-mono text-xs text-gk-muted">
                     MFA: {tenant.mfaPolicy}
-                    {tenant.branding?.displayName
-                      ? ` · Marca: ${tenant.branding.displayName}`
-                      : ""}
-                    {tenant.branding?.primaryColor
-                      ? ` · Cor: ${tenant.branding.primaryColor}`
-                      : ""}
+                    {tenant.branding?.displayName ? ` · Marca: ${tenant.branding.displayName}` : ""}
+                    {tenant.branding?.primaryColor ? ` · Cor: ${tenant.branding.primaryColor}` : ""}
                   </p>
                 </div>
 

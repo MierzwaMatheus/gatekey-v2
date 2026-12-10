@@ -2,7 +2,12 @@ import { ConvexError } from "convex/values";
 import { describe, expect, test } from "vitest";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { createAuthTest, extractEmailCode, sentEmails, sessionIdentity } from "../../tests/auth/setup";
+import {
+  createAuthTest,
+  extractEmailCode,
+  sentEmails,
+  sessionIdentity,
+} from "../../tests/auth/setup";
 
 const PASSWORD = "correct-horse-battery-staple-42!";
 

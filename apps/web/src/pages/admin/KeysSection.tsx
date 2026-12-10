@@ -17,10 +17,7 @@ export function KeysSection() {
       ) : (
         <div className="grid gap-3">
           {keys.map((k) => (
-            <HudPanel
-              key={k.kid}
-              className="flex flex-wrap items-center justify-between gap-4 p-4"
-            >
+            <HudPanel key={k.kid} className="flex flex-wrap items-center justify-between gap-4 p-4">
               <div className="grid gap-1">
                 <div className="flex items-center gap-2">
                   <code className="font-mono text-sm font-semibold text-gk-fg-strong">{k.kid}</code>

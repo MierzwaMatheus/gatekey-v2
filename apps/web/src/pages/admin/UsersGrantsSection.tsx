@@ -142,7 +142,8 @@ export function UsersGrantsSection() {
                         ) : null}
                         {g.dimensions.length > 0 ? (
                           <span className="text-gk-muted">
-                            dim: {g.dimensions.map((d) => `${d.dimension}=${d.entityId}`).join(", ")}
+                            dim:{" "}
+                            {g.dimensions.map((d) => `${d.dimension}=${d.entityId}`).join(", ")}
                           </span>
                         ) : null}
                       </div>
@@ -160,7 +161,11 @@ export function UsersGrantsSection() {
               </HudPanel>
             ))}
             {!usersPage.isDone ? (
-              <Button variant="outline" size="sm" onClick={() => setCursor(usersPage.continueCursor)}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCursor(usersPage.continueCursor)}
+              >
                 Carregar mais
               </Button>
             ) : null}

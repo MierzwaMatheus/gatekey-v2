@@ -1,7 +1,7 @@
 import { Button, HudPanel, Input, Label, SectionTitle } from "@gatekey/ui";
 import { useMutation, useQuery } from "convex/react";
 import { Plus } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { api, type Id } from "../../lib/convexApi";
 import { useAdminContext } from "./AdminContext";
 import { formatError } from "./adminUtils";
@@ -23,15 +23,15 @@ export function EntitiesSection() {
   const [parentId, setParentId] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (types && types.length > 0 && !types.some((t) => t.key === activeType)) {
-      setActiveType(types[0]!.key);
-    }
-  }, [types, activeType]);
+  const effectiveType = types?.some((t) => t.key === activeType)
+    ? activeType
+    : (types?.[0]?.key ?? "");
 
   const entities = useQuery(
     api.admin.entities.listByType,
-    selectedTenantId && activeType ? { tenantId: selectedTenantId, type: activeType } : "skip",
+    selectedTenantId && effectiveType
+      ? { tenantId: selectedTenantId, type: effectiveType }
+      : "skip",
   );
 
   async function handleCreateType(e: FormEvent) {
@@ -55,12 +55,12 @@ export function EntitiesSection() {
 
   async function handleCreateEntity(e: FormEvent) {
     e.preventDefault();
-    if (!selectedTenantId || !activeType) return;
+    if (!selectedTenantId || !effectiveType) return;
     setError(null);
     try {
       await createEntity({
         tenantId: selectedTenantId,
-        type: activeType,
+        type: effectiveType,
         name: entityName.trim(),
         ...(externalId.trim() ? { externalId: externalId.trim() } : {}),
         ...(parentId ? { parentId: parentId as Id<"entities"> } : {}),
@@ -79,7 +79,10 @@ export function EntitiesSection() {
       <SectionTitle>Entidades</SectionTitle>
 
       {error ? (
-        <p role="alert" className="rounded border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+        <p
+          role="alert"
+          className="rounded border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300"
+        >
           {error}
         </p>
       ) : null}
@@ -114,7 +117,7 @@ export function EntitiesSection() {
                 key={t._id}
                 type="button"
                 size="sm"
-                variant={activeType === t.key ? "primary" : "outline"}
+                variant={effectiveType === t.key ? "primary" : "outline"}
                 onClick={() => setActiveType(t.key)}
               >
                 {t.name} ({t.key})
@@ -125,7 +128,7 @@ export function EntitiesSection() {
 
         <HudPanel className="grid gap-4 p-4">
           <h2 className="font-semibold text-gk-fg-strong">
-            Nova entidade {activeType ? `(${activeType})` : ""}
+            Nova entidade {effectiveType ? `(${effectiveType})` : ""}
           </h2>
           <form onSubmit={handleCreateEntity} className="grid gap-3">
             <div className="grid gap-1">
@@ -156,7 +159,7 @@ export function EntitiesSection() {
                 />
               </div>
             </div>
-            <Button type="submit" size="sm" disabled={!activeType}>
+            <Button type="submit" size="sm" disabled={!effectiveType}>
               <Plus className="mr-1 h-3.5 w-3.5" />
               Adicionar entidade
             </Button>
@@ -164,10 +167,10 @@ export function EntitiesSection() {
         </HudPanel>
       </div>
 
-      {activeType ? (
+      {effectiveType ? (
         <HudPanel className="grid gap-2 p-4">
           <h3 className="font-mono text-xs uppercase tracking-wider text-gk-muted">
-            Entidades de {activeType}
+            Entidades de {effectiveType}
           </h3>
           {(entities ?? []).length === 0 ? (
             <p className="text-sm text-gk-muted">Nenhuma entidade cadastrada.</p>

@@ -62,9 +62,7 @@ export function GrantFormFields({ tenantId, schema, value, onChange }: Props) {
 
   function toggleItem(field: "scopes" | "modifiers", key: string) {
     const current = value[field];
-    const next = current.includes(key)
-      ? current.filter((item) => item !== key)
-      : [...current, key];
+    const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
     onChange({ ...value, [field]: next });
   }
 
@@ -154,9 +152,7 @@ export function GrantFormFields({ tenantId, schema, value, onChange }: Props) {
               const filtered = value.dimensions.filter((d) => d.dimension !== dimKey);
               onChange({
                 ...value,
-                dimensions: entityId
-                  ? [...filtered, { dimension: dimKey, entityId }]
-                  : filtered,
+                dimensions: entityId ? [...filtered, { dimension: dimKey, entityId }] : filtered,
               });
             }}
           />
