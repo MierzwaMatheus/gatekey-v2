@@ -1,10 +1,7 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 
-export const vAuthMethod = v.union(
-  v.literal("emailPassword"),
-  v.literal("emailPasskey"),
-);
+export const vAuthMethod = v.union(v.literal("emailPassword"), v.literal("emailPasskey"));
 
 export const vMfaStatus = v.union(
   v.literal("pending"),

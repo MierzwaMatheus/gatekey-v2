@@ -1,4 +1,4 @@
-import { convexTest, type TestConvex } from "convex-test";
+import { convexTest } from "convex-test";
 import { registerCore, sessionIdentity } from "@convex-dev/auth/test";
 import {
   registerEmail,

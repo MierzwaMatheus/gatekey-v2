@@ -15,10 +15,7 @@ function toBase64Url(buffer: ArrayBuffer): string {
   for (let i = 0; i < bytes.length; i++) {
     binary += String.fromCharCode(bytes[i]!);
   }
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 const vCredentialDescriptorJSON = v.object({
@@ -35,9 +32,7 @@ const vCreationOptionsJSON = v.object({
     displayName: v.string(),
   }),
   challenge: v.string(),
-  pubKeyCredParams: v.array(
-    v.object({ alg: v.number(), type: v.literal("public-key") }),
-  ),
+  pubKeyCredParams: v.array(v.object({ alg: v.number(), type: v.literal("public-key") })),
   timeout: v.number(),
   excludeCredentials: v.array(vCredentialDescriptorJSON),
   authenticatorSelection: v.object({
@@ -141,10 +136,7 @@ export type EmailPasskeyConfig = {
  * - Login por passkey (por e-mail ou discoverable) cria sessão com `authMethod: "emailPasskey"`
  *   e dispensa MFA (decisão #5).
  */
-export function setupEmailPasskey(
-  core: AuthCore<"users">,
-  config: EmailPasskeyConfig,
-) {
+export function setupEmailPasskey(core: AuthCore<"users">, config: EmailPasskeyConfig) {
   const { authMutation } = (core as unknown as BindableCore).bindMethod({
     name: "emailPasskey",
     createUser: internal.users.createUser,
@@ -176,10 +168,9 @@ export function setupEmailPasskey(
         };
       }
 
-      const existing = await ctx.runQuery(
-        components.authPasskey.registration.listPasskeys,
-        { userId },
-      );
+      const existing = await ctx.runQuery(components.authPasskey.registration.listPasskeys, {
+        userId,
+      });
       if (existing.length >= MAX_PASSKEYS_PER_USER) {
         return {
           success: false as const,
@@ -187,10 +178,9 @@ export function setupEmailPasskey(
         };
       }
 
-      const email = await ctx.runQuery(
-        components.authEmail.verifiedEmails.getPrimaryEmail,
-        { userId },
-      );
+      const email = await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, {
+        userId,
+      });
       if (email === null) {
         return {
           success: false as const,
@@ -198,11 +188,10 @@ export function setupEmailPasskey(
         };
       }
 
-      const { challenge, userHandle, excludeCredentials } =
-        await ctx.runMutation(
-          components.authPasskey.registration.startRegistrationForExistingUser,
-          { verifiedUserId: userId },
-        );
+      const { challenge, userHandle, excludeCredentials } = await ctx.runMutation(
+        components.authPasskey.registration.startRegistrationForExistingUser,
+        { verifiedUserId: userId },
+      );
 
       return {
         success: true as const,
@@ -246,10 +235,9 @@ export function setupEmailPasskey(
         };
       }
 
-      const existing = await ctx.runQuery(
-        components.authPasskey.registration.listPasskeys,
-        { userId },
-      );
+      const existing = await ctx.runQuery(components.authPasskey.registration.listPasskeys, {
+        userId,
+      });
       if (existing.length >= MAX_PASSKEYS_PER_USER) {
         return {
           success: false as const,
@@ -258,8 +246,7 @@ export function setupEmailPasskey(
       }
 
       const result = await ctx.runMutation(
-        components.authPasskey.registration
-          ._internal_dangerous_finishRegistrationForExistingUser,
+        components.authPasskey.registration._internal_dangerous_finishRegistrationForExistingUser,
         {
           expectedRpId: config.rpId,
           expectedOrigin: config.origin,
@@ -290,10 +277,7 @@ export function setupEmailPasskey(
       if (userId === null) {
         return [];
       }
-      return await ctx.runQuery(
-        components.authPasskey.registration.listPasskeys,
-        { userId },
-      );
+      return await ctx.runQuery(components.authPasskey.registration.listPasskeys, { userId });
     },
   });
 
@@ -310,10 +294,11 @@ export function setupEmailPasskey(
           userError: { error: "NOT_LOGGED_IN" as const },
         };
       }
-      return await ctx.runMutation(
-        components.authPasskey.registration.renamePasskey,
-        { userId, passkeyId: args.passkeyId, name: args.name },
-      );
+      return await ctx.runMutation(components.authPasskey.registration.renamePasskey, {
+        userId,
+        passkeyId: args.passkeyId,
+        name: args.name,
+      });
     },
   });
 
@@ -329,10 +314,10 @@ export function setupEmailPasskey(
           userError: { error: "NOT_LOGGED_IN" as const },
         };
       }
-      return await ctx.runMutation(
-        components.authPasskey.registration.deletePasskey,
-        { userId, passkeyId: args.passkeyId },
-      );
+      return await ctx.runMutation(components.authPasskey.registration.deletePasskey, {
+        userId,
+        passkeyId: args.passkeyId,
+      });
     },
   });
 
@@ -356,10 +341,9 @@ export function setupEmailPasskey(
     handler: async (ctx, args) => {
       let userId: string | undefined;
       if (args.email !== undefined) {
-        const lookup = await ctx.runMutation(
-          components.authEmail.verifiedEmails.lookupEmail,
-          { email: args.email },
-        );
+        const lookup = await ctx.runMutation(components.authEmail.verifiedEmails.lookupEmail, {
+          email: args.email,
+        });
         if (!lookup.success) {
           return { success: false as const, userError: lookup.userError };
         }
@@ -388,8 +372,7 @@ export function setupEmailPasskey(
 
   const finishPasskeySignIn = authMutation<
     { response: typeof vAuthenticationResponseJSON.type },
-    | { status: "complete"; tokens: TokenBundle }
-    | { status: "error"; userError: { error: string } }
+    { status: "complete"; tokens: TokenBundle } | { status: "error"; userError: { error: string } }
   >({
     args: {
       response: vAuthenticationResponseJSON,

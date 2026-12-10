@@ -23,10 +23,7 @@ export function toBase64Url(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i++) {
     binary += String.fromCharCode(bytes[i]!);
   }
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 export function fromBase64Url(value: string): Uint8Array {
@@ -107,9 +104,7 @@ function p1363ToDer(signature: Uint8Array): Uint8Array {
     }
     const trimmed = raw.slice(start);
     const needsPad = (trimmed[0]! & 0x80) !== 0;
-    const content = needsPad
-      ? concatBytes(new Uint8Array([0x00]), trimmed)
-      : trimmed;
+    const content = needsPad ? concatBytes(new Uint8Array([0x00]), trimmed) : trimmed;
     return concatBytes(new Uint8Array([0x02, content.length]), content);
   };
 
@@ -120,19 +115,15 @@ function p1363ToDer(signature: Uint8Array): Uint8Array {
 }
 
 async function sha256(data: Uint8Array): Promise<Uint8Array> {
-  const buf = await crypto.subtle.digest(
-    "SHA-256",
-    data as BufferSource,
-  );
+  const buf = await crypto.subtle.digest("SHA-256", data as BufferSource);
   return new Uint8Array(buf);
 }
 
 export async function generateTestPasskey(): Promise<TestPasskeyCredential> {
-  const keyPair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
+  const keyPair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify",
+  ]);
   const jwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
   if (typeof jwk.x !== "string" || typeof jwk.y !== "string") {
     throw new Error("Expected P-256 JWK with x and y coordinates");
@@ -173,18 +164,10 @@ export async function buildRegistrationResponse(args: {
   // Flags: UP (0x01) | UV (0x04) | BE (0x08) | BS (0x10) | AT (0x40) = 0x5d
   const flags = new Uint8Array([0x5d]);
   const counterBytes = new Uint8Array(4);
-  new DataView(counterBytes.buffer).setUint32(
-    0,
-    args.credential.counter,
-    false,
-  );
+  new DataView(counterBytes.buffer).setUint32(0, args.credential.counter, false);
   const aaguid = new Uint8Array(16);
   const credIdLen = new Uint8Array(2);
-  new DataView(credIdLen.buffer).setUint16(
-    0,
-    args.credential.credentialId.length,
-    false,
-  );
+  new DataView(credIdLen.buffer).setUint16(0, args.credential.credentialId.length, false);
 
   const authData = concatBytes(
     rpIdHash,
@@ -239,11 +222,7 @@ export async function buildAuthenticationResponse(args: {
   // Flags: UP (0x01) | UV (0x04) | BE (0x08) | BS (0x10) = 0x1d
   const flags = new Uint8Array([0x1d]);
   const counterBytes = new Uint8Array(4);
-  new DataView(counterBytes.buffer).setUint32(
-    0,
-    args.credential.counter,
-    false,
-  );
+  new DataView(counterBytes.buffer).setUint32(0, args.credential.counter, false);
   const authenticatorData = concatBytes(rpIdHash, flags, counterBytes);
 
   const clientDataJSON = new TextEncoder().encode(

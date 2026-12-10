@@ -1,12 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import {
-  createAuthTest,
-  extractEmailCode,
-  sentEmails,
-  sessionIdentity,
-} from "../tests/auth/setup";
+import { createAuthTest, extractEmailCode, sentEmails, sessionIdentity } from "../tests/auth/setup";
 import {
   buildAuthenticationResponse,
   buildRegistrationResponse,
@@ -41,13 +36,10 @@ describe("email + password authentication", () => {
 
     // Complete email verification using code from Resend email + browserSecret
     const emailCode = extractEmailCode(emails[0]!);
-    const verified = await t.mutation(
-      api.auth.completeSignUpWithEmailPassword,
-      {
-        emailCode,
-        browserSecret: signUp.browserSecret,
-      },
-    );
+    const verified = await t.mutation(api.auth.completeSignUpWithEmailPassword, {
+      emailCode,
+      browserSecret: signUp.browserSecret,
+    });
     expect(verified.status).toBe("complete");
     if (verified.status !== "complete") {
       throw new Error("expected complete sign-up");
@@ -74,13 +66,10 @@ describe("email + password authentication", () => {
     });
     if (!signUp.success) throw new Error("signUp failed");
     const [verificationEmail] = await sentEmails(root);
-    const verified = await t.mutation(
-      api.auth.completeSignUpWithEmailPassword,
-      {
-        emailCode: extractEmailCode(verificationEmail!),
-        browserSecret: signUp.browserSecret,
-      },
-    );
+    const verified = await t.mutation(api.auth.completeSignUpWithEmailPassword, {
+      emailCode: extractEmailCode(verificationEmail!),
+      browserSecret: signUp.browserSecret,
+    });
     if (verified.status !== "complete") throw new Error("verify failed");
 
     const wrong = await t.mutation(api.auth.signInWithEmailPassword, {
@@ -112,13 +101,10 @@ describe("email + password authentication", () => {
     });
     if (!signUp.success) throw new Error("signUp failed");
     const [verificationEmail] = await sentEmails(root);
-    const verified = await t.mutation(
-      api.auth.completeSignUpWithEmailPassword,
-      {
-        emailCode: extractEmailCode(verificationEmail!),
-        browserSecret: signUp.browserSecret,
-      },
-    );
+    const verified = await t.mutation(api.auth.completeSignUpWithEmailPassword, {
+      emailCode: extractEmailCode(verificationEmail!),
+      browserSecret: signUp.browserSecret,
+    });
     if (verified.status !== "complete") throw new Error("verify failed");
 
     const recovery = await t.mutation(api.auth.startPasswordRecovery, {
@@ -175,13 +161,10 @@ describe("MFA extension point (pending session)", () => {
     });
     if (!signUp.success) throw new Error("signUp failed");
     const [verificationEmail] = await sentEmails(root);
-    const verified = await t.mutation(
-      api.auth.completeSignUpWithEmailPassword,
-      {
-        emailCode: extractEmailCode(verificationEmail!),
-        browserSecret: signUp.browserSecret,
-      },
-    );
+    const verified = await t.mutation(api.auth.completeSignUpWithEmailPassword, {
+      emailCode: extractEmailCode(verificationEmail!),
+      browserSecret: signUp.browserSecret,
+    });
     if (verified.status !== "complete") throw new Error("verify failed");
 
     const userId = verified.tokens.userId as Id<"users">;
@@ -214,10 +197,9 @@ describe("MFA extension point (pending session)", () => {
     });
 
     // T6 marks MFA verified for this session
-    const marked = await t.mutation(
-      internal.authSession.markSessionMfaVerified,
-      { sessionId: identity.subject },
-    );
+    const marked = await t.mutation(internal.authSession.markSessionMfaVerified, {
+      sessionId: identity.subject,
+    });
     expect(marked).toBe(true);
 
     expect(await asDave.query(api.auth.isFullyAuthenticated)).toBe(true);
@@ -250,13 +232,10 @@ describe("passkey (WebAuthn) registration and sign-in", () => {
     });
     if (!signUp.success) throw new Error("signUp failed");
     const [verificationEmail] = await sentEmails(root);
-    const verified = await t.mutation(
-      api.auth.completeSignUpWithEmailPassword,
-      {
-        emailCode: extractEmailCode(verificationEmail!),
-        browserSecret: signUp.browserSecret,
-      },
-    );
+    const verified = await t.mutation(api.auth.completeSignUpWithEmailPassword, {
+      emailCode: extractEmailCode(verificationEmail!),
+      browserSecret: signUp.browserSecret,
+    });
     if (verified.status !== "complete") throw new Error("verify failed");
 
     const userId = verified.tokens.userId as Id<"users">;
@@ -322,9 +301,7 @@ describe("passkey (WebAuthn) registration and sign-in", () => {
     const asEvePasskey = t.withIdentity(sessionIdentity(finishAuth.tokens));
     expect(await asEvePasskey.query(api.auth.isAuthenticated)).toBe(true);
     expect(await asEvePasskey.query(api.auth.isFullyAuthenticated)).toBe(true);
-    expect(
-      await asEvePasskey.query(api.auth.getCurrentSession),
-    ).toMatchObject({
+    expect(await asEvePasskey.query(api.auth.getCurrentSession)).toMatchObject({
       userId,
       email: "eve@mmlo.app",
       authMethod: "emailPasskey",
@@ -367,13 +344,10 @@ describe("passkey (WebAuthn) registration and sign-in", () => {
     });
     if (!signUp.success) throw new Error("signUp failed");
     const [verificationEmail] = await sentEmails(root);
-    const verified = await t.mutation(
-      api.auth.completeSignUpWithEmailPassword,
-      {
-        emailCode: extractEmailCode(verificationEmail!),
-        browserSecret: signUp.browserSecret,
-      },
-    );
+    const verified = await t.mutation(api.auth.completeSignUpWithEmailPassword, {
+      emailCode: extractEmailCode(verificationEmail!),
+      browserSecret: signUp.browserSecret,
+    });
     if (verified.status !== "complete") throw new Error("verify failed");
 
     const userId = verified.tokens.userId as Id<"users">;
@@ -389,10 +363,7 @@ describe("passkey (WebAuthn) registration and sign-in", () => {
     if (pendingSignIn.status !== "complete") throw new Error("signIn failed");
 
     const asPending = t.withIdentity(sessionIdentity(pendingSignIn.tokens));
-    const blockedReg = await asPending.mutation(
-      api.auth.startPasskeyRegistration,
-      {},
-    );
+    const blockedReg = await asPending.mutation(api.auth.startPasskeyRegistration, {});
     expect(blockedReg).toEqual({
       success: false,
       userError: { error: "NOT_LOGGED_IN" },
@@ -402,10 +373,7 @@ describe("passkey (WebAuthn) registration and sign-in", () => {
     await t.mutation(internal.authSession.markSessionMfaVerified, {
       sessionId: sessionIdentity(pendingSignIn.tokens).subject,
     });
-    const startReg = await asPending.mutation(
-      api.auth.startPasskeyRegistration,
-      {},
-    );
+    const startReg = await asPending.mutation(api.auth.startPasskeyRegistration, {});
     if (!startReg.success) throw new Error("expected startReg ok");
 
     const credential = await generateTestPasskey();
@@ -414,10 +382,9 @@ describe("passkey (WebAuthn) registration and sign-in", () => {
       challenge: startReg.options.challenge,
       origin: "https://evil.example",
     });
-    const finishBad = await asPending.mutation(
-      api.auth.finishPasskeyRegistration,
-      { response: badOriginResponse },
-    );
+    const finishBad = await asPending.mutation(api.auth.finishPasskeyRegistration, {
+      response: badOriginResponse,
+    });
     expect(finishBad.success).toBe(false);
   });
 });

@@ -3,11 +3,7 @@ import type { Auth, GenericDatabaseReader } from "convex/server";
 import { v } from "convex/values";
 import { components } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
-import {
-  internalMutation,
-  type MutationCtx,
-  type QueryCtx,
-} from "./_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 
 export type GateKeyAuthMethod = "emailPassword" | "emailPasskey";
 export type MfaStatus = "pending" | "verified" | "not_required";
@@ -68,18 +64,13 @@ type TokenBundleLike = {
 };
 
 type BoundAuthHelpersLike = {
-  completeSignUp: (args: {
-    profile: unknown;
-    authenticatedBy: object;
-  }) => Promise<TokenBundleLike>;
+  completeSignUp: (args: { profile: unknown; authenticatedBy: object }) => Promise<TokenBundleLike>;
   completeSignIn: (args: {
     userId: string;
     profile: unknown;
     authenticatedBy: object;
   }) => Promise<TokenBundleLike>;
-  signUpWithoutSession: (args: {
-    profile: unknown;
-  }) => Promise<{ userId: string }>;
+  signUpWithoutSession: (args: { profile: unknown }) => Promise<{ userId: string }>;
   revokeOtherSessions: () => Promise<number>;
   revokeAllSessions: (userId: string) => Promise<number>;
 };
@@ -87,18 +78,11 @@ type BoundAuthHelpersLike = {
 type AuthMutationDef = {
   args: unknown;
   returns?: unknown;
-  handler: (
-    ctx: MutationCtx & { convexAuth: BoundAuthHelpersLike },
-    args: unknown,
-  ) => unknown;
+  handler: (ctx: MutationCtx & { convexAuth: BoundAuthHelpersLike }, args: unknown) => unknown;
 };
 
 type InternalAuthCore = AuthCore<"users"> & {
-  bindMethod: (options: {
-    name: string;
-    createUser: unknown;
-    onSignIn?: unknown;
-  }) => {
+  bindMethod: (options: { name: string; createUser: unknown; onSignIn?: unknown }) => {
     authMutation: (fn: AuthMutationDef) => unknown;
   };
 };
@@ -107,9 +91,7 @@ type InternalAuthCore = AuthCore<"users"> & {
  * Envolve `setupConvexAuth` para registrar o estado de sessão (`authSessionStates`)
  * na mesma transação atômica de todo sign-up ou sign-in.
  */
-export function withSessionTracking(
-  core: AuthCore<"users">,
-): AuthCore<"users"> {
+export function withSessionTracking(core: AuthCore<"users">): AuthCore<"users"> {
   const internalCore = core as unknown as InternalAuthCore;
   const wrapped: InternalAuthCore = {
     ...internalCore,
@@ -122,10 +104,7 @@ export function withSessionTracking(
             ...fn,
             handler: async (ctx, args) => {
               const original = ctx.convexAuth;
-              const recordSession = async (
-                accessToken: string,
-                userIdStr: string,
-              ) => {
+              const recordSession = async (accessToken: string, userIdStr: string) => {
                 const userId = userIdStr as Id<"users">;
                 const sessionId = extractSessionIdFromJwt(accessToken);
                 const requiresMfa = await evaluateMfaRequirement(ctx.db, {

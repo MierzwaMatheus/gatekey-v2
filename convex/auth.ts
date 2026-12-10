@@ -4,11 +4,7 @@ import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { env, query } from "./_generated/server";
 import { setupEmailPasskey } from "./authPasskey";
-import {
-  getAuthSession,
-  getVerifiedAuthUserId,
-  withSessionTracking,
-} from "./authSession";
+import { getAuthSession, getVerifiedAuthUserId, withSessionTracking } from "./authSession";
 import { vAuthMethod, vMfaStatus } from "./schema/auth";
 
 export const SITE_URL = env.SITE_URL ?? "http://localhost:5173";
@@ -91,10 +87,9 @@ export const getCurrentSession = query({
     if (session === null) {
       return null;
     }
-    const email = await ctx.runQuery(
-      components.authEmail.verifiedEmails.getPrimaryEmail,
-      { userId: session.userId },
-    );
+    const email = await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, {
+      userId: session.userId,
+    });
     return {
       ...session,
       email,
