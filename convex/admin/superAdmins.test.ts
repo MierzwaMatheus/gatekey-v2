@@ -8,7 +8,10 @@ async function setup() {
   const harness = createOidcTest();
   const root = await createVerifiedUser(harness, "root@mmlo.app");
   const ana = await createVerifiedUser(harness, "ana@mmlo.app");
-  await harness.root.mutation(internal.tenants.addSuperAdmin, { actor: system, userId: root.userId });
+  await harness.root.mutation(internal.tenants.addSuperAdmin, {
+    actor: system,
+    userId: root.userId,
+  });
   return { harness, root, ana };
 }
 

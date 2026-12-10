@@ -26,7 +26,11 @@ async function signUp(
 
 async function setup() {
   const { root, client: t } = createAuthTest();
-  const tenantId = await root.mutation(internal.tenants.create, { actor: system, slug: "mmlo", name: "mmlo" });
+  const tenantId = await root.mutation(internal.tenants.create, {
+    actor: system,
+    slug: "mmlo",
+    name: "mmlo",
+  });
   const app = async (publicId: string, profiles: { key: string; dimensions: string[] }[]) => {
     const clientId = await root.mutation(internal.clients.create, {
       actor: system,
@@ -142,7 +146,11 @@ describe("convite para o tenant com acessos configurados antes do aceite", () =>
 
   test("não convida duas vezes o mesmo e-mail no tenant", async () => {
     const { root, tenantId } = await setup();
-    await root.action(internal.tenantInvites.send, { actor: system, tenantId, email: "ana@mmlo.app" });
+    await root.action(internal.tenantInvites.send, {
+      actor: system,
+      tenantId,
+      email: "ana@mmlo.app",
+    });
     await expect(
       root.action(internal.tenantInvites.send, { actor: system, tenantId, email: "ana@mmlo.app" }),
     ).rejects.toThrow(/DUPLICATE_INVITE/);

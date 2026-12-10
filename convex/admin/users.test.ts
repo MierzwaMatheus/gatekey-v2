@@ -178,9 +178,9 @@ describe("admin/users", () => {
       email: "nova@mmlo.app",
     });
     expect(link).toContain("/convite?token=");
-    expect((await asAdmin.query(api.admin.users.listInvites, { tenantId })).map((i) => i.email)).toEqual([
-      "nova@mmlo.app",
-    ]);
+    expect(
+      (await asAdmin.query(api.admin.users.listInvites, { tenantId })).map((i) => i.email),
+    ).toEqual(["nova@mmlo.app"]);
     await asAdmin.mutation(api.admin.users.setInviteAppAccess, {
       inviteId,
       clientId: tucano,

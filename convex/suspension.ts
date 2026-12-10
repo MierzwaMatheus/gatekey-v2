@@ -2,7 +2,12 @@
 // mas login e refresh são recusados enquanto durar (usa o bloqueio por client do OIDC).
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { getAccessSchema } from "./accessSchema";
 import { recordAudit, withAuditOrigin } from "./audit";
 import { bumpGrantVersion } from "./grants";
@@ -51,7 +56,11 @@ async function assertNotLastActiveHolder(
         break;
       }
     }
-    if (!others) fail("LAST_HOLDER", `O app precisa de pelo menos uma pessoa ativa com o perfil "${g.profile}".`);
+    if (!others)
+      fail(
+        "LAST_HOLDER",
+        `O app precisa de pelo menos uma pessoa ativa com o perfil "${g.profile}".`,
+      );
   }
 }
 

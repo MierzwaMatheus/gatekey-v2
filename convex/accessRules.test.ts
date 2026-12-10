@@ -12,7 +12,14 @@ const system = { type: "system" as const };
 
 const inskills = {
   profiles: [
-    { key: "root", name: "Root", dimensions: [], exclusive: true, atLeastOne: true, managesUsers: true },
+    {
+      key: "root",
+      name: "Root",
+      dimensions: [],
+      exclusive: true,
+      atLeastOne: true,
+      managesUsers: true,
+    },
     { key: "admin", name: "Admin", dimensions: [], exclusive: true },
     {
       key: "acesso",
@@ -33,7 +40,11 @@ const inskills = {
 
 async function setup() {
   const t = convexTest(schema, modules);
-  const tenantId = await t.mutation(internal.tenants.create, { actor: system, slug: "mmlo", name: "mmlo" });
+  const tenantId = await t.mutation(internal.tenants.create, {
+    actor: system,
+    slug: "mmlo",
+    name: "mmlo",
+  });
   await t.mutation(internal.entities.createType, {
     actor: system,
     tenantId,
@@ -113,7 +124,11 @@ describe("JSON de acesso no nível do inuser", () => {
     const { t, clientId, ana, rh } = await setup();
     await expect(
       set(t, clientId, ana, [
-        { profile: "acesso", modifiers: ["editor"], dimensions: [{ dimension: "departamento", entityId: rh }] },
+        {
+          profile: "acesso",
+          modifiers: ["editor"],
+          dimensions: [{ dimension: "departamento", entityId: rh }],
+        },
       ]),
     ).rejects.toThrow(/MODIFIER_REQUIRES/);
   });
@@ -163,7 +178,11 @@ describe("JSON de acesso no nível do inuser", () => {
 describe("permissões que vêm com o perfil", () => {
   async function shortApp() {
     const t = convexTest(schema, modules);
-    const tenantId = await t.mutation(internal.tenants.create, { actor: system, slug: "mmlo", name: "mmlo" });
+    const tenantId = await t.mutation(internal.tenants.create, {
+      actor: system,
+      slug: "mmlo",
+      name: "mmlo",
+    });
     const clientId = await t.mutation(internal.clients.create, {
       actor: system,
       tenantId,

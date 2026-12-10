@@ -353,7 +353,11 @@ describe("clients: origens web (CORS) na edição", () => {
     const doc = await t.query(internal.clients.getById, { clientId: id });
     expect(doc!.webOrigins).toEqual(["+"]);
     await expect(
-      t.mutation(internal.clients.update, { actor: system, clientId: id, webOrigins: ["nao é url"] }),
+      t.mutation(internal.clients.update, {
+        actor: system,
+        clientId: id,
+        webOrigins: ["nao é url"],
+      }),
     ).rejects.toThrow();
   });
 });

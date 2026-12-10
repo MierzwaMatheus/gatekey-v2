@@ -9,7 +9,11 @@ const system = { type: "system" as const };
 
 async function setup() {
   const t = convexTest(schema, modules);
-  const tenantId = await t.mutation(internal.tenants.create, { actor: system, slug: "mmlo", name: "mmlo" });
+  const tenantId = await t.mutation(internal.tenants.create, {
+    actor: system,
+    slug: "mmlo",
+    name: "mmlo",
+  });
   const clientId = await t.mutation(internal.clients.create, {
     actor: system,
     tenantId,
@@ -46,7 +50,9 @@ describe("suspender e reativar no app", () => {
     const { t, clientId, bia } = await setup();
     await t.mutation(internal.suspension.suspend, { actor: system, clientId, userId: bia });
     expect(await t.run((ctx) => isUserBlocked(ctx, bia, undefined, clientId))).toBe(true);
-    expect(await t.query(internal.grants.listForUserClient, { userId: bia, clientId })).toHaveLength(1);
+    expect(
+      await t.query(internal.grants.listForUserClient, { userId: bia, clientId }),
+    ).toHaveLength(1);
     expect(await t.query(internal.suspension.isSuspended, { clientId, userId: bia })).toBe(true);
 
     await t.mutation(internal.suspension.reactivate, { actor: system, clientId, userId: bia });
