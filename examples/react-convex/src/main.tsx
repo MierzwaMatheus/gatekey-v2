@@ -1,5 +1,5 @@
 import { useConvexAuthFromGateKey } from "@gatekey/convex";
-import { GateKeyProvider } from "@gatekey/react";
+import { GateKeyProvider, GateKeyRealtimeProvider } from "@gatekey/react";
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -16,9 +16,12 @@ createRoot(document.getElementById("root")!).render(
       postLogoutRedirectUri={window.location.origin}
       scopes={["openid", "profile", "email", "offline_access"]}
     >
-      <ConvexProviderWithAuth client={convex} useAuth={useConvexAuthFromGateKey}>
-        <App />
-      </ConvexProviderWithAuth>
+      {/* Conexão em tempo real com o deployment do GateKey (prefs, sino, novidades). */}
+      <GateKeyRealtimeProvider url={import.meta.env.VITE_GATEKEY_CONVEX_URL}>
+        <ConvexProviderWithAuth client={convex} useAuth={useConvexAuthFromGateKey}>
+          <App />
+        </ConvexProviderWithAuth>
+      </GateKeyRealtimeProvider>
     </GateKeyProvider>
   </StrictMode>,
 );

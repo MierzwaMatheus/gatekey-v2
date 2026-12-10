@@ -48,7 +48,7 @@ claude mcp add --transport http gatekey https://<deployment>.convex.site/mcp \
 - `clients_list` omite `secretHash` (expõe apenas `hasSecret`); o `secret` em claro só é retornado em `clients_create` (para clients `confidential`) e `clients_rotate_secret`.
 - `keys_list` retorna apenas metadados das chaves de assinatura (nunca a chave privada).
 
-## Catálogo de tools (27)
+## Catálogo de tools (33)
 
 ### Tenants
 
@@ -121,3 +121,17 @@ claude mcp add --transport http gatekey https://<deployment>.convex.site/mcp \
 | Tool | Escopo | Autorização | Descrição |
 |---|---|---|---|
 | `keys_list` | `admin:read` | Super admin | Lista apenas os metadados das chaves JWT/JWKS (`kid`, `alg`, `status`, timestamps). |
+
+### Novidades e notificações (T15)
+
+| Tool | Escopo | Autorização | Descrição |
+|---|---|---|---|
+| `announcements_list` | `admin:read` | Admin do tenant do client | Lista as novidades (WhatsNew) do client, inclusive vencidas, com URLs das imagens. |
+| `announcements_create` | `admin:write` | Admin do tenant do client | Publica novidade (`title`, `description`, `link?`, `audience`, `expiresAt?` ou `expiresInDays?`, padrão 30 dias). Imagens só pelo painel. |
+| `announcements_update` | `admin:write` | Admin do tenant do client | Substitui título, descrição, link, público e prazo; mantém as imagens. |
+| `announcements_remove` | `admin:write` | Admin do tenant do client | Apaga a novidade, as imagens e as leituras. Exige `confirm: true`. |
+| `notifications_list` | `admin:read` | Admin do tenant do client | Notificações do client (painel, MCP ou Management API), mais novas primeiro. |
+| `notifications_send` | `admin:write` | Admin do tenant do client | Envia notificação (`title`, `body`, `link?`, `audience`). |
+
+`audience`: `{"kind":"all"}` (todos com grant no client), `{"kind":"users","userIds":[...]}` (todos
+precisam ter grant) ou `{"kind":"grants","profiles":[...],"scopes":[...]}` (qualquer perfil ou escopo).

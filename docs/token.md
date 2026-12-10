@@ -48,8 +48,11 @@ tamanho: `convex/oidc/issueTokens.ts`.
 
 - `email` e `email_verified: true`: e-mail principal verificado (`lib/userEmails.ts`). Sem
   e-mail verificado, os dois ficam de fora.
-- `name` e `picture`: as chaves `name` e `picture` do `metadata` do `userProfiles`, se forem
-  texto não vazio. O resto do `metadata` **não** vai ao token; use o mapper `userAttribute`.
+- `name` e `picture`: nome e URL da foto das **preferências do usuário** (T15, `userPrefs`)
+  que valem no client (`userPrefsMode`: `shared` e `off` usam as globais; `own` usa as do client e
+  cai nas globais). Sem preferência, valem as chaves `name` e `picture` do `metadata` do
+  `userProfiles`, se forem texto não vazio. O resto do `metadata` **não** vai ao token; use o
+  mapper `userAttribute`. O `/userinfo` e o id_token (escopo `profile`) seguem a mesma regra.
 
 ### Exemplo (base fixa, sem mappers)
 
