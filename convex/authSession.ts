@@ -191,7 +191,7 @@ export async function getAuthSession(ctx: {
   const userId = liveSession.userId as Id<"users">;
   const authMethod: GateKeyAuthMethod = state?.authMethod ?? "emailPassword";
   const mfaStatus: MfaStatus = state?.mfaStatus ?? "pending";
-  const authenticatedAt = state?.createdAt ?? liveSession.creationTime;
+  const authenticatedAt = state?.createdAt ?? 0;
 
   return {
     sessionId,
