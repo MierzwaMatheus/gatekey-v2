@@ -1,7 +1,10 @@
+import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { api } from "./lib/convexApi";
 import { App } from "./App";
 import "./index.css";
+import { convex } from "./lib/convex";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
@@ -10,6 +13,15 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <ConvexAuthProvider
+      client={convex}
+      api={{
+        refreshSession: api.auth.refreshSession,
+        signOut: api.auth.signOut,
+        isAuthenticated: api.auth.isAuthenticated,
+      }}
+    >
+      <App />
+    </ConvexAuthProvider>
   </StrictMode>,
 );

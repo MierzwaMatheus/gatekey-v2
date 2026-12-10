@@ -10,6 +10,16 @@
 
 import type * as access from "../access.js";
 import type * as accessSchema from "../accessSchema.js";
+import type * as admin_access from "../admin/access.js";
+import type * as admin_accessSchema from "../admin/accessSchema.js";
+import type * as admin_audit from "../admin/audit.js";
+import type * as admin_auth from "../admin/auth.js";
+import type * as admin_clients from "../admin/clients.js";
+import type * as admin_entities from "../admin/entities.js";
+import type * as admin_grants from "../admin/grants.js";
+import type * as admin_invites from "../admin/invites.js";
+import type * as admin_keys from "../admin/keys.js";
+import type * as admin_tenants from "../admin/tenants.js";
 import type * as audit from "../audit.js";
 import type * as auth from "../auth.js";
 import type * as authPasskey from "../authPasskey.js";
@@ -70,6 +80,16 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   accessSchema: typeof accessSchema;
+  "admin/access": typeof admin_access;
+  "admin/accessSchema": typeof admin_accessSchema;
+  "admin/audit": typeof admin_audit;
+  "admin/auth": typeof admin_auth;
+  "admin/clients": typeof admin_clients;
+  "admin/entities": typeof admin_entities;
+  "admin/grants": typeof admin_grants;
+  "admin/invites": typeof admin_invites;
+  "admin/keys": typeof admin_keys;
+  "admin/tenants": typeof admin_tenants;
   audit: typeof audit;
   auth: typeof auth;
   authPasskey: typeof authPasskey;

@@ -57,9 +57,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@convex-dev/auth':
+        specifier: ^2.1.0
+        version: 2.1.0(@convex-dev/resend@0.2.10(convex-helpers@0.1.139(convex@1.51.2(react@19.3.1))(prettier@3.10.2)(react@19.3.1)(typescript@5.9.3)(zod@4.6.7))(convex@1.51.2(react@19.3.1))(prettier@3.10.2)(react@19.3.1)(typescript@5.9.3)(zod@4.6.7))(convex@1.51.2(react@19.3.1))(prettier@3.10.2)(react@19.3.1)(typescript@5.9.3)(zod@4.6.7)
       '@gatekey/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      convex:
+        specifier: ^1.51.2
+        version: 1.51.2(react@19.3.1)
       lucide-react:
         specifier: ^1.89.0
         version: 1.89.0(@types/react@19.3.3)(react@19.3.1)

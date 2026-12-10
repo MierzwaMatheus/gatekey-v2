@@ -1,0 +1,98 @@
+import { v } from "convex/values";
+import type { Doc, Id } from "../_generated/dataModel";
+import { internalQuery, type QueryCtx } from "../_generated/server";
+import { getAuthSession } from "../authSession";
+import { fail } from "../lib/errors";
+import type { Actor } from "../lib/validators";
+
+/**
+ * Garante sessão autenticada e sem MFA pendente (usa `getAuthSession` da T4).
+ * Lança `UNAUTHENTICATED` ou `MFA_REQUIRED`.
+ */
+export async function requireVerifiedUser(ctx: QueryCtx): Promise<Id<"users">> {
+  const session = await getAuthSession(ctx);
+  if (session === null) {
+    fail("UNAUTHENTICATED", "Autenticação necessária.");
+  }
+  if (session.mfaPending) {
+    fail("MFA_REQUIRED", "Verificação MFA pendente.");
+  }
+  return session.userId;
+}
+
+export async function isSuperAdminUser(ctx: QueryCtx, userId: Id<"users">): Promise<boolean> {
+  const row = await ctx.db
+    .query("superAdmins")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .unique();
+  return row !== null;
+}
+
+export async function requireSuperAdmin(ctx: QueryCtx): Promise<Id<"users">> {
+  const userId = await requireVerifiedUser(ctx);
+  if (!(await isSuperAdminUser(ctx, userId))) {
+    fail("FORBIDDEN", "Acesso restrito a super admin.");
+  }
+  return userId;
+}
+
+export async function requireTenantAdmin(
+  ctx: QueryCtx,
+  tenantId: Id<"tenants">,
+): Promise<{ userId: Id<"users">; isSuperAdmin: boolean }> {
+  const userId = await requireVerifiedUser(ctx);
+  if (await isSuperAdminUser(ctx, userId)) {
+    return { userId, isSuperAdmin: true };
+  }
+  const membership = await ctx.db
+    .query("tenantMembers")
+    .withIndex("by_tenant_user", (q) => q.eq("tenantId", tenantId).eq("userId", userId))
+    .unique();
+  if (!membership || membership.role !== "admin") {
+    fail("FORBIDDEN", "Acesso restrito a administradores do tenant.");
+  }
+  return { userId, isSuperAdmin: false };
+}
+
+export async function requireClientAdmin(
+  ctx: QueryCtx,
+  clientId: Id<"clients">,
+): Promise<{ userId: Id<"users">; isSuperAdmin: boolean; client: Doc<"clients"> }> {
+  const userId = await requireVerifiedUser(ctx);
+  const client = await ctx.db.get("clients", clientId);
+  if (!client) {
+    fail("NOT_FOUND", "Client não existe.");
+  }
+  if (await isSuperAdminUser(ctx, userId)) {
+    return { userId, isSuperAdmin: true, client };
+  }
+  const membership = await ctx.db
+    .query("tenantMembers")
+    .withIndex("by_tenant_user", (q) => q.eq("tenantId", client.tenantId).eq("userId", userId))
+    .unique();
+  if (!membership || membership.role !== "admin") {
+    fail("FORBIDDEN", "Acesso restrito a administradores do tenant.");
+  }
+  return { userId, isSuperAdmin: false, client };
+}
+
+export function userActor(userId: Id<"users">): Actor {
+  return { type: "user", userId };
+}
+
+/** Usado por actions públicas para checar autorização de tenant admin. */
+export const assertTenantAdmin = internalQuery({
+  args: { tenantId: v.id("tenants") },
+  handler: async (ctx, { tenantId }) => {
+    return await requireTenantAdmin(ctx, tenantId);
+  },
+});
+
+/** Usado por actions públicas para checar autorização de client admin. */
+export const assertClientAdmin = internalQuery({
+  args: { clientId: v.id("clients") },
+  handler: async (ctx, { clientId }) => {
+    const { userId, isSuperAdmin, client } = await requireClientAdmin(ctx, clientId);
+    return { userId, isSuperAdmin, tenantId: client.tenantId };
+  },
+});

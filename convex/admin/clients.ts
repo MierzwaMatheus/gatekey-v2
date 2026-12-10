@@ -1,0 +1,105 @@
+import { v } from "convex/values";
+import { internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
+import { action, mutation, query } from "../_generated/server";
+import { generateClientSecret, hashClientSecret } from "../lib/clientSecret";
+import {
+  branding,
+  clientSessionConfig,
+  clientType,
+  mapper,
+  signupMode,
+  userPrefsMode,
+} from "../lib/validators";
+import { requireClientAdmin, requireTenantAdmin, userActor } from "./auth";
+
+export type PublicClient = Omit<Doc<"clients">, "secretHash"> & { hasSecret: boolean };
+
+function toPublicClient(doc: Doc<"clients">): PublicClient {
+  const { secretHash, ...rest } = doc;
+  return { ...rest, hasSecret: Boolean(secretHash) };
+}
+
+export const listByTenant = query({
+  args: { tenantId: v.id("tenants") },
+  handler: async (ctx, { tenantId }): Promise<PublicClient[]> => {
+    await requireTenantAdmin(ctx, tenantId);
+    const docs = await ctx.runQuery(internal.clients.listByTenant, { tenantId });
+    return docs.map(toPublicClient);
+  },
+});
+
+export const create = action({
+  args: {
+    tenantId: v.id("tenants"),
+    name: v.string(),
+    type: clientType,
+    redirectUris: v.array(v.string()),
+    postLogoutRedirectUris: v.optional(v.array(v.string())),
+    signupMode: v.optional(signupMode),
+    defaultProfile: v.optional(v.string()),
+    userPrefsMode: v.optional(userPrefsMode),
+    session: v.optional(clientSessionConfig),
+    mappers: v.optional(v.array(mapper)),
+    branding: v.optional(branding),
+  },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{ id: Id<"clients">; clientId: string; secret: string | null }> => {
+    const { userId } = await ctx.runQuery(internal.admin.auth.assertTenantAdmin, {
+      tenantId: args.tenantId,
+    });
+    let secret: string | null = null;
+    let secretHash: string | undefined;
+    if (args.type === "confidential") {
+      secret = generateClientSecret();
+      secretHash = await hashClientSecret(secret);
+    }
+    const id = await ctx.runMutation(internal.clients.create, {
+      actor: userActor(userId),
+      ...args,
+      secretHash,
+    });
+    const doc = await ctx.runQuery(internal.clients.getById, { clientId: id });
+    return { id, clientId: doc!.clientId, secret };
+  },
+});
+
+export const update = mutation({
+  args: {
+    clientId: v.id("clients"),
+    name: v.optional(v.string()),
+    redirectUris: v.optional(v.array(v.string())),
+    postLogoutRedirectUris: v.optional(v.array(v.string())),
+    signupMode: v.optional(signupMode),
+    defaultProfile: v.optional(v.union(v.string(), v.null())),
+    userPrefsMode: v.optional(userPrefsMode),
+    session: v.optional(clientSessionConfig),
+    mappers: v.optional(v.array(mapper)),
+    branding: v.optional(branding),
+    disabled: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args): Promise<Id<"clients">> => {
+    const { userId } = await requireClientAdmin(ctx, args.clientId);
+    return await ctx.runMutation(internal.clients.update, {
+      actor: userActor(userId),
+      ...args,
+    });
+  },
+});
+
+export const rotateSecret = action({
+  args: { clientId: v.id("clients") },
+  handler: async (ctx, { clientId }): Promise<{ secret: string }> => {
+    const { userId } = await ctx.runQuery(internal.admin.auth.assertClientAdmin, { clientId });
+    const secret = generateClientSecret();
+    const secretHash = await hashClientSecret(secret);
+    await ctx.runMutation(internal.clients.rotateSecret, {
+      actor: userActor(userId),
+      clientId,
+      secretHash,
+    });
+    return { secret };
+  },
+});
