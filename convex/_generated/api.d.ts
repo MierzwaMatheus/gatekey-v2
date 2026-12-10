@@ -10,6 +10,7 @@
 
 import type * as access from "../access.js";
 import type * as accessSchema from "../accessSchema.js";
+import type * as account_apps from "../account/apps.js";
 import type * as account_prefs from "../account/prefs.js";
 import type * as account_sessions from "../account/sessions.js";
 import type * as admin_access from "../admin/access.js";
@@ -61,6 +62,7 @@ import type * as lib_mappers from "../lib/mappers.js";
 import type * as lib_mfaCrypto from "../lib/mfaCrypto.js";
 import type * as lib_mfaPolicy from "../lib/mfaPolicy.js";
 import type * as lib_notificationAudience from "../lib/notificationAudience.js";
+import type * as lib_passwordReset from "../lib/passwordReset.js";
 import type * as lib_rateLimitConfig from "../lib/rateLimitConfig.js";
 import type * as lib_redirectUris from "../lib/redirectUris.js";
 import type * as lib_sdkAuth from "../lib/sdkAuth.js";
@@ -126,6 +128,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   accessSchema: typeof accessSchema;
+  "account/apps": typeof account_apps;
   "account/prefs": typeof account_prefs;
   "account/sessions": typeof account_sessions;
   "admin/access": typeof admin_access;
@@ -177,6 +180,7 @@ declare const fullApi: ApiFromModules<{
   "lib/mfaCrypto": typeof lib_mfaCrypto;
   "lib/mfaPolicy": typeof lib_mfaPolicy;
   "lib/notificationAudience": typeof lib_notificationAudience;
+  "lib/passwordReset": typeof lib_passwordReset;
   "lib/rateLimitConfig": typeof lib_rateLimitConfig;
   "lib/redirectUris": typeof lib_redirectUris;
   "lib/sdkAuth": typeof lib_sdkAuth;
