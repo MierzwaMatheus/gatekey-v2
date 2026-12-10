@@ -150,7 +150,9 @@ describe("Painel /admin — seções", () => {
 
     await waitFor(() => {
       expect(mockActionFn).toHaveBeenCalledWith(
-        expect.objectContaining({ backchannelLogoutUri: "https://tucano.convex.site/gatekey/logout" }),
+        expect.objectContaining({
+          backchannelLogoutUri: "https://tucano.convex.site/gatekey/logout",
+        }),
       );
     });
   });

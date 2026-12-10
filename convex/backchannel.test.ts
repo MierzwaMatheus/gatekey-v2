@@ -112,7 +112,11 @@ async function audit(t: Awaited<ReturnType<typeof setup>>["t"], action: string) 
 describe("back-channel logout: entrega", () => {
   test("suspender envia um logout_token assinado pelo chaveiro do tenant", async () => {
     const { h, t, clientDocId, clientId, ana } = await setup();
-    await t.mutation(internal.suspension.suspend, { actor: system, clientId: clientDocId, userId: ana });
+    await t.mutation(internal.suspension.suspend, {
+      actor: system,
+      clientId: clientDocId,
+      userId: ana,
+    });
     await flush(t);
 
     expect(calls).toHaveLength(1);
@@ -139,7 +143,11 @@ describe("back-channel logout: entrega", () => {
 
   test("sem backchannelLogoutUri no client, nada é enviado", async () => {
     const { t, clientDocId, ana } = await setup({ uri: null });
-    await t.mutation(internal.suspension.suspend, { actor: system, clientId: clientDocId, userId: ana });
+    await t.mutation(internal.suspension.suspend, {
+      actor: system,
+      clientId: clientDocId,
+      userId: ana,
+    });
     await flush(t);
     expect(calls).toHaveLength(0);
     expect(await audit(t, "backchannel.sent")).toHaveLength(0);
@@ -147,7 +155,11 @@ describe("back-channel logout: entrega", () => {
 
   test("registra backchannel.sent no audit log sem o token nem a query da URL", async () => {
     const { t, clientDocId, ana } = await setup({ uri: `${URI}?secret=abc` });
-    await t.mutation(internal.suspension.suspend, { actor: system, clientId: clientDocId, userId: ana });
+    await t.mutation(internal.suspension.suspend, {
+      actor: system,
+      clientId: clientDocId,
+      userId: ana,
+    });
     await flush(t);
     const [entry] = await audit(t, "backchannel.sent");
     expect(entry).toBeDefined();
@@ -163,7 +175,11 @@ describe("back-channel logout: entrega", () => {
   test("tenta 3 vezes com espera crescente e registra cada falha", async () => {
     const { t, clientDocId, ana } = await setup();
     responses = [500, "throw", 200];
-    await t.mutation(internal.suspension.suspend, { actor: system, clientId: clientDocId, userId: ana });
+    await t.mutation(internal.suspension.suspend, {
+      actor: system,
+      clientId: clientDocId,
+      userId: ana,
+    });
     await flush(t);
     expect(calls).toHaveLength(3);
     const failed = await audit(t, "backchannel.failed");
@@ -172,14 +188,21 @@ describe("back-channel logout: entrega", () => {
     expect(failed.every((f) => (f.details as { final: boolean }).final === false)).toBe(true);
     expect(await audit(t, "backchannel.sent")).toHaveLength(1);
     // Cada tentativa assina um token novo (exp curto): jti diferente.
-    const jtis = calls.map((c) => JSON.parse(atob(formToken(c).split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))).jti);
+    const jtis = calls.map(
+      (c) =>
+        JSON.parse(atob(formToken(c).split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))).jti,
+    );
     expect(new Set(jtis).size).toBe(3);
   });
 
   test("desiste depois da terceira falha", async () => {
     const { t, clientDocId, ana } = await setup();
     responses = [500, 503, 502, 200];
-    await t.mutation(internal.suspension.suspend, { actor: system, clientId: clientDocId, userId: ana });
+    await t.mutation(internal.suspension.suspend, {
+      actor: system,
+      clientId: clientDocId,
+      userId: ana,
+    });
     await flush(t);
     expect(calls).toHaveLength(3);
     const failed = await audit(t, "backchannel.failed");
@@ -191,7 +214,11 @@ describe("back-channel logout: entrega", () => {
   test("não segue redirecionamento", async () => {
     const { t, clientDocId, ana } = await setup();
     responses = [302, 302, 302];
-    await t.mutation(internal.suspension.suspend, { actor: system, clientId: clientDocId, userId: ana });
+    await t.mutation(internal.suspension.suspend, {
+      actor: system,
+      clientId: clientDocId,
+      userId: ana,
+    });
     await flush(t);
     expect((calls[0]!.init as { redirect?: string }).redirect).toBe("manual");
     expect(await audit(t, "backchannel.sent")).toHaveLength(0);
@@ -282,7 +309,10 @@ describe("back-channel logout: quando dispara", () => {
       userId: ana,
       profile: "member",
     });
-    const before = await t.query(internal.grants.getVersion, { userId: ana, clientId: clientDocId });
+    const before = await t.query(internal.grants.getVersion, {
+      userId: ana,
+      clientId: clientDocId,
+    });
 
     await t.mutation(internal.oidc.store.blockUser, { userId: ana, reason: "account_disabled" });
     await flush(t);
@@ -305,13 +335,21 @@ describe("back-channel logout: quando dispara", () => {
 describe("back-channel logout: reativação", () => {
   test("tokens depois de reativar têm gv maior que o do logout_token", async () => {
     const { t, clientDocId, ana } = await setup();
-    await t.mutation(internal.suspension.suspend, { actor: system, clientId: clientDocId, userId: ana });
+    await t.mutation(internal.suspension.suspend, {
+      actor: system,
+      clientId: clientDocId,
+      userId: ana,
+    });
     await flush(t);
     const logoutGv = JSON.parse(
       atob(formToken(calls[0]!).split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/")),
     ).gv as number;
 
-    await t.mutation(internal.suspension.reactivate, { actor: system, clientId: clientDocId, userId: ana });
+    await t.mutation(internal.suspension.reactivate, {
+      actor: system,
+      clientId: clientDocId,
+      userId: ana,
+    });
     await flush(t);
     expect(calls).toHaveLength(1); // reativar não envia nada
 

@@ -7,7 +7,11 @@ import { assertPublicClientId, generateClientId } from "./lib/clientIds";
 import { fail } from "./lib/errors";
 import { assertMappers } from "./lib/mappers";
 import { assertManagementScopes } from "./lib/managementScopes";
-import { assertBackchannelLogoutUri, assertRedirectUris, assertWebOrigins } from "./lib/redirectUris";
+import {
+  assertBackchannelLogoutUri,
+  assertRedirectUris,
+  assertWebOrigins,
+} from "./lib/redirectUris";
 import { resolveSession } from "./lib/session";
 import {
   actor,

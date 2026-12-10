@@ -83,7 +83,10 @@ export const recordResult = internalMutation({
   },
 });
 
-async function post(uri: string, logoutToken: string): Promise<{ status?: number; error?: string }> {
+async function post(
+  uri: string,
+  logoutToken: string,
+): Promise<{ status?: number; error?: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {

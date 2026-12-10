@@ -53,7 +53,11 @@ async function logoutToken(over: Over = {}) {
   };
   for (const d of over.drop ?? []) delete claims[d];
   const jwt = new SignJWT(claims)
-    .setProtectedHeader({ alg: over.alg ?? "RS256", kid: over.kid ?? "k1", typ: over.typ ?? "logout+jwt" })
+    .setProtectedHeader({
+      alg: over.alg ?? "RS256",
+      kid: over.kid ?? "k1",
+      typ: over.typ ?? "logout+jwt",
+    })
     .setIssuer(over.iss ?? ISSUER)
     .setAudience(over.aud ?? CLIENT_ID)
     .setIssuedAt(over.iat)
@@ -65,7 +69,12 @@ describe("verifyLogoutToken", () => {
   it("aceita o token do GateKey e devolve sub, gv, iat e jti", async () => {
     const { url } = stubJwks();
     const token = await logoutToken({ iat: 1_700_000_000, exp: 1_900_000_000 });
-    const out = await verifyLogoutToken({ token, issuer: ISSUER, clientId: CLIENT_ID, jwksUrl: url });
+    const out = await verifyLogoutToken({
+      token,
+      issuer: ISSUER,
+      clientId: CLIENT_ID,
+      jwksUrl: url,
+    });
     expect(out).toEqual({ sub: "user_1", gv: 4, iat: 1_700_000_000, jti: "jti_1" });
   });
 
