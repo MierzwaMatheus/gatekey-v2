@@ -283,3 +283,59 @@ describe("clients.effectiveSession", () => {
     expect(s.refreshMaxSec).toBe(30 * 24 * 3600);
   });
 });
+
+describe("clients: ID público legível", () => {
+  test("usa o ID informado e recusa repetido, mesmo em outro tenant", async () => {
+    const { t, tenantId } = await setup();
+    const id = await t.mutation(internal.clients.create, {
+      actor: system,
+      tenantId,
+      ...spa,
+      publicId: "tucano",
+    });
+    expect((await t.run((ctx) => ctx.db.get("clients", id)))?.clientId).toBe("tucano");
+    const other = await t.mutation(internal.tenants.create, {
+      actor: system,
+      slug: "outro",
+      name: "outro",
+    });
+    await expect(
+      t.mutation(internal.clients.create, {
+        actor: system,
+        tenantId: other,
+        ...spa,
+        publicId: "tucano",
+      }),
+    ).rejects.toThrow(/CLIENT_ID_TAKEN/);
+  });
+
+  test("recusa ID fora do formato", async () => {
+    const { t, tenantId } = await setup();
+    await expect(
+      t.mutation(internal.clients.create, { actor: system, tenantId, ...spa, publicId: "Tu Cano" }),
+    ).rejects.toThrow(/INVALID_CLIENT_ID/);
+  });
+
+  test("update troca o ID, confere repetido e grava no audit log", async () => {
+    const { t, tenantId } = await setup();
+    const a = await t.mutation(internal.clients.create, { actor: system, tenantId, ...spa });
+    await t.mutation(internal.clients.create, {
+      actor: system,
+      tenantId,
+      ...spa,
+      publicId: "ocupado",
+    });
+    await expect(
+      t.mutation(internal.clients.update, { actor: system, clientId: a, publicId: "ocupado" }),
+    ).rejects.toThrow(/CLIENT_ID_TAKEN/);
+    await t.mutation(internal.clients.update, { actor: system, clientId: a, publicId: "myshort" });
+    expect((await t.run((ctx) => ctx.db.get("clients", a)))?.clientId).toBe("myshort");
+    const audit = await t.run((ctx) =>
+      ctx.db
+        .query("auditLog")
+        .filter((q) => q.eq(q.field("action"), "client.updated"))
+        .collect(),
+    );
+    expect(JSON.stringify(audit.at(-1)?.details)).toContain("myshort");
+  });
+});
