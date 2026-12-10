@@ -359,6 +359,8 @@ export function AnnouncementsSection() {
   const announcements = useQuery(api.admin.announcements.listByClient, args);
   const notifications = useQuery(api.admin.notifications.listByClient, args);
   const removeAnnouncement = useMutation(api.admin.announcements.remove);
+  // Momento em que a tela abriu: marca as vencidas sem chamar Date.now() a cada render.
+  const [now] = useState(() => Date.now());
 
   const profiles = schema?.profiles.map((p) => p.key) ?? [];
   const scopes = schema?.scopes.map((s) => s.key) ?? [];
@@ -398,7 +400,7 @@ export function AnnouncementsSection() {
                     <span className="text-sm font-semibold text-gk-fg-strong">{a.title}</span>
                     <span className="font-mono text-[11px] text-gk-muted">
                       {describeAudience(a.audience)} · até {formatTimestamp(a.expiresAt)}
-                      {a.expiresAt <= Date.now() ? " · vencida" : ""}
+                      {a.expiresAt <= now ? " · vencida" : ""}
                     </span>
                   </div>
                   <Button
