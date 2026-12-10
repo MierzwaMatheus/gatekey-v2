@@ -114,8 +114,9 @@ describe("accessSchemaBuilder", () => {
     expect(claims.roles).toEqual(["gerente"]);
     expect(claims.permissoes).toEqual(["gerente:loja-01"]);
     expect(claims.sistema).toBe("gatekey");
-    expect((claims.grants as Array<{ dimensions: Record<string, { id: string }> }>)[0]?.dimensions.loja?.id).toBe(
-      "loja-01",
-    );
+    expect(
+      (claims.grants as Array<{ dimensions: Record<string, { id: string }> }>)[0]?.dimensions.loja
+        ?.id,
+    ).toBe("loja-01");
   });
 });

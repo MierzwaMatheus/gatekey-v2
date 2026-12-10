@@ -114,12 +114,7 @@ export function EntityTypesCatalog({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setCreating((v) => !v)}
-          >
+          <Button type="button" variant="outline" size="sm" onClick={() => setCreating((v) => !v)}>
             <Plus className="mr-1 h-3.5 w-3.5" />
             Novo tipo de entidade
           </Button>

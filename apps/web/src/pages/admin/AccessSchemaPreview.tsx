@@ -22,8 +22,18 @@ type Props = {
 
 function makeFallbackEntities(entityType: string): PreviewEntity[] {
   return [
-    { _id: `exemplo_${entityType}_1`, name: `${entityType} Exemplo A`, externalId: `${entityType}-a`, type: entityType },
-    { _id: `exemplo_${entityType}_2`, name: `${entityType} Exemplo B`, externalId: `${entityType}-b`, type: entityType },
+    {
+      _id: `exemplo_${entityType}_1`,
+      name: `${entityType} Exemplo A`,
+      externalId: `${entityType}-a`,
+      type: entityType,
+    },
+    {
+      _id: `exemplo_${entityType}_2`,
+      name: `${entityType} Exemplo B`,
+      externalId: `${entityType}-b`,
+      type: entityType,
+    },
   ];
 }
 
@@ -246,7 +256,16 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
         },
         entitiesByType,
       }),
-    [activeProfileKey, clientId, draft, effectiveDims, entitiesByType, mappers, selectedModifiers, selectedScopes],
+    [
+      activeProfileKey,
+      clientId,
+      draft,
+      effectiveDims,
+      entitiesByType,
+      mappers,
+      selectedModifiers,
+      selectedScopes,
+    ],
   );
 
   const jwtJson = useMemo(() => JSON.stringify(jwtClaims, null, 2), [jwtClaims]);
@@ -292,16 +311,17 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
 
       <p className="text-xs text-gk-muted">{format.hint}</p>
 
-      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-black/30 p-1">
+      <div
+        role="tablist"
+        className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-black/30 p-1"
+      >
         <button
           type="button"
           role="tab"
           aria-selected={tab === "grant"}
           onClick={() => setTab("grant")}
           className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-            tab === "grant"
-              ? "bg-white/10 text-gk-fg-strong"
-              : "text-gk-muted hover:text-gk-fg"
+            tab === "grant" ? "bg-white/10 text-gk-fg-strong" : "text-gk-muted hover:text-gk-fg"
           }`}
         >
           <Users className="h-3.5 w-3.5" />
@@ -313,9 +333,7 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
           aria-selected={tab === "jwt"}
           onClick={() => setTab("jwt")}
           className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-            tab === "jwt"
-              ? "bg-white/10 text-gk-fg-strong"
-              : "text-gk-muted hover:text-gk-fg"
+            tab === "jwt" ? "bg-white/10 text-gk-fg-strong" : "text-gk-muted hover:text-gk-fg"
           }`}
         >
           <KeyRound className="h-3.5 w-3.5" />
@@ -325,7 +343,8 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
 
       {draft.profiles.length === 0 ? (
         <div className="rounded-lg border border-dashed border-white/15 p-4 text-center text-xs text-gk-muted">
-          Adicione ao menos um Perfil (ou escolha um modelo pronto) para simular a concessão e o Token JWT.
+          Adicione ao menos um Perfil (ou escolha um modelo pronto) para simular a concessão e o
+          Token JWT.
         </div>
       ) : tab === "grant" ? (
         <div className="grid gap-3 rounded-lg border border-white/10 bg-black/25 p-3">
@@ -456,7 +475,11 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
                 : "Claims padrão do GateKey"}
             </span>
             <Button type="button" variant="outline" size="sm" onClick={() => void handleCopy()}>
-              {copied ? <Check className="mr-1 h-3.5 w-3.5" /> : <Copy className="mr-1 h-3.5 w-3.5" />}
+              {copied ? (
+                <Check className="mr-1 h-3.5 w-3.5" />
+              ) : (
+                <Copy className="mr-1 h-3.5 w-3.5" />
+              )}
               {copied ? "Copiado" : "Copiar JSON"}
             </Button>
           </div>

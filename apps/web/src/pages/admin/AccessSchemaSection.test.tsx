@@ -149,7 +149,9 @@ describe("AccessSchemaSection — nova UX", () => {
     renderSection();
 
     fireEvent.click(screen.getByRole("button", { name: /como funciona/i }));
-    expect(screen.getByRole("heading", { name: /como funcionam as regras de acesso/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /como funcionam as regras de acesso/i }),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /carregar exemplo interativo/i }));
 
     expect(screen.getByDisplayValue("Gerente")).toBeInTheDocument();

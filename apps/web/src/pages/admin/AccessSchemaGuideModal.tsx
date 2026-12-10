@@ -7,7 +7,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@gatekey/ui";
-import { ArrowRight, GitBranch, KeyRound, Layers, ShieldCheck, Sliders, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  GitBranch,
+  KeyRound,
+  Layers,
+  ShieldCheck,
+  Sliders,
+  Sparkles,
+} from "lucide-react";
 
 type Props = {
   open: boolean;
@@ -101,8 +109,8 @@ export function AccessSchemaGuideModal({ open, onOpenChange, onLoadExample }: Pr
             Como funcionam as Regras de acesso
           </DialogTitle>
           <DialogDescription>
-            Entenda como Entidades, Dimensões, Perfis, Escopos e Modificadores se conectam até chegar
-            ao Token JWT do aplicativo.
+            Entenda como Entidades, Dimensões, Perfis, Escopos e Modificadores se conectam até
+            chegar ao Token JWT do aplicativo.
           </DialogDescription>
         </DialogHeader>
 

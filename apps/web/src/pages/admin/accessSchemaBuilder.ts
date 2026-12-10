@@ -199,9 +199,7 @@ export const SCHEMA_PRESETS: Record<SchemaPresetId, SchemaPreset> = {
     build: (entityTypes) => {
       const first = entityTypes[0] ?? { key: "unidade", name: "Unidade" };
       return {
-        dimensions: [
-          { key: first.key, name: first.name, entityType: first.key, dependsOn: "" },
-        ],
+        dimensions: [{ key: first.key, name: first.name, entityType: first.key, dependsOn: "" }],
         profiles: [
           {
             key: "gestor",
@@ -238,11 +236,7 @@ function pushErr(bucket: Record<number, string[]>, idx: number, msg: string) {
   if (!bucket[idx].includes(msg)) bucket[idx].push(msg);
 }
 
-function validateKeyList(
-  items: { key: string }[],
-  what: string,
-  bucket: Record<number, string[]>,
-) {
+function validateKeyList(items: { key: string }[], what: string, bucket: Record<number, string[]>) {
   const seen = new Map<string, number>();
   items.forEach((item, idx) => {
     const key = item.key.trim();
@@ -354,7 +348,9 @@ export function validateSchemaDraft(draft: SchemaDraft): SchemaValidationResult 
     for (const mk of p.multiple) {
       if (!ownDims.has(mk)) {
         pushErr(profiles, idx, `"${mk}" marcada como múltiplas entidades não está no perfil.`);
-      } else if (draft.dimensions.some((d) => d.dependsOn.trim() === mk && ownDims.has(d.key.trim()))) {
+      } else if (
+        draft.dimensions.some((d) => d.dependsOn.trim() === mk && ownDims.has(d.key.trim()))
+      ) {
         pushErr(
           profiles,
           idx,

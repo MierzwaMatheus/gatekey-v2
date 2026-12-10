@@ -148,9 +148,7 @@ function AccessSchemaEditor({
   }
 
   function applyPreset(id: SchemaPresetId) {
-    setDraft(
-      SCHEMA_PRESETS[id].build(entityTypes.map((et) => ({ key: et.key, name: et.name }))),
-    );
+    setDraft(SCHEMA_PRESETS[id].build(entityTypes.map((et) => ({ key: et.key, name: et.name }))));
     setEditedKeys({});
     setShowPresets(false);
     setServerError(null);
@@ -232,7 +230,9 @@ function AccessSchemaEditor({
         </div>
 
         <div className="flex items-center gap-3">
-          {schema ? <span className="font-mono text-xs text-gk-muted">v{schema.version}</span> : null}
+          {schema ? (
+            <span className="font-mono text-xs text-gk-muted">v{schema.version}</span>
+          ) : null}
           {!validation.valid ? (
             <span className="text-xs text-amber-300">Há avisos nos blocos abaixo</span>
           ) : null}
@@ -669,7 +669,10 @@ function AccessSchemaEditor({
                             </span>
                             <div className="flex flex-wrap gap-2">
                               {prof.dimensions.map((dk) => (
-                                <label key={dk} className="flex cursor-pointer items-center gap-1.5">
+                                <label
+                                  key={dk}
+                                  className="flex cursor-pointer items-center gap-1.5"
+                                >
                                   <input
                                     type="checkbox"
                                     checked={prof.multiple.includes(dk)}
@@ -951,7 +954,8 @@ function AccessSchemaEditor({
           <DialogHeader>
             <DialogTitle>JSON das regras de acesso</DialogTitle>
             <DialogDescription>
-              Mesmo formato usado pelas ferramentas MCP (<code className="font-mono">access_schema_set</code>).
+              Mesmo formato usado pelas ferramentas MCP (
+              <code className="font-mono">access_schema_set</code>).
             </DialogDescription>
           </DialogHeader>
           <pre
@@ -962,7 +966,11 @@ function AccessSchemaEditor({
           </pre>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => void handleCopyJson()}>
-              {copiedJson ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
+              {copiedJson ? (
+                <Check className="mr-1.5 h-3.5 w-3.5" />
+              ) : (
+                <Copy className="mr-1.5 h-3.5 w-3.5" />
+              )}
               {copiedJson ? "Copiado" : "Copiar JSON"}
             </Button>
             <Button type="button" size="sm" onClick={() => setJsonOpen(false)}>
