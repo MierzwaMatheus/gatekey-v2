@@ -19,7 +19,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   }
 
   if (!isAuthenticated || !session) {
-    return <Navigate to="/admin/entrar" state={{ from: fullPath }} replace />;
+    return <Navigate to="/login" state={{ from: fullPath }} replace />;
   }
 
   if (session.mfaStatus === "enroll_required") {

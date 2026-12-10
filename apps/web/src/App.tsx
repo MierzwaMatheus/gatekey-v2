@@ -3,7 +3,6 @@ import { DevUiPage } from "./pages/DevUiPage";
 import { AccountPage } from "./pages/account/AccountPage";
 import { AccessSchemaSection } from "./pages/admin/AccessSchemaSection";
 import { AdminLayout } from "./pages/admin/AdminLayout";
-import { AdminLoginPage } from "./pages/admin/AdminLoginPage";
 import { AuditLogSection } from "./pages/admin/AuditLogSection";
 import { ClientsSection } from "./pages/admin/ClientsSection";
 import { EntitiesSection } from "./pages/admin/EntitiesSection";
@@ -12,23 +11,32 @@ import { KeysSection } from "./pages/admin/KeysSection";
 import { PendingAccessSection } from "./pages/admin/PendingAccessSection";
 import { TenantsSection } from "./pages/admin/TenantsSection";
 import { UsersGrantsSection } from "./pages/admin/UsersGrantsSection";
+import { ConfirmEmailChangePage } from "./pages/auth/ConfirmEmailChangePage";
+import { ConsentPage } from "./pages/auth/ConsentPage";
+import { ErrorPage } from "./pages/auth/ErrorPage";
+import { LoginPage } from "./pages/auth/LoginPage";
+import { PendingAccessPage } from "./pages/auth/PendingAccessPage";
+import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
+import { SignUpPage } from "./pages/auth/SignUpPage";
+import { ValidateEmailPage } from "./pages/auth/ValidateEmailPage";
 import { MfaEnrollPage } from "./pages/mfa/MfaEnrollPage";
 import { MfaVerifyPage } from "./pages/mfa/MfaVerifyPage";
-
-function PlaceholderPage({ title }: { title: string }) {
-  return <main>{title}</main>;
-}
 
 export function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/login" element={<PlaceholderPage title="Login" />} />
-        <Route path="/consent" element={<PlaceholderPage title="Consent" />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/cadastro" element={<SignUpPage />} />
+        <Route path="/validate-email" element={<ValidateEmailPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/confirm-email-change" element={<ConfirmEmailChangePage />} />
+        <Route path="/consent" element={<ConsentPage />} />
+        <Route path="/t/:slug/acesso-pendente" element={<PendingAccessPage />} />
+        <Route path="/erro" element={<ErrorPage />} />
         <Route path="/mfa/cadastrar" element={<MfaEnrollPage />} />
         <Route path="/mfa/verificar" element={<MfaVerifyPage />} />
         <Route path="/conta" element={<AccountPage />} />
-        <Route path="/admin/entrar" element={<AdminLoginPage />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<TenantsSection />} />
           <Route path="tenants" element={<TenantsSection />} />
