@@ -34,6 +34,13 @@ export const clientsTables = {
      * pessoa perde o acesso ao app (suspensão, remoção do último grant).
      */
     backchannelLogoutUri: v.optional(v.string()),
+    /**
+     * Também avisa o app (mesmo endpoint) quando os grants da pessoa mudam e ela segue com acesso,
+     * para o app renovar o token na hora. Ligue só depois de o app usar o SDK que renova o token
+     * ao ser recusado (`GateKeyAccessBoundary` com reautenticação); sem isso, o app mostraria
+     * erro até o token velho vencer.
+     */
+    backchannelOnGrantChange: v.optional(v.boolean()),
     signupMode,
     /** Perfil dado a quem se cadastra num client `open`. Sem ele, o acesso fica pendente. */
     defaultProfile: v.optional(v.string()),

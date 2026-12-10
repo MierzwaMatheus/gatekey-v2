@@ -37,6 +37,12 @@ async function readBody(request: Request): Promise<Json> {
   return parsed as Json;
 }
 
+/** Corpo opcional: vazio vale `{}`; se veio, tem de ser um objeto JSON. */
+async function readOptionalBody(request: Request): Promise<Json> {
+  const text = await request.clone().text();
+  return text.trim() === "" ? {} : await readBody(request);
+}
+
 function str(body: Json, key: string, required: true): string;
 function str(body: Json, key: string, required?: false): string | undefined;
 function str(body: Json, key: string, required = false): string | undefined {
@@ -83,6 +89,32 @@ function dimensions(body: Json): { dimension: string; entityId: Id<"entities"> }
   });
 }
 
+type GrantBody = {
+  profile: string;
+  scopes?: string[];
+  modifiers?: string[];
+  dimensions?: { dimension: string; entityId: Id<"entities"> }[];
+};
+
+/** Um grant do corpo: `{profile, scopes?, modifiers?, dimensions?}`. */
+function grantItem(raw: unknown, where: string): GrantBody {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    bad(`Cada item de "${where}" tem de ser um objeto.`);
+  }
+  const item = raw as Json;
+  return {
+    profile: str(item, "profile", true),
+    scopes: strList(item, "scopes"),
+    modifiers: strList(item, "modifiers"),
+    dimensions: dimensions(item),
+  };
+}
+
+function grantList(body: Json): GrantBody[] {
+  if (!Array.isArray(body.grants)) bad('O campo "grants" tem de ser uma lista.');
+  return body.grants.map((g) => grantItem(g, "grants"));
+}
+
 function page(url: URL): { numItems: number; cursor: string | null } {
   const raw = url.searchParams.get("limit");
   let numItems = DEFAULT_LIMIT;
@@ -121,17 +153,6 @@ const entityOut = (e: Doc<"entities">) => ({
   externalId: e.externalId ?? null,
 });
 
-const inviteOut = (i: Omit<Doc<"invites">, "tokenHash">) => ({
-  id: i._id,
-  email: i.email,
-  profile: i.profile,
-  scopes: i.scopes,
-  modifiers: i.modifiers,
-  dimensions: i.dimensions,
-  status: i.status,
-  expiresAt: i.expiresAt,
-});
-
 const grantOut = (g: Doc<"grants">) => ({
   id: g._id,
   profile: g.profile,
@@ -139,6 +160,9 @@ const grantOut = (g: Doc<"grants">) => ({
   modifiers: g.modifiers,
   dimensions: g.dimensions,
 });
+
+/** Origem gravada no audit log das mudanças que vêm por esta API. */
+const ORIGIN = "management_api";
 
 const actorOf = (auth: ManagementAuth) => ({ type: "client" as const, clientId: auth.client._id });
 
@@ -251,7 +275,7 @@ const routes: Route[] = [
     },
   },
 
-  // Convites (só do próprio client)
+  // Convites (só do próprio client): convite do tenant com acesso pendente neste app
   {
     method: "GET",
     pattern: /^invites$/,
@@ -259,12 +283,22 @@ const routes: Route[] = [
     handle: async ({ ctx, auth, url }) => {
       const paginationOpts = page(url);
       const result = await paged(url, () =>
-        ctx.runQuery(internal.invites.listPendingByClient, {
+        ctx.runQuery(internal.management.invites.listPending, {
+          tenantId: auth.tenant._id,
           clientId: auth.client._id,
           paginationOpts,
         }),
       );
-      return list(result.page.map(inviteOut), result);
+      return list(
+        result.page.map(({ id, email, profile, grants, expiresAt }) => ({
+          id,
+          email,
+          profile,
+          grants: grants.map((g) => ({ ...g })),
+          expiresAt,
+        })),
+        result,
+      );
     },
   },
   {
@@ -273,27 +307,19 @@ const routes: Route[] = [
     scope: "invites:write",
     handle: async ({ ctx, auth, request }) => {
       const body = await readBody(request);
-      const expiresInSec = body.expiresInSec;
-      if (expiresInSec !== undefined && typeof expiresInSec !== "number") {
-        bad('O campo "expiresInSec" tem de ser número.');
-      }
-      const email = str(body, "email", true);
-      // O token em claro não sai pela API: o link vai por e-mail para a pessoa convidada.
-      const sent = await ctx.runAction(internal.invites.send, {
+      const result = await ctx.runAction(internal.management.invites.invite, {
         actor: actorOf(auth),
+        auditOrigin: ORIGIN,
+        tenantId: auth.tenant._id,
         clientId: auth.client._id,
-        email,
+        email: str(body, "email", true),
+        name: str(body, "name"),
         profile: str(body, "profile", true),
         scopes: strList(body, "scopes"),
         modifiers: strList(body, "modifiers"),
         dimensions: dimensions(body),
-        expiresInSec,
       });
-      const invite = await ctx.runQuery(internal.management.store.getInvite, {
-        clientId: auth.client._id,
-        id: sent.inviteId,
-      });
-      return apiJson({ data: { ...inviteOut(invite!), emailSent: sent.emailSent } }, 201);
+      return apiJson({ data: result }, 201);
     },
   },
   {
@@ -301,16 +327,19 @@ const routes: Route[] = [
     pattern: new RegExp(`^invites/${ID}$`),
     scope: "invites:write",
     handle: async ({ ctx, auth, params }) => {
-      const invite = await ctx.runQuery(internal.management.store.getInvite, {
+      const invite = await ctx.runQuery(internal.management.invites.getPending, {
+        tenantId: auth.tenant._id,
         clientId: auth.client._id,
         id: params[0]!,
       });
       if (!invite) return notFound("Convite");
-      await ctx.runMutation(internal.invites.revoke, {
+      const status = await ctx.runMutation(internal.management.invites.removeForClient, {
         actor: actorOf(auth),
-        inviteId: invite._id,
+        auditOrigin: ORIGIN,
+        inviteId: invite.id,
+        clientId: auth.client._id,
       });
-      return apiJson({ data: { id: invite._id, status: "revoked" } });
+      return apiJson({ data: { id: invite.id, status } });
     },
   },
 
@@ -348,14 +377,53 @@ const routes: Route[] = [
           paginationOpts,
         }),
       );
+      const suspended = new Set<string>(
+        await ctx.runQuery(internal.management.store.suspendedAmong, {
+          clientId: auth.client._id,
+          userIds: result.page.map((r) => r.userId),
+        }),
+      );
       return list(
         result.page.map((r) => ({
           userId: r.userId,
           email: r.email,
+          suspended: suspended.has(r.userId),
           grants: r.grants.map(grantOut),
         })),
         result,
       );
+    },
+  },
+  {
+    method: "PUT",
+    pattern: new RegExp(`^grants/users/${ID}$`),
+    scope: "grants:write",
+    handle: async ({ ctx, auth, request, params }) => {
+      const userId = await ctx.runQuery(internal.management.store.getTenantUser, {
+        tenantId: auth.tenant._id,
+        id: params[0]!,
+      });
+      if (!userId) return notFound("Usuário");
+      const grants = grantList(await readBody(request));
+      await ctx.runMutation(internal.grants.setForUserClient, {
+        actor: actorOf(auth),
+        auditOrigin: ORIGIN,
+        clientId: auth.client._id,
+        userId,
+        grants,
+      });
+      const row = await ctx.runQuery(internal.management.store.grantsOfUser, {
+        clientId: auth.client._id,
+        userId,
+      });
+      return apiJson({
+        data: {
+          userId,
+          email: row.email,
+          suspended: row.suspended,
+          grants: row.grants.map(grantOut),
+        },
+      });
     },
   },
   {
@@ -399,6 +467,48 @@ const routes: Route[] = [
         grantId: grant._id,
       });
       return apiJson({ data: { id: grant._id, deleted: true } });
+    },
+  },
+
+  // Suspensão por client (só de quem tem ou teve acesso neste client)
+  {
+    method: "POST",
+    pattern: new RegExp(`^users/${ID}/suspend$`),
+    scope: "grants:write",
+    handle: async ({ ctx, auth, request, params }) => {
+      const userId = await ctx.runQuery(internal.management.store.getClientUser, {
+        clientId: auth.client._id,
+        id: params[0]!,
+      });
+      if (!userId) return notFound("Usuário");
+      const body = await readOptionalBody(request);
+      await ctx.runMutation(internal.suspension.suspend, {
+        actor: actorOf(auth),
+        auditOrigin: ORIGIN,
+        clientId: auth.client._id,
+        userId,
+        reason: str(body, "reason"),
+      });
+      return apiJson({ data: { userId, suspended: true } });
+    },
+  },
+  {
+    method: "POST",
+    pattern: new RegExp(`^users/${ID}/reactivate$`),
+    scope: "grants:write",
+    handle: async ({ ctx, auth, params }) => {
+      const userId = await ctx.runQuery(internal.management.store.getClientUser, {
+        clientId: auth.client._id,
+        id: params[0]!,
+      });
+      if (!userId) return notFound("Usuário");
+      await ctx.runMutation(internal.suspension.reactivate, {
+        actor: actorOf(auth),
+        auditOrigin: ORIGIN,
+        clientId: auth.client._id,
+        userId,
+      });
+      return apiJson({ data: { userId, suspended: false } });
     },
   },
 

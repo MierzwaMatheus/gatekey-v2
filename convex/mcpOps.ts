@@ -155,6 +155,7 @@ export const clientsUpdate = internalMutation({
     postLogoutRedirectUris: v.optional(v.array(v.string())),
     webOrigins: v.optional(v.array(v.string())),
     backchannelLogoutUri: v.optional(v.union(v.string(), v.null())),
+    backchannelOnGrantChange: v.optional(v.boolean()),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.union(v.string(), v.null())),
     userPrefsMode: v.optional(userPrefsMode),
@@ -162,6 +163,7 @@ export const clientsUpdate = internalMutation({
     mappers: v.optional(v.array(mapper)),
     branding: v.optional(branding),
     disabled: v.optional(v.boolean()),
+    managementScopes: v.optional(v.array(v.string())),
   },
   handler: async (ctx, { userId, ...args }): Promise<Id<"clients">> => {
     await assertUserIsClientAdmin(ctx, userId, args.clientId);

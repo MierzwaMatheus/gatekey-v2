@@ -454,8 +454,12 @@ app (OIDC Back-Channel Logout 1.0, adaptado) e o app recusa tokens com `gv` meno
 ### Como funciona
 
 1. A pessoa perde o acesso ao app: **suspensão**, remoção do **último** grant (`grants_revoke`,
-   `users_set_app_access` com lista vazia, painel) ou **bloqueio geral** da conta. Mudar de
-   perfil e continuar com acesso **não** dispara aviso (o token velho segue valendo até vencer).
+   `users_set_app_access` com lista vazia, painel) ou **bloqueio geral** da conta. O refresh
+   também é cortado.
+   Mudar de perfil e **continuar com acesso** (conceder outro grant, revogar um de vários,
+   `users_set_app_access` trocando a lista) só avisa nos clients com a opção
+   `backchannelOnGrantChange` ligada (veja "Troca de perfil sem logout" abaixo); fora isso, o
+   token velho segue valendo até vencer.
 2. O GateKey sobe o `gv` dela no app e faz `POST` (`application/x-www-form-urlencoded`) com o
    campo `logout_token` para o `backchannelLogoutUri` do client.
 3. O app grava `{ sub, gv, revokedAt }`. A partir daí, todo access token da pessoa com `gv`
@@ -589,8 +593,9 @@ export default http;
 
 Com o acesso cortado, as queries do app passam a ser recusadas. Sem tratamento, a tela quebra.
 Envolva o app com `GateKeyAccessBoundary` (de `@gatekey/convex/react`), dentro do
-`ConvexProviderWithAuth`: ao ver a recusa, ele força a renovação; ela falha e o app volta à tela
-de entrada com a mensagem do GateKey. Outros erros passam adiante.
+`ConvexProviderWithAuth`: ao ver a recusa, ele força a renovação; no corte total ela falha e o app volta à tela
+de entrada com a mensagem do GateKey; na troca de perfil ela dá certo, o Convex passa a usar o
+token novo e a tela segue. Outros erros passam adiante.
 
 ```tsx
 <ConvexProviderWithAuth client={convex} useAuth={useConvexAuthFromGateKey}>
@@ -600,6 +605,30 @@ de entrada com a mensagem do GateKey. Outros erros passam adiante.
 </ConvexProviderWithAuth>
 ```
 
+### Troca de perfil sem logout (`backchannelOnGrantChange`)
+
+Quando os grants da pessoa num app mudam e ela **continua com acesso** (ex.: perfil `admin` vira
+`blog-editor`), o app só saberia no próximo refresh (até 5 min). Com a opção
+`backchannelOnGrantChange` ligada no client (**Admin > Clients > Avisar também quando o perfil ou
+os acessos mudam**, ou `clients_update` com `backchannelOnGrantChange: true`), o GateKey manda o
+**mesmo** `logout_token`, com o `gv` novo, a cada mudança. Uma chamada de `users_set_app_access`
+(ou do painel) manda um único aviso, mesmo trocando vários grants; quem ainda não tinha nenhum
+grant não recebe (não há token para renovar).
+
+Por que isso não desloga: o app só grava o `gv` (a tabela `gatekeyRevocations` acima) e
+`isTokenRevoked` recusa só `tokenGv < revocation.gv`. O token antigo cai fora; o refresh token
+**não** é revogado (só o corte total faz isso), então o SDK renova e recebe um token com o `gv`
+novo (igual ao do aviso, que passa) e o perfil novo. Não há claim nova: o `logout_token` é igual
+ao de corte; o que separa os dois casos é o refresh, que no corte falha e na troca funciona.
+
+No navegador, `GateKeyAccessBoundary` (versão do `@gatekey/convex` com este recurso) faz: query
+recusada (`Acesso revogado`) → renova à força → **o `fetchAccessToken` do hook muda de
+identidade**, e o `ConvexProviderWithAuth` autentica de novo com o token novo → a tela volta. Sem
+essa troca de identidade o Convex continuaria mandando o token velho até ele vencer e a tela
+ficaria em erro; por isso a opção nasce **desligada**: apps com `@gatekey/convex` 0.2.0
+(Códice, Tucano, MY·SHORT, Antares) funcionam sem mudança, mas só devem ligá-la depois de
+atualizar o SDK. Com a opção desligada, nada muda para eles.
+
 ### Detalhes que valem saber
 
 - A chave é o `gv`, não a hora: aviso repetido ou fora de ordem não faz mal (guarde o maior).
@@ -608,8 +637,9 @@ de entrada com a mensagem do GateKey. Outros erros passam adiante.
   é recusado.
 - As linhas de `gatekeyRevocations` podem ser apagadas depois do TTL do access token (5 min por
   padrão) mais uma folga: tokens mais antigos que isso já venceram.
-- Se o aviso se perder (as 3 tentativas falharam), o token velho vale até vencer, e o refresh
-  continua cortado. O audit log mostra `backchannel.failed` com `final: true`.
+- Se o aviso se perder (as 3 tentativas falharam), o token velho vale até vencer, e (no corte
+  total) o refresh continua cortado; na troca de perfil, o app só vê o perfil novo no próximo
+  refresh. O audit log mostra `backchannel.failed` com `final: true`.
 
 ---
 

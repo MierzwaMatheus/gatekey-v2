@@ -76,6 +76,7 @@ import type * as lib_userEmails from "../lib/userEmails.js";
 import type * as lib_userPrefsRules from "../lib/userPrefsRules.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as management_auth from "../management/auth.js";
+import type * as management_invites from "../management/invites.js";
 import type * as management_response from "../management/response.js";
 import type * as management_router from "../management/router.js";
 import type * as management_store from "../management/store.js";
@@ -200,6 +201,7 @@ declare const fullApi: ApiFromModules<{
   "lib/userPrefsRules": typeof lib_userPrefsRules;
   "lib/validators": typeof lib_validators;
   "management/auth": typeof management_auth;
+  "management/invites": typeof management_invites;
   "management/response": typeof management_response;
   "management/router": typeof management_router;
   "management/store": typeof management_store;

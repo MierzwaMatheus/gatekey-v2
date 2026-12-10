@@ -64,8 +64,8 @@ claude mcp add --transport http gatekey https://<deployment>.convex.site/mcp \
 | Tool | Escopo | Autorização | Descrição |
 |---|---|---|---|
 | `clients_list` | `admin:read` | Admin do tenant | Lista clients do tenant omitindo `secretHash` (expõe `hasSecret`). |
-| `clients_create` | `admin:write` | Admin do tenant | Cria um client OIDC/OAuth. Para `confidential`, retorna `secret` uma única vez. |
-| `clients_update` | `admin:write` | Admin do client | Atualiza nome, `redirectUris`, `postLogoutRedirectUris`, `signupMode`, `defaultProfile`, `userPrefsMode`, `session`, `mappers`, `branding`, `backchannelLogoutUri` (`null` remove; veja [sdk.md](sdk.md), seção 13) ou `disabled`. |
+| `clients_create` | `admin:write` | Admin do tenant | Cria um client OIDC/OAuth. Para `confidential`, retorna `secret` uma única vez. Aceita `managementScopes` opcional (escopos da [Management API](management-api.md) que o app pode pedir; validados). |
+| `clients_update` | `admin:write` | Admin do client | Atualiza nome, `redirectUris`, `postLogoutRedirectUris`, `signupMode`, `defaultProfile`, `userPrefsMode`, `session`, `mappers`, `branding`, `backchannelLogoutUri` (`null` remove), `backchannelOnGrantChange` (avisa também a troca de grants; veja [sdk.md](sdk.md), seção 13), `managementScopes` (substitui a lista; validados) ou `disabled`. |
 | `clients_rotate_secret` | `admin:write` | Admin do client | Rotaciona o secret de um client confidencial, retornando o novo `secret` uma única vez. **Exige `confirm: true`.** |
 
 ### Access Schema
