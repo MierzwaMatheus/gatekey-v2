@@ -1,4 +1,9 @@
 import { cn } from "../lib/utils";
+import {
+  resolveGateKeyLogoSrc,
+  type GateKeyLogoTone,
+  type GateKeyLogoVariant,
+} from "./gatekeyLogos";
 
 export interface LogoProps {
   src?: string;
@@ -6,57 +11,34 @@ export interface LogoProps {
   className?: string;
 }
 
-export function GateKeyLogo({ src, alt = "GateKey", className }: LogoProps) {
-  if (src) {
-    return (
-      <img
-        src={src}
-        alt={alt}
-        className={cn("h-7 w-auto object-contain", className)}
-      />
-    );
-  }
+export interface GateKeyLogoProps extends LogoProps {
+  variant?: GateKeyLogoVariant;
+  tone?: GateKeyLogoTone;
+}
+
+export function GateKeyLogo({
+  src,
+  alt = "GateKey",
+  variant = "symbol",
+  tone = "color",
+  className,
+}: GateKeyLogoProps) {
+  const resolvedSrc = src ?? resolveGateKeyLogoSrc(variant, tone);
 
   return (
-    <svg
-      viewBox="0 0 32 32"
-      fill="none"
-      aria-label={alt}
-      role="img"
-      className={cn("h-7 w-7 shrink-0", className)}
-    >
-      <polygon
-        points="16,2 28,9 28,23 16,30 4,23 4,9"
-        stroke="var(--gk-brand-color, #b670f8)"
-        strokeWidth="2"
-        fill="color-mix(in srgb, var(--gk-brand-color, #b670f8) 12%, transparent)"
-      />
-      <circle
-        cx="16"
-        cy="13"
-        r="3.2"
-        stroke="var(--gk-accent, #bef264)"
-        strokeWidth="2"
-      />
-      <path
-        d="M16 16.5V23M16 20H19.5"
-        stroke="var(--gk-accent, #bef264)"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
+    <img
+      src={resolvedSrc}
+      alt={alt}
+      data-variant={variant}
+      data-tone={variant === "symbol-small" ? undefined : tone}
+      className={cn("h-7 w-auto object-contain", className)}
+    />
   );
 }
 
 export function MmloLogo({ src, alt = "mmlo", className }: LogoProps) {
   if (src) {
-    return (
-      <img
-        src={src}
-        alt={alt}
-        className={cn("h-4 w-auto object-contain", className)}
-      />
-    );
+    return <img src={src} alt={alt} className={cn("h-4 w-auto object-contain", className)} />;
   }
 
   return (
@@ -67,16 +49,14 @@ export function MmloLogo({ src, alt = "mmlo", className }: LogoProps) {
       role="img"
       className={cn("h-4 w-auto shrink-0", className)}
     >
-      <rect
-        x="1"
-        y="3"
-        width="14"
-        height="14"
-        rx="2"
-        stroke="#b670f8"
+      <rect x="1" y="3" width="14" height="14" rx="2" stroke="#b670f8" strokeWidth="1.5" />
+      <path
+        d="M5 13V7L8 10L11 7V13"
+        stroke="#bef264"
         strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <path d="M5 13V7L8 10L11 7V13" stroke="#bef264" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       <text
         x="21"
         y="14"

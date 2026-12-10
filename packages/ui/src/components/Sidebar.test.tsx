@@ -12,7 +12,7 @@ describe("Sidebar", () => {
     { id: "users", label: "Usuários", href: "#users" },
   ];
 
-  it("renderiza logo no topo, avatar do usuário e rodapé 'desenvolvido por' + logo mmlo", () => {
+  it("renderiza lockup-horizontal color no topo, avatar do usuário e rodapé 'desenvolvido por' + logo mmlo", () => {
     const { container } = render(
       <Sidebar
         navItems={navItems}
@@ -20,6 +20,11 @@ describe("Sidebar", () => {
         mmloLogoSrc="/mmlo.svg"
       />,
     );
+
+    const asideLogo = container.querySelector(
+      "aside img[data-variant='lockup-horizontal'][data-tone='color']",
+    );
+    expect(asideLogo).toBeInTheDocument();
 
     expect(screen.getByText("Matheus")).toBeInTheDocument();
     expect(screen.getByText("matheus@mmlo.app")).toBeInTheDocument();
@@ -31,13 +36,7 @@ describe("Sidebar", () => {
 
   it("marca item ativo com aria-current='page' e dispara onNavigate ao clicar", () => {
     const onNavigate = vi.fn();
-    render(
-      <Sidebar
-        navItems={navItems}
-        user={{ name: "Matheus" }}
-        onNavigate={onNavigate}
-      />,
-    );
+    render(<Sidebar navItems={navItems} user={{ name: "Matheus" }} onNavigate={onNavigate} />);
 
     const tenantsLink = screen.getByRole("link", { name: "Tenants" });
     expect(tenantsLink).toHaveAttribute("aria-current", "page");
@@ -50,12 +49,7 @@ describe("Sidebar", () => {
   });
 
   it("permite abrir e fechar o menu mobile pelo botão de toggle", () => {
-    render(
-      <Sidebar
-        navItems={navItems}
-        user={{ name: "Matheus" }}
-      />,
-    );
+    render(<Sidebar navItems={navItems} user={{ name: "Matheus" }} />);
 
     const toggle = screen.getByRole("button", { name: /abrir menu/i });
     expect(toggle).toHaveAttribute("aria-expanded", "false");

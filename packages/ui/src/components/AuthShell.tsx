@@ -35,11 +35,7 @@ export function AuthShell({
       />
 
       <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-6">
-        <TenantBrandSlot
-          tenant={tenant}
-          gateKeyLogoSrc={gateKeyLogoSrc}
-          size="lg"
-        />
+        <TenantBrandSlot tenant={tenant} gateKeyLogoSrc={gateKeyLogoSrc} size="lg" />
 
         <div className="gk-hud w-full rounded-xl border border-white/12 bg-gk-surface/95 p-6 shadow-[0_0_32px_color-mix(in_srgb,var(--gk-brand-color,#b670f8)_12%,transparent)] backdrop-blur-md sm:p-8">
           {title ? (
@@ -47,9 +43,7 @@ export function AuthShell({
               <h1 className="gk-title-comment font-mono text-xl font-bold text-gk-fg-strong">
                 {title}
               </h1>
-              {subtitle ? (
-                <p className="mt-1.5 text-sm text-gk-muted">{subtitle}</p>
-              ) : null}
+              {subtitle ? <p className="mt-1.5 text-sm text-gk-muted">{subtitle}</p> : null}
             </div>
           ) : null}
           {children}

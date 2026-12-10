@@ -9,8 +9,7 @@ export const Avatar = forwardRef<
     size?: "sm" | "md" | "lg";
   }
 >(({ className, size = "md", ...props }, ref) => {
-  const sizeClass =
-    size === "sm" ? "h-8 w-8" : size === "lg" ? "h-16 w-16" : "h-10 w-10";
+  const sizeClass = size === "sm" ? "h-8 w-8" : size === "lg" ? "h-16 w-16" : "h-10 w-10";
 
   return (
     <AvatarPrimitive.Root

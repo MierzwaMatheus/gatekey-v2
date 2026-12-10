@@ -8,9 +8,11 @@ export {
   GateKeyLogo,
   MmloLogo,
   TenantLogo,
+  type GateKeyLogoProps,
   type LogoProps,
   type TenantLogoProps,
 } from "./components/BrandLogo";
+export type { GateKeyLogoTone, GateKeyLogoVariant } from "./components/gatekeyLogos";
 export { Button, buttonVariants, type ButtonProps } from "./components/Button";
 export {
   Card,

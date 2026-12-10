@@ -30,28 +30,20 @@ export function TenantBrandSlot({
   const custom = hasCustomBrand(tenant);
   const brandName = tenant?.name?.trim() || "Tenant";
 
-  const style = tenant?.color
-    ? ({ "--gk-brand-color": tenant.color } as CSSProperties)
-    : undefined;
+  const style = tenant?.color ? ({ "--gk-brand-color": tenant.color } as CSSProperties) : undefined;
 
   if (!custom) {
     return (
       <div
         data-tenant-brand="default"
-        className={cn("inline-flex items-center gap-2.5", className)}
+        className={cn("inline-flex items-center justify-center", className)}
       >
         <GateKeyLogo
           src={gateKeyLogoSrc}
-          className={size === "lg" ? "h-9 w-9" : "h-7 w-7"}
+          variant={size === "lg" ? "lockup-stacked" : "lockup-horizontal"}
+          tone="color"
+          className={size === "lg" ? "h-24 w-auto" : "h-7 w-auto"}
         />
-        <span
-          className={cn(
-            "font-mono font-bold tracking-wider text-gk-fg-strong",
-            size === "lg" ? "text-xl" : "text-base",
-          )}
-        >
-          GateKey
-        </span>
       </div>
     );
   }
@@ -78,7 +70,7 @@ export function TenantBrandSlot({
         </span>
       </div>
       <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-gk-surface/90 px-2.5 py-0.5 text-[11px] font-mono text-gk-muted">
-        <GateKeyLogo src={gateKeyLogoSrc} className="h-3.5 w-3.5" />
+        <GateKeyLogo src={gateKeyLogoSrc} variant="symbol-small" className="h-3.5 w-3.5" />
         <span>protegido por GateKey</span>
       </div>
     </div>

@@ -49,12 +49,12 @@ export function Sidebar({
       <div className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/10 bg-gk-bg/90 px-4 backdrop-blur-md lg:hidden">
         <div className="flex items-center gap-2.5">
           {logo ?? (
-            <div className="flex items-center gap-2">
-              <GateKeyLogo src={gateKeyLogoSrc} className="h-6 w-6" />
-              <span className="font-mono text-sm font-bold tracking-wider text-gk-fg-strong">
-                GateKey
-              </span>
-            </div>
+            <GateKeyLogo
+              src={gateKeyLogoSrc}
+              variant="lockup-horizontal"
+              tone="color"
+              className="h-6 w-auto"
+            />
           )}
         </div>
         <button
@@ -85,20 +85,18 @@ export function Sidebar({
       >
         <div className="flex items-center justify-between px-6 pt-7 pb-3">
           {logo ?? (
-            <div className="flex items-center gap-2.5">
-              <GateKeyLogo src={gateKeyLogoSrc} className="h-7 w-7" />
-              <span className="font-mono text-base font-bold tracking-wider text-gk-fg-strong">
-                GateKey
-              </span>
-            </div>
+            <GateKeyLogo
+              src={gateKeyLogoSrc}
+              variant="lockup-horizontal"
+              tone="color"
+              className="h-7 w-auto"
+            />
           )}
         </div>
 
         <div className="flex flex-col items-center border-b border-white/10 px-6 py-5 text-center">
           <Avatar size="lg" className="mb-3">
-            {user.avatarSrc ? (
-              <AvatarImage src={user.avatarSrc} alt={user.name} />
-            ) : null}
+            {user.avatarSrc ? <AvatarImage src={user.avatarSrc} alt={user.name} /> : null}
             <AvatarFallback>{initial}</AvatarFallback>
           </Avatar>
           <p className="text-base font-bold text-gk-fg-strong">{user.name}</p>
@@ -137,9 +135,7 @@ export function Sidebar({
                     <span
                       className={cn(
                         "shrink-0",
-                        item.active
-                          ? "text-[var(--gk-brand-color,#b670f8)]"
-                          : "text-gk-muted",
+                        item.active ? "text-[var(--gk-brand-color,#b670f8)]" : "text-gk-muted",
                       )}
                     >
                       {item.icon}
@@ -155,9 +151,7 @@ export function Sidebar({
         <div className="border-t border-white/10 px-6 py-4">
           {footerExtra ? <div className="mb-3">{footerExtra}</div> : null}
           <div className="flex items-center justify-between gap-2 text-xs text-gk-muted">
-            <span className="font-mono uppercase tracking-wider">
-              desenvolvido por
-            </span>
+            <span className="font-mono uppercase tracking-wider">desenvolvido por</span>
             <MmloLogo src={mmloLogoSrc} className="h-4 text-gk-fg-strong" />
           </div>
         </div>

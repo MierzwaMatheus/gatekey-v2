@@ -7,16 +7,18 @@ import { TenantBrandSlot } from "./TenantBranding";
 afterEach(cleanup);
 
 describe("BrandLogo", () => {
-  it("renderiza placeholder SVG quando src não é informado", () => {
-    const { container } = render(<GateKeyLogo />);
-    expect(container.querySelector("svg")).toBeInTheDocument();
-    expect(container.querySelector("img")).not.toBeInTheDocument();
+  it("renderiza o SVG real do GateKey por variante e tom", () => {
+    render(<GateKeyLogo variant="lockup-horizontal" tone="color" />);
+    const img = screen.getByRole("img", { name: "GateKey" });
+    expect(img).toHaveAttribute("data-variant", "lockup-horizontal");
+    expect(img).toHaveAttribute("data-tone", "color");
+    expect(img.getAttribute("src")).toBeTruthy();
 
     const { container: mmloContainer } = render(<MmloLogo />);
     expect(mmloContainer.querySelector("svg")).toBeInTheDocument();
   });
 
-  it("renderiza <img> com o src informado", () => {
+  it("renderiza <img> com o src informado quando sobrescrito", () => {
     render(<GateKeyLogo src="/gatekey.svg" alt="GateKey Custom" />);
     const img = screen.getByRole("img", { name: "GateKey Custom" });
     expect(img).toHaveAttribute("src", "/gatekey.svg");
@@ -30,11 +32,13 @@ describe("BrandLogo", () => {
 describe("TenantBrandSlot", () => {
   it("mostra identidade padrão do GateKey sem selo 'protegido por GateKey' quando não há marca própria", () => {
     render(<TenantBrandSlot />);
-    expect(screen.getByText("GateKey")).toBeInTheDocument();
+    const img = screen.getByRole("img", { name: "GateKey" });
+    expect(img).toHaveAttribute("data-variant", "lockup-stacked");
+    expect(img).toHaveAttribute("data-tone", "color");
     expect(screen.queryByText(/protegido por GateKey/i)).not.toBeInTheDocument();
   });
 
-  it("mostra nome, logo e 'protegido por GateKey' quando tenant tem marca própria", () => {
+  it("mostra nome, logo e 'protegido por GateKey' com symbol-small quando tenant tem marca própria", () => {
     const { container } = render(
       <TenantBrandSlot
         tenant={{
@@ -48,6 +52,9 @@ describe("TenantBrandSlot", () => {
     expect(screen.getByText("Tucano")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Tucano" })).toHaveAttribute("src", "/tucano-logo.svg");
     expect(screen.getByText(/protegido por GateKey/i)).toBeInTheDocument();
+
+    const badgeLogo = container.querySelector("img[data-variant='symbol-small']");
+    expect(badgeLogo).toBeInTheDocument();
 
     const slot = container.querySelector("[data-tenant-brand='custom']");
     expect(slot).toHaveStyle({ "--gk-brand-color": "#22D3EE" });

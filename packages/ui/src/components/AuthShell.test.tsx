@@ -6,14 +6,16 @@ import { AuthShell } from "./AuthShell";
 afterEach(cleanup);
 
 describe("AuthShell", () => {
-  it("renderiza logo padrão, título e rodapé discreto 'desenvolvido por'", () => {
+  it("renderiza lockup-stacked color do GateKey, título e rodapé discreto 'desenvolvido por'", () => {
     render(
       <AuthShell title="entrar" mmloLogoSrc="/mmlo.svg">
         <p>formulário</p>
       </AuthShell>,
     );
 
-    expect(screen.getByText("GateKey")).toBeInTheDocument();
+    const logo = screen.getByRole("img", { name: "GateKey" });
+    expect(logo).toHaveAttribute("data-variant", "lockup-stacked");
+    expect(logo).toHaveAttribute("data-tone", "color");
     expect(screen.getByText("entrar")).toBeInTheDocument();
     expect(screen.getByText("formulário")).toBeInTheDocument();
     expect(screen.getByText(/desenvolvido por/i)).toBeInTheDocument();
