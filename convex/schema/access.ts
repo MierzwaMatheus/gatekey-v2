@@ -72,7 +72,8 @@ export const accessTables = {
   })
     .index("by_user_client", ["userId", "clientId"])
     .index("by_client_user", ["clientId", "userId"])
-    .index("by_user", ["userId"]),
+    .index("by_user", ["userId"])
+    .index("by_tenant", ["tenantId"]),
 
   /** Versão dos grants de um usuário num client: claim `gv` do token. */
   grantVersions: defineTable({
@@ -97,7 +98,8 @@ export const accessTables = {
     reason: v.optional(v.string()),
   })
     .index("by_user_client", ["userId", "clientId"])
-    .index("by_client_status", ["clientId", "status"]),
+    .index("by_client_status", ["clientId", "status"])
+    .index("by_tenant", ["tenantId"]),
 
   /**
    * Convites (#6). Ao aceitar: se a conta já existe, só vira grant; se não, a conta

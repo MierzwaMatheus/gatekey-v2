@@ -310,7 +310,7 @@ export const setForUserClient = internalMutation({
       await recordAudit(ctx, {
         actor,
         action: "grant.created",
-        target: { type: "grant", id: added[i] },
+        target: { type: "grant", id: added[i]! },
         tenantId: client.tenantId,
         clientId,
         details: withAuditOrigin({ userId, ...g, gv, source: "set" }, auditOrigin),
