@@ -5,6 +5,12 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { listMyApps, type MyApp } from "./account/apps";
+import {
+  addSuperAdminByEmail,
+  listSuperAdmins,
+  removeSuperAdmin,
+  type SuperAdminRow,
+} from "./superAdmins";
 import { themePreference } from "./schema/userPrefs";
 import { getEffectivePrefs, updatePrefs } from "./userPrefs";
 import { getAccessSchema } from "./accessSchema";
@@ -685,5 +691,31 @@ export const meUpdateProfile = internalMutation({
   },
   handler: async (ctx, { userId, ...patch }) => {
     await updatePrefs(ctx, userId, null, patch);
+  },
+});
+
+// ---- Super admins -----------------------------------------------------------------
+
+export const superAdminsList = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }): Promise<SuperAdminRow[]> => {
+    await assertUserIsSuperAdmin(ctx, userId);
+    return await listSuperAdmins(ctx, userId);
+  },
+});
+
+export const superAdminsAdd = internalMutation({
+  args: { userId: v.id("users"), email: v.string() },
+  handler: async (ctx, { userId, email }): Promise<Id<"users">> => {
+    await assertUserIsSuperAdmin(ctx, userId);
+    return await addSuperAdminByEmail(ctx, userId, email, "mcp");
+  },
+});
+
+export const superAdminsRemove = internalMutation({
+  args: { userId: v.id("users"), targetUserId: v.id("users") },
+  handler: async (ctx, { userId, targetUserId }) => {
+    await assertUserIsSuperAdmin(ctx, userId);
+    await removeSuperAdmin(ctx, userId, targetUserId, "mcp");
   },
 });

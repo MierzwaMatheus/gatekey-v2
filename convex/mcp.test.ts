@@ -102,6 +102,9 @@ describe("Servidor MCP do root", () => {
     const names = (listed.body.result?.tools ?? []).map((t) => t.name);
     expect(names).toEqual(
       expect.arrayContaining([
+        "super_admins_list",
+        "super_admins_add",
+        "super_admins_remove",
         "me_list_apps",
         "me_get_profile",
         "me_update_profile",

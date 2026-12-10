@@ -105,6 +105,46 @@ export const mcp: McpServer = new McpServer(components.mcp, {
       },
     }),
 
+    // ---- Super admins (só super admin) --------------------------------------
+    super_admins_list: tool({
+      description: "Lista os super admins do GateKey (quem administra todos os tenants).",
+      args: {},
+      annotations: { readOnlyHint: true },
+      scope: "admin:read",
+      handler: async (ctx, _args, user) =>
+        await ctx.runQuery(internal.mcpOps.superAdminsList, { userId: user.userId as Id<"users"> }),
+    }),
+
+    super_admins_add: tool({
+      description:
+        "Torna super admin do GateKey a pessoa com este e-mail. Ela precisa já ter conta no GateKey. Exige confirm: true.",
+      args: { email: v.string(), confirm: v.boolean() },
+      scope: "admin:write",
+      handler: async (ctx, { email, confirm }, user) => {
+        requireConfirm(confirm, "tornar alguém super admin do GateKey");
+        const userId = await ctx.runMutation(internal.mcpOps.superAdminsAdd, {
+          userId: user.userId as Id<"users">,
+          email,
+        });
+        return { userId };
+      },
+    }),
+
+    super_admins_remove: tool({
+      description:
+        "Tira o papel de super admin de uma pessoa. O GateKey nunca fica sem super admin. Exige confirm: true.",
+      args: { userId: v.id("users"), confirm: v.boolean() },
+      scope: "admin:write",
+      handler: async (ctx, { userId, confirm }, user) => {
+        requireConfirm(confirm, "tirar um super admin");
+        await ctx.runMutation(internal.mcpOps.superAdminsRemove, {
+          userId: user.userId as Id<"users">,
+          targetUserId: userId,
+        });
+        return { removed: true };
+      },
+    }),
+
     // ---- Tenants ------------------------------------------------------------
     tenants_me: tool({
       description:
