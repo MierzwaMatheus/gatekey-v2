@@ -52,7 +52,7 @@ export const list = query({
         creationTime: item.creationTime,
         lastRefreshedAt: item.lastRefreshedAt,
         authMethod: state?.authMethod ?? "emailPassword",
-        mfaStatus: state?.mfaStatus ?? "not_required",
+        mfaStatus: state?.mfaStatus ?? "pending",
         isCurrent: item.sessionId === session.sessionId,
       };
     });

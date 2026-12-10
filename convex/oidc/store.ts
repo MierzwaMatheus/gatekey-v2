@@ -22,7 +22,7 @@ export const AUTH_REQUEST_TTL_MS = 10 * 60 * 1000; // 10 min
 export const AUTH_CODE_TTL_MS = 60 * 1000; // 60 s
 
 function isMfaBlocked(status: string | undefined): boolean {
-  return status === "pending" || status === "enroll_required";
+  return status !== "verified" && status !== "not_required";
 }
 
 export function parseScopes(scopeStr: string): string[] {
