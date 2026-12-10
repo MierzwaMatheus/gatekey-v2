@@ -22,15 +22,17 @@ const spa = {
   redirectUris: ["https://tucano.mmlo.com.br/callback"],
 };
 
+const conf = { ...spa, type: "confidential" as const, secretHash: "h" };
+
 describe("clients.managementScopes", () => {
   test("nasce sem permissão de gestão e aceita escopos conhecidos", async () => {
     const { t, tenantId } = await setup();
-    const id = await t.mutation(internal.clients.create, { actor: system, tenantId, ...spa });
+    const id = await t.mutation(internal.clients.create, { actor: system, tenantId, ...conf });
     expect((await t.run((ctx) => ctx.db.get("clients", id)))?.managementScopes).toEqual([]);
     const id2 = await t.mutation(internal.clients.create, {
       actor: system,
       tenantId,
-      ...spa,
+      ...conf,
       managementScopes: ["entities:read", "grants:write", "entities:read"],
     });
     expect((await t.run((ctx) => ctx.db.get("clients", id2)))?.managementScopes).toEqual([
@@ -45,7 +47,7 @@ describe("clients.managementScopes", () => {
       t.mutation(internal.clients.create, {
         actor: system,
         tenantId,
-        ...spa,
+        ...conf,
         managementScopes: ["clients:write"],
       }),
     ).rejects.toThrow();
@@ -53,7 +55,7 @@ describe("clients.managementScopes", () => {
 
   test("update troca os escopos e grava no audit log", async () => {
     const { t, tenantId } = await setup();
-    const id = await t.mutation(internal.clients.create, { actor: system, tenantId, ...spa });
+    const id = await t.mutation(internal.clients.create, { actor: system, tenantId, ...conf });
     await t.mutation(internal.clients.update, {
       actor: system,
       clientId: id,
@@ -67,6 +69,18 @@ describe("clients.managementScopes", () => {
         actor: system,
         clientId: id,
         managementScopes: ["access_schema:write"],
+      }),
+    ).rejects.toThrow();
+  });
+
+  test("client público não recebe escopos de gestão", async () => {
+    const { t, tenantId } = await setup();
+    await expect(
+      t.mutation(internal.clients.create, {
+        actor: system,
+        tenantId,
+        ...spa,
+        managementScopes: ["entities:read"],
       }),
     ).rejects.toThrow();
   });

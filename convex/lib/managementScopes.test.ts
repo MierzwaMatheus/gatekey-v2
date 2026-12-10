@@ -1,9 +1,5 @@
 import { describe, expect, test } from "vitest";
-import {
-  MANAGEMENT_SCOPES,
-  assertManagementScopes,
-  resolveTokenScopes,
-} from "./managementScopes";
+import { MANAGEMENT_SCOPES, assertManagementScopes, resolveTokenScopes } from "./managementScopes";
 
 describe("managementScopes", () => {
   test("lista os escopos da Management API", () => {

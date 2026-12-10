@@ -31,6 +31,8 @@ export const clientsTables = {
     /** Sobrescreve os padrões de sessão do tenant (só tokens/refresh). */
     session: v.optional(clientSessionConfig),
     mappers: v.array(mapper),
+    /** Escopos da Management API que este client (confidencial) pode pedir no `client_credentials`. */
+    managementScopes: v.optional(v.array(v.string())),
     branding: v.optional(branding),
     disabled: v.boolean(),
   })

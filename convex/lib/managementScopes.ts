@@ -31,7 +31,7 @@ export function assertManagementScopes(scopes: string[]): void {
  * client pode (`managementScopes`). Sem pedido, leva todos os permitidos. Ordem estável.
  */
 export function resolveTokenScopes(allowed: string[] | undefined, requested: string[]): string[] {
-  const allowedSet = new Set((allowed ?? []).filter(isManagementScope));
+  const allowedSet = new Set<string>((allowed ?? []).filter(isManagementScope));
   const wanted = requested.length === 0 ? [...allowedSet] : requested;
   return [...new Set(wanted.filter((s) => allowedSet.has(s)))].sort();
 }

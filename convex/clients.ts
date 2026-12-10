@@ -6,6 +6,7 @@ import { isExclusiveProfile } from "./lib/accessSchemaRules";
 import { generateClientId } from "./lib/clientIds";
 import { fail } from "./lib/errors";
 import { assertMappers } from "./lib/mappers";
+import { assertManagementScopes } from "./lib/managementScopes";
 import { assertRedirectUris, assertWebOrigins } from "./lib/redirectUris";
 import { resolveSession } from "./lib/session";
 import {
@@ -38,6 +39,7 @@ export const create = internalMutation({
     userPrefsMode: v.optional(userPrefsMode),
     session: v.optional(clientSessionConfig),
     mappers: v.optional(v.array(mapper)),
+    managementScopes: v.optional(v.array(v.string())),
     branding: v.optional(branding),
   },
   handler: async (ctx, args) => {
@@ -68,6 +70,12 @@ export const create = internalMutation({
     const mappers = args.mappers ?? [];
     assertMappers(mappers);
 
+    const managementScopes = [...new Set(args.managementScopes ?? [])];
+    assertManagementScopes(managementScopes);
+    if (managementScopes.length > 0 && args.type !== "confidential") {
+      fail("MANAGEMENT_SCOPES_NOT_ALLOWED", "Só client confidencial usa a Management API.");
+    }
+
     const clientId = await newClientId(ctx);
     const id = await ctx.db.insert("clients", {
       tenantId: args.tenantId,
@@ -83,6 +91,7 @@ export const create = internalMutation({
       userPrefsMode: args.userPrefsMode ?? "shared",
       session: args.session,
       mappers,
+      managementScopes,
       branding: args.branding,
       disabled: false,
     });
@@ -145,6 +154,7 @@ export const update = internalMutation({
     userPrefsMode: v.optional(userPrefsMode),
     session: v.optional(clientSessionConfig),
     mappers: v.optional(v.array(mapper)),
+    managementScopes: v.optional(v.array(v.string())),
     branding: v.optional(branding),
     disabled: v.optional(v.boolean()),
   },
@@ -206,6 +216,14 @@ export const update = internalMutation({
       assertMappers(args.mappers);
       patch.mappers = args.mappers;
     }
+    if (args.managementScopes !== undefined) {
+      const scopes = [...new Set(args.managementScopes)];
+      assertManagementScopes(scopes);
+      if (scopes.length > 0 && client.type !== "confidential") {
+        fail("MANAGEMENT_SCOPES_NOT_ALLOWED", "Só client confidencial usa a Management API.");
+      }
+      patch.managementScopes = scopes;
+    }
     if (args.branding !== undefined) patch.branding = args.branding;
     if (args.disabled !== undefined) patch.disabled = args.disabled;
 
@@ -216,7 +234,10 @@ export const update = internalMutation({
       target: { type: "client", id: client._id },
       tenantId: client.tenantId,
       clientId: client._id,
-      details: { clientId: client.clientId },
+      details: {
+        clientId: client.clientId,
+        ...(patch.managementScopes ? { managementScopes: patch.managementScopes } : {}),
+      },
     });
     return client._id;
   },
