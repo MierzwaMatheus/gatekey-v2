@@ -86,7 +86,14 @@ const oldUsers = new Map(
 const roleAccess = rolesTable
   ? accessFromRoles(
       jsonLines(
-        convex(sourceDir, sourceProd, ["data", rolesTable, "--format", "jsonLines", "--limit", "10000"]),
+        convex(sourceDir, sourceProd, [
+          "data",
+          rolesTable,
+          "--format",
+          "jsonLines",
+          "--limit",
+          "10000",
+        ]),
       ),
     )
   : null;
@@ -107,7 +114,9 @@ for (const acc of accounts) {
   const userProfile = legacy?.profile ?? profile;
   const phc = await luciaScryptToPHC(String(acc.secret));
   if (dryRun) {
-    report.push(`${email}: seria importado como ${userProfile}${legacy?.suspended ? " (suspenso)" : ""}`);
+    report.push(
+      `${email}: seria importado como ${userProfile}${legacy?.suspended ? " (suspenso)" : ""}`,
+    );
     continue;
   }
   const res = JSON.parse(

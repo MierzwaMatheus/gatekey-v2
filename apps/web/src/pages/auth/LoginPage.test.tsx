@@ -313,10 +313,7 @@ describe("LoginPage", () => {
       <MemoryRouter initialEntries={["/login?auth_request=req-3&tenant=mmlo"]}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route
-            path="/erro"
-            element={<ErroRota />}
-          />
+          <Route path="/erro" element={<ErroRota />} />
         </Routes>
       </MemoryRouter>
     );
@@ -326,7 +323,11 @@ describe("LoginPage", () => {
     // O servidor já marcou o pedido como recusado: a consulta reativa devolve null antes da resposta.
     pedidoAtivo = false;
     rerender(arvore());
-    responder({ status: "denied", reason: "NO_GRANT", redirectUrl: "http://app/cb?error=access_denied" });
+    responder({
+      status: "denied",
+      reason: "NO_GRANT",
+      redirectUrl: "http://app/cb?error=access_denied",
+    });
 
     expect(await screen.findByText(/auth_request=req-3/)).toBeInTheDocument();
     // Nunca passa pelo erro genérico de "pedido expirado".
