@@ -21,7 +21,7 @@ describe("AccessSchemaGuideModal", () => {
     );
 
     expect(screen.getByRole("heading", { name: /como funcionam as regras de acesso/i })).toBeInTheDocument();
-    expect(screen.getByText(/entidades/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/entidades/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/dimensões/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/perfis/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/token jwt/i).length).toBeGreaterThan(0);
