@@ -2,6 +2,7 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "allowJs": true,
+    "lib": ["ES2022", "DOM"],
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "noEmit": true,

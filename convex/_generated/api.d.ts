@@ -8,13 +8,34 @@
  * @module
  */
 
+import type * as accessSchema from "../accessSchema.js";
+import type * as audit from "../audit.js";
+import type * as clients from "../clients.js";
 import type * as crons from "../crons.js";
+import type * as entities from "../entities.js";
+import type * as grants from "../grants.js";
 import type * as health from "../health.js";
 import type * as keyring_actions from "../keyring/actions.js";
 import type * as keyring_crypto from "../keyring/crypto.js";
 import type * as keyring_policy from "../keyring/policy.js";
 import type * as keyring_store from "../keyring/store.js";
+import type * as lib_accessSchemaRules from "../lib/accessSchemaRules.js";
+import type * as lib_clientSecret from "../lib/clientSecret.js";
+import type * as lib_errors from "../lib/errors.js";
+import type * as lib_keys from "../lib/keys.js";
+import type * as lib_mappers from "../lib/mappers.js";
+import type * as lib_redirectUris from "../lib/redirectUris.js";
+import type * as lib_session from "../lib/session.js";
+import type * as lib_validators from "../lib/validators.js";
+import type * as schema_access from "../schema/access.js";
+import type * as schema_audit from "../schema/audit.js";
+import type * as schema_clients from "../schema/clients.js";
 import type * as schema_keys from "../schema/keys.js";
+import type * as schema_tenants from "../schema/tenants.js";
+import type * as schema_userProfiles from "../schema/userProfiles.js";
+import type * as schema_usersPlaceholder from "../schema/usersPlaceholder.js";
+import type * as tenants from "../tenants.js";
+import type * as userProfiles from "../userProfiles.js";
 
 import type {
   ApiFromModules,
@@ -23,13 +44,34 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accessSchema: typeof accessSchema;
+  audit: typeof audit;
+  clients: typeof clients;
   crons: typeof crons;
+  entities: typeof entities;
+  grants: typeof grants;
   health: typeof health;
   "keyring/actions": typeof keyring_actions;
   "keyring/crypto": typeof keyring_crypto;
   "keyring/policy": typeof keyring_policy;
   "keyring/store": typeof keyring_store;
+  "lib/accessSchemaRules": typeof lib_accessSchemaRules;
+  "lib/clientSecret": typeof lib_clientSecret;
+  "lib/errors": typeof lib_errors;
+  "lib/keys": typeof lib_keys;
+  "lib/mappers": typeof lib_mappers;
+  "lib/redirectUris": typeof lib_redirectUris;
+  "lib/session": typeof lib_session;
+  "lib/validators": typeof lib_validators;
+  "schema/access": typeof schema_access;
+  "schema/audit": typeof schema_audit;
+  "schema/clients": typeof schema_clients;
   "schema/keys": typeof schema_keys;
+  "schema/tenants": typeof schema_tenants;
+  "schema/userProfiles": typeof schema_userProfiles;
+  "schema/usersPlaceholder": typeof schema_usersPlaceholder;
+  tenants: typeof tenants;
+  userProfiles: typeof userProfiles;
 }>;
 
 /**
