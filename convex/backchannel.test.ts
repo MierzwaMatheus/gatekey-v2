@@ -30,7 +30,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function setup(opts: { uri?: string | null } = {}) {
+async function setup(opts: { uri?: string | null; grantChanges?: boolean } = {}) {
   const h = createOidcTest();
   const { tenantId, clientDocId, clientId } = await createTenantAndClient(h, { slug: "mmlo" });
   const uri = opts.uri === undefined ? URI : opts.uri;
@@ -39,6 +39,7 @@ async function setup(opts: { uri?: string | null } = {}) {
       actor: system,
       clientId: clientDocId,
       backchannelLogoutUri: uri,
+      ...(opts.grantChanges ? { backchannelOnGrantChange: true } : {}),
     });
   }
   await h.root.mutation(internal.entities.createType, {
@@ -327,7 +328,7 @@ describe("back-channel logout: quando dispara", () => {
 
 describe("back-channel: troca de grants que mantém o acesso", () => {
   test("conceder outro grant a quem já tem acesso avisa com o gv novo", async () => {
-    const { t, clientDocId, newUser, grant, sul, norte } = await setup();
+    const { t, clientDocId, newUser, grant, sul, norte } = await setup({ grantChanges: true });
     const bia = await newUser();
     await grant(bia, "gerente", sul);
     await flush(t);
@@ -342,7 +343,7 @@ describe("back-channel: troca de grants que mantém o acesso", () => {
   });
 
   test("revogar um de vários grants avisa com o gv novo", async () => {
-    const { t, clientDocId, newUser, grant, sul, norte } = await setup();
+    const { t, clientDocId, newUser, grant, sul, norte } = await setup({ grantChanges: true });
     const bia = await newUser();
     await grant(bia, "gerente", sul);
     await grant(bia, "gerente", norte);
@@ -359,7 +360,7 @@ describe("back-channel: troca de grants que mantém o acesso", () => {
   });
 
   test("setForUserClient trocando o perfil manda um único aviso com o gv novo", async () => {
-    const { t, clientDocId, ana, sul, norte } = await setup();
+    const { t, clientDocId, ana, sul, norte } = await setup({ grantChanges: true });
     await flush(t);
     calls = [];
     const gv = await t.mutation(internal.grants.setForUserClient, {
@@ -377,7 +378,7 @@ describe("back-channel: troca de grants que mantém o acesso", () => {
   });
 
   test("setForUserClient sem mudança real não avisa", async () => {
-    const { t, clientDocId, ana } = await setup();
+    const { t, clientDocId, ana } = await setup({ grantChanges: true });
     await flush(t);
     calls = [];
     await t.mutation(internal.grants.setForUserClient, {
@@ -388,6 +389,49 @@ describe("back-channel: troca de grants que mantém o acesso", () => {
     });
     await flush(t);
     expect(calls).toHaveLength(0);
+  });
+
+  test("sem a opção ligada no client, trocar grants não avisa (apps com SDK antigo)", async () => {
+    const { t, clientDocId, newUser, grant, sul, norte } = await setup();
+    const bia = await newUser();
+    await grant(bia, "gerente", sul);
+    await grant(bia, "gerente", norte);
+    await t.mutation(internal.grants.setForUserClient, {
+      actor: system,
+      clientId: clientDocId,
+      userId: bia,
+      grants: [{ profile: "member" }],
+    });
+    await flush(t);
+    expect(calls).toHaveLength(0);
+
+    // Perder o acesso continua avisando, com ou sem a opção.
+    await t.mutation(internal.grants.setForUserClient, {
+      actor: system,
+      clientId: clientDocId,
+      userId: bia,
+      grants: [],
+    });
+    await flush(t);
+    expect(calls).toHaveLength(1);
+  });
+
+  test("clients.update liga e desliga a opção", async () => {
+    const { t, clientDocId } = await setup();
+    await t.mutation(internal.clients.update, {
+      actor: system,
+      clientId: clientDocId,
+      backchannelOnGrantChange: true,
+    });
+    const on = await t.run((ctx) => ctx.db.get("clients", clientDocId));
+    expect(on?.backchannelOnGrantChange).toBe(true);
+    await t.mutation(internal.clients.update, {
+      actor: system,
+      clientId: clientDocId,
+      backchannelOnGrantChange: false,
+    });
+    const off = await t.run((ctx) => ctx.db.get("clients", clientDocId));
+    expect(off?.backchannelOnGrantChange).toBe(false);
   });
 });
 
