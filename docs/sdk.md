@@ -206,6 +206,26 @@ O SDK **não faz polling fixo** (`setInterval`). A renovação com refresh token
   - **Alternativa opt-in (`createSessionStorageRefreshStore`)**: para apps que desejam sobreviver a `F5` sem redirecionar ao SSO, o SDK exporta `createSessionStorageRefreshStore()`, que restringe o token à aba atual (`sessionStorage`, descartado ao fechar a aba) e ainda assim nunca usa `localStorage`.
 - **Transação PKCE (`code_verifier`, `state`, `nonce`)**: armazenada temporariamente em `sessionStorage` apenas durante o redirecionamento para `/authorize` e removida imediatamente no callback.
 
+### Entrada silenciosa ao abrir o app (`silentSignIn`)
+
+Sem refresh token na aba (aba nova, navegador reaberto, link aberto de fora), o SDK confere a
+sessão do GateKey sozinho, com `prompt=none`, antes de mostrar a tela de entrada. Com a sessão
+viva, a pessoa entra direto; sem ela (`login_required`), o app mostra a tela de entrada, sem
+mensagem de erro. Uma negação de acesso (suspenso, sem acesso) continua chegando como erro.
+
+- Padrão: ligado. Uma tentativa por aba a cada 60 s, para não entrar em laço.
+- Páginas públicas do app (ex.: o redirecionador de link curto) não devem passar pelo GateKey:
+  passe uma função que diz em quais URLs tentar.
+
+```tsx
+<GateKeyProvider
+  {...config}
+  silentSignIn={(url) => url.pathname === "/" || url.pathname.startsWith("/painel")}
+>
+```
+
+`silentSignIn={false}` desliga e volta ao comportamento antigo (tela de entrada com botão).
+
 ---
 
 ## 9. Preferências, novidades e notificações (`UserMenu`, `NotificationBell`, `WhatsNew`)
