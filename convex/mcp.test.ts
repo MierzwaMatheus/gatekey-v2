@@ -271,6 +271,7 @@ describe("Servidor MCP do root", () => {
             redirectUris: ["https://app.mmlo.app/cb"],
             signupMode: "open",
             backchannelLogoutUri: "https://app.mmlo.app/gatekey/logout",
+            managementScopes: ["grants:read", "invites:write"],
           },
         },
         adminAKey,
@@ -290,16 +291,40 @@ describe("Servidor MCP do root", () => {
     expect(clientsList[0]?.hasSecret).toBe(true);
     expect(clientsList[0]?.secretHash).toBeUndefined();
     expect(clientsList[0]?.backchannelLogoutUri).toBe("https://app.mmlo.app/gatekey/logout");
+    expect(clientsList[0]?.managementScopes).toEqual(["grants:read", "invites:write"]);
 
+    const badScope = await rpc(
+      root,
+      "tools/call",
+      {
+        name: "clients_update",
+        arguments: { clientId: createdClient.id, managementScopes: ["clients:write"] },
+      },
+      adminAKey,
+    );
+    expect(parseToolError(badScope)).toMatch(/INVALID_MANAGEMENT_SCOPE|desconhecido/);
     await rpc(
       root,
       "tools/call",
       {
         name: "clients_update",
-        arguments: { clientId: createdClient.id, backchannelLogoutUri: null },
+        arguments: {
+          clientId: createdClient.id,
+          backchannelLogoutUri: null,
+          managementScopes: ["grants:write"],
+        },
       },
       adminAKey,
     );
+    const afterScopes = parseToolJson(
+      await rpc(
+        root,
+        "tools/call",
+        { name: "clients_list", arguments: { tenantId: tenantA } },
+        adminAKey,
+      ),
+    ) as Array<Record<string, unknown>>;
+    expect(afterScopes[0]?.managementScopes).toEqual(["grants:write"]);
     const afterClear = parseToolJson(
       await rpc(
         root,
