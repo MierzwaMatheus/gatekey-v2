@@ -102,6 +102,7 @@ export const oidcTables = {
   /** Códigos efêmeros de uso único (60s) para troca em POST /t/<slug>/session pelo cookie HttpOnly `gk_sso`. */
   oidcSessionHandoffs: defineTable({
     codeHash: v.string(),
+    browserBindingHash: v.optional(v.string()),
     tenantId: v.id("tenants"),
     ssoSessionId: v.id("oidcSsoSessions"),
     redirectUrl: v.string(),

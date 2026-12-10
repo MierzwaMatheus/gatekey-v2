@@ -132,16 +132,23 @@ describe("OIDC access control (resolveAccess integration)", () => {
     });
     const user = await createVerifiedUser(harness, "revoked@mmlo.app");
     const req1 = await startAuthorize(harness, "mmlo", clientId, "st-1");
+    const browserBinding = "access-control-test-browser-binding-1234";
     const ok = await user.asUser.mutation(api.oidc.authorize.completeAuthorization, {
       requestId: req1,
       approveConsent: true,
+      browserBinding,
     });
     if (ok.status !== "complete") throw new Error("expected complete");
     const code = new URL(ok.redirectUrl).searchParams.get("code")!;
 
     const sessionRes = await harness.root.fetch("/t/mmlo/session", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Origin: "https://auth.mmlo.app",
+        "Sec-Fetch-Site": "same-origin",
+        Cookie: `__Host-gk_handoff=${encodeURIComponent(browserBinding)}`,
+      },
       body: new URLSearchParams({ handoffCode: ok.handoffCode }).toString(),
     });
     const ssoCookie = (sessionRes.headers.get("set-cookie") ?? "").split(";")[0]!;

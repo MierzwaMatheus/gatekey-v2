@@ -5,7 +5,7 @@ import type { ActionCtx } from "../_generated/server";
 import { verifyJwt } from "../keyring/actions";
 import { verifyClientSecret } from "../lib/clientSecret";
 import { buildUserInfoClaims } from "./claims";
-import { getSpaBaseUrl, tenantIssuer } from "./config";
+import { getIssuerBaseUrl, getSpaBaseUrl, tenantIssuer } from "./config";
 import { buildStrictCorsHeaders, isOriginAllowed, resolveClientWebOrigins } from "./cors";
 import {
   SSO_COOKIE_NAME,
@@ -314,18 +314,73 @@ export async function handleLogout(
   );
 }
 
+const HANDOFF_BINDING_COOKIE_HOST = "__Host-gk_handoff";
+const HANDOFF_BINDING_COOKIE_DEV = "gk_handoff";
+
+function isLocalHttpSpa(): boolean {
+  try {
+    const url = new URL(getSpaBaseUrl());
+    return (
+      url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isSameOriginSsoPost(request: Request): boolean {
+  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+  if (secFetchSite && secFetchSite !== "same-origin") {
+    return false;
+  }
+  const origin = request.headers.get("origin")?.trim();
+  if (!origin) return false;
+
+  const allowedOrigins = new Set<string>();
+  try {
+    allowedOrigins.add(new URL(getSpaBaseUrl()).origin);
+  } catch {
+    // ignore invalid config
+  }
+  try {
+    allowedOrigins.add(new URL(getIssuerBaseUrl()).origin);
+  } catch {
+    // ignore invalid config
+  }
+  return allowedOrigins.has(origin);
+}
+
 /**
  * `POST /t/<slug>/session`
- * Recebe apenas `handoffCode` via form POST da SPA, consome-o numa mutation (uso único,
- * vinculado ao tenant e com expiração de 60s), grava o cookie `gk_sso`
- * (`HttpOnly; Secure; SameSite=Lax; Path=/t/<slug>`) e redireciona (303) para o `redirectUrl`
- * registrado no backend.
+ * Recebe `handoffCode` via form POST same-origin da SPA, valida `Origin` / `Sec-Fetch-Site`
+ * e o cookie de vínculo do navegador (`__Host-gk_handoff`), consome o handoff numa mutation
+ * (uso único, 60s), grava o cookie `gk_sso` (`HttpOnly; Secure; SameSite=Lax; Path=/t/<slug>`)
+ * e redireciona (303) para o `redirectUrl` registrado no backend.
  */
 export async function handleCreateSsoSession(
   ctx: ActionCtx,
   slug: string,
   request: Request,
 ): Promise<Response> {
+  if (!isSameOriginSsoPost(request)) {
+    return oauthErrorResponse(
+      "invalid_request",
+      "Origem inválida para criação de sessão SSO.",
+      403,
+    );
+  }
+
+  const hostCookie = readCookie(request, HANDOFF_BINDING_COOKIE_HOST);
+  const devCookie = isLocalHttpSpa() ? readCookie(request, HANDOFF_BINDING_COOKIE_DEV) : null;
+  const browserBinding = (hostCookie ?? devCookie ?? "").trim();
+  if (!browserBinding) {
+    return oauthErrorResponse(
+      "invalid_grant",
+      "Vínculo de navegador ausente ou inválido para a sessão SSO.",
+      401,
+    );
+  }
+
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
   let handoffCode = "";
 
@@ -345,10 +400,14 @@ export async function handleCreateSsoSession(
     return oauthErrorResponse("invalid_grant", "handoffCode é obrigatório.", 401);
   }
 
-  const codeHash = await hashOpaqueToken(handoffCode);
+  const [codeHash, browserBindingHash] = await Promise.all([
+    hashOpaqueToken(handoffCode),
+    hashOpaqueToken(browserBinding),
+  ]);
   const result = await ctx.runMutation(internal.oidc.store.consumeSessionHandoff, {
     slug,
     codeHash,
+    browserBindingHash,
   });
 
   if (result.status === "tenant_not_found") {
@@ -360,14 +419,20 @@ export async function handleCreateSsoSession(
 
   const cookiePath = `/t/${encodeURIComponent(result.tenantSlug)}`;
   const cookieValue = `${SSO_COOKIE_NAME}=${encodeURIComponent(result.ssoToken)}; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath}; Max-Age=${result.maxAge}`;
+  const clearBindingCookie = hostCookie
+    ? `${HANDOFF_BINDING_COOKIE_HOST}=; Path=/; Secure; SameSite=Lax; Max-Age=0`
+    : `${HANDOFF_BINDING_COOKIE_DEV}=; Path=/; SameSite=Lax; Max-Age=0`;
+
+  const headers = new Headers({
+    Location: result.redirectUrl,
+    "Cache-Control": "no-store",
+    Pragma: "no-cache",
+  });
+  headers.append("Set-Cookie", cookieValue);
+  headers.append("Set-Cookie", clearBindingCookie);
 
   return new Response(null, {
     status: 303,
-    headers: {
-      Location: result.redirectUrl,
-      "Set-Cookie": cookieValue,
-      "Cache-Control": "no-store",
-      Pragma: "no-cache",
-    },
+    headers,
   });
 }

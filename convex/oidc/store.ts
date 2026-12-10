@@ -909,8 +909,8 @@ export const purgeExpired = internalMutation({
  * o `redirectUrl` registrado no backend.
  */
 export const consumeSessionHandoff = internalMutation({
-  args: { slug: v.string(), codeHash: v.string() },
-  handler: async (ctx, { slug, codeHash }) => {
+  args: { slug: v.string(), codeHash: v.string(), browserBindingHash: v.string() },
+  handler: async (ctx, { slug, codeHash, browserBindingHash }) => {
     const tenant = await ctx.db
       .query("tenants")
       .withIndex("by_slug", (q) => q.eq("slug", slug))
@@ -926,6 +926,9 @@ export const consumeSessionHandoff = internalMutation({
     if (handoff.tenantId !== tenant._id) return { status: "wrong_tenant" as const };
     if (handoff.usedAt !== undefined) return { status: "already_used" as const };
     if (now >= handoff.expiresAt) return { status: "expired" as const };
+    if (!handoff.browserBindingHash || handoff.browserBindingHash !== browserBindingHash) {
+      return { status: "invalid_binding" as const };
+    }
 
     const sso = await ctx.db.get("oidcSsoSessions", handoff.ssoSessionId);
     if (

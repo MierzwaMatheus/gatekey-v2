@@ -124,8 +124,9 @@ export const completeAuthorization = mutation({
   args: {
     requestId: v.string(),
     approveConsent: v.optional(v.boolean()),
+    browserBinding: v.optional(v.string()),
   },
-  handler: async (ctx, { requestId, approveConsent }) => {
+  handler: async (ctx, { requestId, approveConsent, browserBinding }) => {
     const session = await getAuthSession(ctx);
     if (!session) {
       fail("UNAUTHENTICATED", "É preciso entrar na conta antes de autorizar o aplicativo.");
@@ -294,8 +295,13 @@ export const completeAuthorization = mutation({
     // Emite handoffCode de uso único (60s) para troca por cookie HttpOnly em POST /t/<slug>/session
     const handoffCode = generateOpaqueToken(32);
     const handoffCodeHash = await hashOpaqueToken(handoffCode);
+    const normalizedBinding = browserBinding?.trim();
+    const browserBindingHash = normalizedBinding
+      ? await hashOpaqueToken(normalizedBinding)
+      : undefined;
     await ctx.db.insert("oidcSessionHandoffs", {
       codeHash: handoffCodeHash,
+      ...(browserBindingHash ? { browserBindingHash } : {}),
       tenantId: tenant._id,
       ssoSessionId,
       redirectUrl,
