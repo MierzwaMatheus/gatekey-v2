@@ -12,6 +12,7 @@ import type * as accessSchema from "../accessSchema.js";
 import type * as audit from "../audit.js";
 import type * as clients from "../clients.js";
 import type * as entities from "../entities.js";
+import type * as grants from "../grants.js";
 import type * as health from "../health.js";
 import type * as lib_accessSchemaRules from "../lib/accessSchemaRules.js";
 import type * as lib_clientSecret from "../lib/clientSecret.js";
@@ -40,6 +41,7 @@ declare const fullApi: ApiFromModules<{
   audit: typeof audit;
   clients: typeof clients;
   entities: typeof entities;
+  grants: typeof grants;
   health: typeof health;
   "lib/accessSchemaRules": typeof lib_accessSchemaRules;
   "lib/clientSecret": typeof lib_clientSecret;
