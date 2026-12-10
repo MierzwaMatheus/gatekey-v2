@@ -104,6 +104,15 @@ describe("admin/users", () => {
     expect(rows.find((r) => r.email === "ana@mmlo.app")?.apps).toBe(1);
   });
 
+  test("mostra o nome que a pessoa escolheu em Minha conta", async () => {
+    const { t, admin, ana, tenantId } = await setup();
+    await t.withIdentity(ana.identity).mutation(api.account.prefs.update, { name: "Ana Souza" });
+    const rows = await t.withIdentity(admin.identity).query(api.admin.users.listByTenant, {
+      tenantId,
+    });
+    expect(rows.find((r) => r.email === "ana@mmlo.app")?.name).toBe("Ana Souza");
+  });
+
   test("painel do usuário traz todos os apps do tenant com schema e grants", async () => {
     const { t, admin, ana, tenantId } = await setup();
     const view = await t.withIdentity(admin.identity).query(api.admin.users.overview, {
