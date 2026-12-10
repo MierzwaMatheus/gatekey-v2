@@ -40,7 +40,12 @@ describe("entities.createType", () => {
   test("recusa key fora do formato", async () => {
     const { t, tenantId } = await setup();
     await expect(
-      t.mutation(internal.entities.createType, { actor: system, tenantId, key: "Loja X", name: "x" }),
+      t.mutation(internal.entities.createType, {
+        actor: system,
+        tenantId,
+        key: "Loja X",
+        name: "x",
+      }),
     ).rejects.toThrow(/INVALID_KEY/);
   });
 });
@@ -79,7 +84,11 @@ describe("entities.create", () => {
 
   test("recusa pai de outro tenant", async () => {
     const { t, tenantId } = await setup();
-    const other = await t.mutation(internal.tenants.create, { actor: system, slug: "b", name: "b" });
+    const other = await t.mutation(internal.tenants.create, {
+      actor: system,
+      slug: "b",
+      name: "b",
+    });
     for (const tid of [tenantId, other]) {
       await t.mutation(internal.entities.createType, {
         actor: system,
@@ -107,7 +116,12 @@ describe("entities.create", () => {
 
   test("externalId é único por tenant e tipo", async () => {
     const { t, tenantId } = await setup();
-    await t.mutation(internal.entities.createType, { actor: system, tenantId, key: "loja", name: "L" });
+    await t.mutation(internal.entities.createType, {
+      actor: system,
+      tenantId,
+      key: "loja",
+      name: "L",
+    });
     const args = { actor: system, tenantId, type: "loja", name: "x", externalId: "L1" };
     await t.mutation(internal.entities.create, args);
     await expect(t.mutation(internal.entities.create, args)).rejects.toThrow(/EXTERNAL_ID_TAKEN/);
@@ -115,7 +129,12 @@ describe("entities.create", () => {
 
   test("registra no audit log", async () => {
     const { t, tenantId } = await setup();
-    await t.mutation(internal.entities.createType, { actor: system, tenantId, key: "loja", name: "L" });
+    await t.mutation(internal.entities.createType, {
+      actor: system,
+      tenantId,
+      key: "loja",
+      name: "L",
+    });
     const id = await t.mutation(internal.entities.create, {
       actor: system,
       tenantId,
