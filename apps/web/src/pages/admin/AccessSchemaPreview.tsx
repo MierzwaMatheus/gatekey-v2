@@ -155,7 +155,7 @@ function PreviewDimensionGroup({
           id={id}
           value={selectedIds[0] ?? ""}
           onChange={(e) => onChange(e.target.value ? [e.target.value] : [])}
-          className="h-9 rounded-md border border-white/15 bg-gk-surface px-2.5 text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
+          className="h-9 w-full min-w-0 rounded-md border border-white/15 bg-gk-surface px-2.5 text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
         >
           <option value="">Selecione...</option>
           {entities.map((ent) => (
@@ -350,7 +350,7 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
   }
 
   return (
-    <HudPanel className="grid gap-4 p-4 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
+    <HudPanel className="grid min-w-0 gap-4 overflow-x-hidden p-4 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
       {uniqueEntityTypes.map((entityType) => (
         <EntityTypeCollector
           key={entityType}
@@ -408,14 +408,14 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
           Token JWT.
         </div>
       ) : tab === "grant" ? (
-        <div className="grid gap-3 rounded-lg border border-white/10 bg-black/25 p-3">
-          <div className="grid gap-1.5">
+        <div className="grid min-w-0 gap-3 rounded-lg border border-white/10 bg-black/25 p-3">
+          <div className="grid min-w-0 gap-1.5">
             <Label htmlFor="preview-profile-select">Perfil (simulação)</Label>
             <select
               id="preview-profile-select"
               value={activeProfileKey}
               onChange={(e) => handleProfileChange(e.target.value)}
-              className="h-9 rounded-md border border-white/15 bg-gk-surface px-2.5 text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
+              className="h-9 w-full min-w-0 rounded-md border border-white/15 bg-gk-surface px-2.5 text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
             >
               {draft.profiles.map((p, idx) => (
                 <option key={`${p.key}-${idx}`} value={p.key}>
@@ -540,7 +540,7 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
           ) : null}
         </div>
       ) : (
-        <div className="grid gap-2">
+        <div className="grid min-w-0 gap-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] text-gk-muted">
               {mappers && mappers.length > 0
@@ -558,7 +558,7 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
           </div>
           <pre
             data-testid="jwt-preview-json"
-            className="max-h-80 overflow-auto rounded-lg border border-white/10 bg-black/50 p-3 font-mono text-[11px] leading-relaxed text-emerald-200"
+            className="max-h-80 min-w-0 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-lg border border-white/10 bg-black/50 p-3 font-mono text-[11px] leading-relaxed text-emerald-200"
           >
             {jwtJson}
           </pre>
