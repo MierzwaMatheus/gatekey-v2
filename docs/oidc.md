@@ -9,6 +9,7 @@ Cada tenant tem um issuer próprio sob `<ISSUER_BASE_URL>/t/<slug>` (padrão `ht
 | Discovery | `GET` | `/t/<slug>/.well-known/openid-configuration` |
 | JWKS | `GET` | `/t/<slug>/jwks` |
 | Authorize | `GET` | `/t/<slug>/authorize` |
+| Session (cookie SSO) | `POST` | `/t/<slug>/session` |
 | Token | `POST` | `/t/<slug>/token` |
 | UserInfo | `GET` / `POST` | `/t/<slug>/userinfo` |
 | Logout (RP-initiated) | `GET` / `POST` | `/t/<slug>/logout` |
@@ -46,7 +47,7 @@ Defina `ISSUER_BASE_URL=https://auth.mmlo.app` e `SITE_URL=https://auth.mmlo.app
      &state=<state>
      &nonce=<nonce>
    ```
-3. Se não houver sessão SSO válida (ou faltar MFA/consentimento), o GateKey redireciona para `/login` ou `/consent` na SPA da central. Ao concluir, o GateKey aplica `resolveAccess` (`pending` → `/t/<slug>/acesso-pendente`, `denied` → `error=access_denied`) e, se permitido, redireciona o navegador para `redirect_uri?code=...&state=...`.
+3. Se não houver sessão SSO válida (ou faltar MFA/consentimento), o GateKey redireciona para `/login` ou `/consent` na SPA da central. Ao concluir, o GateKey aplica `resolveAccess` (`pending` → `/t/<slug>/acesso-pendente`, `denied` → `error=access_denied`) e, se permitido, emite um `handoffCode` de uso único (60 s, vinculado ao tenant e ao `redirect_uri` exato). A SPA envia apenas `handoffCode` por form `POST /t/<slug>/session`, que consome o código no servidor, grava o cookie `gk_sso` (`HttpOnly; Secure; SameSite=Lax; Path=/t/<slug>`) e redireciona (`303`) para `redirect_uri?code=...&state=...`. O `ssoToken` nunca passa pela SPA.
    - `redirect_uri` e `post_logout_redirect_uri` aceitam comparação exata ou curinga apenas no fim do path (`https://app.mmlo.app/*`, mesmo esquema, host e porta exatos).
    - Configure `webOrigins` no client (origens exatas e/ou `"+"` para derivar das `redirectUris`) para liberar CORS em `/token`, `/userinfo`, `/revoke` e `/logout`.
 4. No callback, valide `state` e troque o `code` (uso único, 60 s) via `POST /t/<slug>/token` (`application/x-www-form-urlencoded`):
