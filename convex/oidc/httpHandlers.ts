@@ -5,7 +5,12 @@ import { handleManagementRequest } from "../management/router";
 import { buildStrictCorsHeaders } from "./cors";
 import { matchRedirectUri } from "./redirect";
 import { parseScopes } from "./store";
-import { handleLogout, handleRevoke, handleUserInfo } from "./sessionHandlers";
+import {
+  handleCreateSsoSession,
+  handleLogout,
+  handleRevoke,
+  handleUserInfo,
+} from "./sessionHandlers";
 import { handleToken } from "./tokenHandler";
 import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
 
@@ -338,6 +343,9 @@ export async function dispatchOidcRequest(ctx: ActionCtx, request: Request): Pro
   }
   if ((method === "GET" || method === "POST") && subpath === "logout") {
     return await handleLogout(ctx, slug, request);
+  }
+  if (method === "POST" && subpath === "session") {
+    return await handleCreateSsoSession(ctx, slug, request);
   }
 
   return oauthErrorResponse("invalid_request", `Endpoint OIDC não encontrado: /${subpath}`, 404);

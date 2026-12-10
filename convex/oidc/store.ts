@@ -13,6 +13,7 @@ import { resolveSession } from "../lib/session";
 import { getPrimaryEmail } from "../lib/userEmails";
 import type { TokenUserContext } from "./claims";
 import { isOriginAllowed, resolveClientWebOrigins } from "./cors";
+import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
 
 export const AUTH_REQUEST_TTL_MS = 10 * 60 * 1000; // 10 min
 export const AUTH_CODE_TTL_MS = 60 * 1000; // 60 s
@@ -836,10 +837,17 @@ export const purgeExpired = internalMutation({
       .take(size);
     for (const row of expiredTokens) await ctx.db.delete("oidcRefreshTokens", row._id);
 
+    const expiredHandoffs = await ctx.db
+      .query("oidcSessionHandoffs")
+      .withIndex("by_expiresAt", (q) => q.lt("expiresAt", now))
+      .take(size);
+    for (const row of expiredHandoffs) await ctx.db.delete("oidcSessionHandoffs", row._id);
+
     if (
       expiredRequests.length === size ||
       expiredCodes.length === size ||
-      expiredTokens.length === size
+      expiredTokens.length === size ||
+      expiredHandoffs.length === size
     ) {
       await ctx.scheduler.runAfter(0, internal.oidc.store.purgeExpired, { batchSize });
     }
@@ -848,6 +856,60 @@ export const purgeExpired = internalMutation({
       authRequests: expiredRequests.length,
       authCodes: expiredCodes.length,
       refreshTokens: expiredTokens.length,
+    };
+  },
+});
+
+/**
+ * Consome um `handoffCode` de uso único (60s) em `POST /t/<slug>/session`,
+ * vinculando ao tenant do slug, emitindo o `ssoToken` no servidor e devolvendo
+ * o `redirectUrl` registrado no backend.
+ */
+export const consumeSessionHandoff = internalMutation({
+  args: { slug: v.string(), codeHash: v.string() },
+  handler: async (ctx, { slug, codeHash }) => {
+    const tenant = await ctx.db
+      .query("tenants")
+      .withIndex("by_slug", (q) => q.eq("slug", slug))
+      .unique();
+    if (!tenant) return { status: "tenant_not_found" as const };
+
+    const now = Date.now();
+    const handoff = await ctx.db
+      .query("oidcSessionHandoffs")
+      .withIndex("by_codeHash", (q) => q.eq("codeHash", codeHash))
+      .unique();
+    if (!handoff) return { status: "invalid_code" as const };
+    if (handoff.tenantId !== tenant._id) return { status: "wrong_tenant" as const };
+    if (handoff.usedAt !== undefined) return { status: "already_used" as const };
+    if (now >= handoff.expiresAt) return { status: "expired" as const };
+
+    const sso = await ctx.db.get("oidcSsoSessions", handoff.ssoSessionId);
+    if (
+      !sso ||
+      sso.revokedAt !== undefined ||
+      now >= sso.idleExpiresAt ||
+      now >= sso.absoluteExpiresAt
+    ) {
+      return { status: "invalid_sso" as const };
+    }
+
+    await ctx.db.patch("oidcSessionHandoffs", handoff._id, { usedAt: now });
+
+    const ssoToken = generateOpaqueToken(32);
+    const ssoTokenHash = await hashOpaqueToken(ssoToken);
+    await ctx.db.patch("oidcSsoSessions", sso._id, {
+      tokenHash: ssoTokenHash,
+      lastActiveAt: now,
+    });
+
+    const maxAge = Math.max(0, Math.floor((sso.idleExpiresAt - now) / 1000));
+    return {
+      status: "ok" as const,
+      tenantSlug: tenant.slug,
+      ssoToken,
+      redirectUrl: handoff.redirectUrl,
+      maxAge,
     };
   },
 });

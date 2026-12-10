@@ -103,3 +103,75 @@ export async function registerPasskeyWithBrowser(
     clientExtensionResults: {},
   };
 }
+
+export type PasskeyRequestOptionsJSON = {
+  challenge: string;
+  timeout?: number;
+  rpId?: string;
+  allowCredentials?: Array<{ id: string; type: "public-key"; transports?: string[] }>;
+  userVerification?: "required" | "preferred" | "discouraged";
+};
+
+export type PasskeyAuthenticationResponseJSON = {
+  id: string;
+  rawId: string;
+  response: {
+    clientDataJSON: string;
+    authenticatorData: string;
+    signature: string;
+    userHandle?: string;
+  };
+  clientExtensionResults: Record<string, never>;
+  type: "public-key";
+};
+
+export async function authenticatePasskeyWithBrowser(
+  options: PasskeyRequestOptionsJSON,
+): Promise<PasskeyAuthenticationResponseJSON> {
+  if (typeof navigator === "undefined" || !navigator.credentials?.get) {
+    throw new Error("Este navegador não suporta login com passkeys (WebAuthn).");
+  }
+
+  const publicKey: PublicKeyCredentialRequestOptions = {
+    challenge: base64UrlToBuffer(options.challenge),
+    ...(options.timeout !== undefined ? { timeout: options.timeout } : {}),
+    ...(options.rpId !== undefined ? { rpId: options.rpId } : {}),
+    ...(options.allowCredentials
+      ? {
+          allowCredentials: options.allowCredentials.map((cred) => ({
+            id: base64UrlToBuffer(cred.id),
+            type: cred.type,
+            ...(cred.transports ? { transports: cred.transports as AuthenticatorTransport[] } : {}),
+          })),
+        }
+      : {}),
+    ...(options.userVerification !== undefined
+      ? { userVerification: options.userVerification }
+      : {}),
+  };
+
+  const credential = (await navigator.credentials.get({
+    publicKey,
+  })) as PublicKeyCredential | null;
+
+  if (!credential) {
+    throw new Error("Autenticação com passkey cancelada.");
+  }
+
+  const assertionResponse = credential.response as AuthenticatorAssertionResponse;
+
+  return {
+    id: credential.id,
+    rawId: bufferToBase64Url(credential.rawId),
+    type: "public-key",
+    response: {
+      clientDataJSON: bufferToBase64Url(assertionResponse.clientDataJSON),
+      authenticatorData: bufferToBase64Url(assertionResponse.authenticatorData),
+      signature: bufferToBase64Url(assertionResponse.signature),
+      ...(assertionResponse.userHandle
+        ? { userHandle: bufferToBase64Url(assertionResponse.userHandle) }
+        : {}),
+    },
+    clientExtensionResults: {},
+  };
+}

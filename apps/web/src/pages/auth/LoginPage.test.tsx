@@ -1,0 +1,266 @@
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { getFunctionName, type FunctionReference } from "convex/server";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LoginPage } from "./LoginPage";
+
+let authState = { isAuthenticated: false, isLoading: false };
+let queryResolver: (name: string, args: unknown) => unknown = () => undefined;
+
+const mockSignIn = vi.fn();
+const mockSetSession = vi.fn();
+const mockCompleteAuthorization = vi.fn();
+const mockStartPasskeySignIn = vi.fn();
+const mockFinishPasskeySignIn = vi.fn();
+const mockAuthenticatePasskeyWithBrowser = vi.fn();
+const mockSubmitSsoSessionForm = vi.fn();
+
+vi.mock("convex/react", () => ({
+  useConvexAuth: () => authState,
+  useQuery: (ref: FunctionReference<"query">, args: unknown) => {
+    if (args === "skip") return undefined;
+    return queryResolver(getFunctionName(ref), args);
+  },
+  useMutation: (ref: FunctionReference<"mutation">) => {
+    const name = getFunctionName(ref);
+    if (name === "oidc/authorize:completeAuthorization") return mockCompleteAuthorization;
+    if (name === "auth:startPasskeySignIn") return mockStartPasskeySignIn;
+    if (name === "auth:finishPasskeySignIn") return mockFinishPasskeySignIn;
+    return vi.fn();
+  },
+}));
+
+vi.mock("@convex-dev/auth/react", () => ({
+  useAuthActions: () => ({
+    setSession: mockSetSession,
+    signOut: vi.fn(),
+  }),
+}));
+
+vi.mock("@convex-dev/auth/methods/email-password/react", () => ({
+  useSignInWithEmailPassword: () => ({
+    signIn: mockSignIn,
+    pending: false,
+  }),
+}));
+
+vi.mock("../../lib/webauthn", () => ({
+  authenticatePasskeyWithBrowser: (...args: unknown[]) =>
+    mockAuthenticatePasskeyWithBrowser(...args),
+}));
+
+vi.mock("../../lib/oidcFlow", async () => {
+  const actual = await vi.importActual<typeof import("../../lib/oidcFlow")>("../../lib/oidcFlow");
+  return {
+    ...actual,
+    submitSsoSessionForm: (...args: unknown[]) => mockSubmitSsoSessionForm(...args),
+  };
+});
+
+beforeEach(() => {
+  authState = { isAuthenticated: false, isLoading: false };
+  queryResolver = () => undefined;
+});
+
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  vi.clearAllMocks();
+});
+
+describe("LoginPage", () => {
+  it("autentica com e-mail e senha sem OIDC e exibe links para cadastro e esqueci a senha", async () => {
+    mockSignIn.mockResolvedValueOnce({ status: "complete" });
+
+    render(
+      <MemoryRouter initialEntries={["/login"]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/admin" element={<div>Painel Admin</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("link", { name: /esqueci a senha/i })).toHaveAttribute(
+      "href",
+      "/reset-password",
+    );
+    expect(screen.getByRole("link", { name: /criar conta/i })).toHaveAttribute("href", "/cadastro");
+
+    fireEvent.change(screen.getByLabelText(/e-mail/i), {
+      target: { value: "admin@mmlo.app" },
+    });
+    fireEvent.change(screen.getByLabelText(/senha/i), {
+      target: { value: "segredo-123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^entrar$/i }));
+
+    await waitFor(() => {
+      expect(mockSignIn).toHaveBeenCalledWith({
+        email: "admin@mmlo.app",
+        password: "segredo-123",
+      });
+    });
+  });
+
+  it("autentica com passkey e chama setSession com os tokens retornados", async () => {
+    mockStartPasskeySignIn.mockResolvedValueOnce({
+      success: true,
+      options: { challenge: "abc", rpId: "localhost" },
+    });
+    mockAuthenticatePasskeyWithBrowser.mockResolvedValueOnce({
+      id: "cred-1",
+      rawId: "cred-1",
+      type: "public-key",
+      response: { clientDataJSON: "c", authenticatorData: "a", signature: "s" },
+      clientExtensionResults: {},
+    });
+    mockFinishPasskeySignIn.mockResolvedValueOnce({
+      status: "complete",
+      tokens: { token: "jwt-1", refreshToken: "ref-1" },
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/login"]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /entrar com passkey/i }));
+
+    await waitFor(() => {
+      expect(mockStartPasskeySignIn).toHaveBeenCalledWith({});
+      expect(mockAuthenticatePasskeyWithBrowser).toHaveBeenCalled();
+      expect(mockFinishPasskeySignIn).toHaveBeenCalled();
+      expect(mockSetSession).toHaveBeenCalledWith({ token: "jwt-1", refreshToken: "ref-1" });
+    });
+  });
+
+  it("redireciona para /mfa/verificar quando sessão autenticada exige MFA", async () => {
+    authState = { isAuthenticated: true, isLoading: false };
+    queryResolver = (name) => {
+      if (name === "auth:getCurrentSession") {
+        return {
+          sessionId: "s1",
+          userId: "u1",
+          email: "user@mmlo.app",
+          authMethod: "emailPassword",
+          mfaStatus: "pending",
+          mfaPending: true,
+        };
+      }
+      return undefined;
+    };
+
+    render(
+      <MemoryRouter initialEntries={["/login?auth_request=req-1&tenant=tucano"]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/mfa/verificar" element={<div>Verificar MFA</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Verificar MFA")).toBeInTheDocument();
+  });
+
+  it("conclui fluxo OIDC após login e envia form POST para /t/<slug>/session", async () => {
+    authState = { isAuthenticated: true, isLoading: false };
+    queryResolver = (name) => {
+      if (name === "auth:getCurrentSession") {
+        return {
+          sessionId: "s1",
+          userId: "u1",
+          email: "user@mmlo.app",
+          authMethod: "emailPasskey",
+          mfaStatus: "not_required",
+          mfaPending: false,
+        };
+      }
+      if (name === "oidc/authorize:getAuthRequest") {
+        return {
+          requestId: "req-1",
+          tenantSlug: "tucano",
+          tenantName: "Tucano",
+          clientId: "gk_1",
+          clientName: "Tucano Web",
+          branding: { name: "Tucano", color: "#22D3EE", isCustomBrand: true },
+          scopes: ["openid"],
+          isAuthenticated: true,
+          mfaPending: false,
+          consentGranted: true,
+        };
+      }
+      return undefined;
+    };
+    mockCompleteAuthorization.mockResolvedValueOnce({
+      status: "complete",
+      redirectUrl: "https://tucano.mmlo.app/callback?code=c1&state=s1",
+      handoffCode: "handoff-tok-123",
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/login?auth_request=req-1&tenant=tucano"]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(mockCompleteAuthorization).toHaveBeenCalledWith({
+        requestId: "req-1",
+        approveConsent: false,
+      });
+      expect(mockSubmitSsoSessionForm).toHaveBeenCalledWith("tucano", "handoff-tok-123");
+    });
+  });
+
+  it("redireciona para /consent quando completeAuthorization retorna consent_required", async () => {
+    authState = { isAuthenticated: true, isLoading: false };
+    queryResolver = (name) => {
+      if (name === "auth:getCurrentSession") {
+        return {
+          sessionId: "s1",
+          userId: "u1",
+          email: "user@mmlo.app",
+          authMethod: "emailPassword",
+          mfaStatus: "verified",
+          mfaPending: false,
+        };
+      }
+      if (name === "oidc/authorize:getAuthRequest") {
+        return {
+          requestId: "req-2",
+          tenantSlug: "mmlo",
+          tenantName: "MMLO",
+          clientId: "gk_2",
+          clientName: "MY·SHORT",
+          scopes: ["openid", "profile"],
+          isAuthenticated: true,
+          mfaPending: false,
+          consentGranted: false,
+        };
+      }
+      return undefined;
+    };
+    mockCompleteAuthorization.mockResolvedValueOnce({
+      status: "consent_required",
+      requestId: "req-2",
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/login?auth_request=req-2&tenant=mmlo"]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/consent" element={<div>Tela Consentimento</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Tela Consentimento")).toBeInTheDocument();
+  });
+});

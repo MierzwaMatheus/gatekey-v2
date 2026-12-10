@@ -31,6 +31,14 @@ async function loginAndGetTokens(
   if (completed.status !== "complete") throw new Error("expected complete");
   const code = new URL(completed.redirectUrl).searchParams.get("code")!;
 
+  const sessionRes = await harness.root.fetch(`/t/${opts.slug}/session`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ handoffCode: completed.handoffCode }).toString(),
+  });
+  const ssoCookie = (sessionRes.headers.get("set-cookie") ?? "").split(";")[0]!;
+  const ssoToken = decodeURIComponent(ssoCookie.slice("gk_sso=".length));
+
   const tokenRes = await harness.root.fetch(`/t/${opts.slug}/token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -43,7 +51,7 @@ async function loginAndGetTokens(
     }).toString(),
   });
   const tokens = await tokenRes.json();
-  return { user, tokens, ssoToken: completed.ssoToken };
+  return { user, tokens, ssoToken };
 }
 
 describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {

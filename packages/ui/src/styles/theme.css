@@ -66,8 +66,10 @@
 }
 
 /* Molduras HUD: cantos de mira neon (inspirado no tema cyberpunk do Rubrica) */
-.gk-hud {
-  position: relative;
+@layer components {
+  .gk-hud {
+    position: relative;
+  }
 }
 
 .gk-hud::before,

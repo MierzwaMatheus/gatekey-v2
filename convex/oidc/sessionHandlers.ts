@@ -300,7 +300,7 @@ export async function handleLogout(
     hintUserId,
   });
 
-  const clearCookie = `${SSO_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+  const clearCookie = `${SSO_COOKIE_NAME}=; Path=/t/${encodeURIComponent(tenant.slug)}; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 
   if (postLogoutRedirectUri) {
     const target = new URL(postLogoutRedirectUri);
@@ -312,4 +312,62 @@ export async function handleLogout(
     `${getSpaBaseUrl()}/login?logged_out=1&tenant=${encodeURIComponent(tenant.slug)}`,
     { ...corsHeaders, "Set-Cookie": clearCookie },
   );
+}
+
+/**
+ * `POST /t/<slug>/session`
+ * Recebe apenas `handoffCode` via form POST da SPA, consome-o numa mutation (uso único,
+ * vinculado ao tenant e com expiração de 60s), grava o cookie `gk_sso`
+ * (`HttpOnly; Secure; SameSite=Lax; Path=/t/<slug>`) e redireciona (303) para o `redirectUrl`
+ * registrado no backend.
+ */
+export async function handleCreateSsoSession(
+  ctx: ActionCtx,
+  slug: string,
+  request: Request,
+): Promise<Response> {
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  let handoffCode = "";
+
+  if (contentType.includes("application/json")) {
+    try {
+      const body = (await request.json()) as { handoffCode?: unknown };
+      if (typeof body.handoffCode === "string") handoffCode = body.handoffCode.trim();
+    } catch {
+      return oauthErrorResponse("invalid_request", "Corpo JSON inválido.", 400);
+    }
+  } else {
+    const form = new URLSearchParams(await request.text());
+    handoffCode = (form.get("handoffCode") ?? "").trim();
+  }
+
+  if (!handoffCode) {
+    return oauthErrorResponse("invalid_grant", "handoffCode é obrigatório.", 401);
+  }
+
+  const codeHash = await hashOpaqueToken(handoffCode);
+  const result = await ctx.runMutation(internal.oidc.store.consumeSessionHandoff, {
+    slug,
+    codeHash,
+  });
+
+  if (result.status === "tenant_not_found") {
+    return oauthErrorResponse("invalid_request", `Tenant "${slug}" não encontrado.`, 404);
+  }
+  if (result.status !== "ok") {
+    return oauthErrorResponse("invalid_grant", "Código de sessão inválido ou expirado.", 401);
+  }
+
+  const cookiePath = `/t/${encodeURIComponent(result.tenantSlug)}`;
+  const cookieValue = `${SSO_COOKIE_NAME}=${encodeURIComponent(result.ssoToken)}; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath}; Max-Age=${result.maxAge}`;
+
+  return new Response(null, {
+    status: 303,
+    headers: {
+      Location: result.redirectUrl,
+      "Set-Cookie": cookieValue,
+      "Cache-Control": "no-store",
+      Pragma: "no-cache",
+    },
+  });
 }

@@ -35,7 +35,7 @@ function TargetDump({ label }: { label: string }) {
 }
 
 describe("ProtectedRoute", () => {
-  it("redireciona para /admin/entrar com rota de origem quando não autenticado", () => {
+  it("redireciona para /login com rota de origem quando não autenticado", () => {
     authState = { isAuthenticated: false, isLoading: false };
 
     render(
@@ -49,7 +49,7 @@ describe("ProtectedRoute", () => {
               </ProtectedRoute>
             }
           />
-          <Route path="/admin/entrar" element={<TargetDump label="Entrar" />} />
+          <Route path="/login" element={<TargetDump label="Entrar" />} />
         </Routes>
       </MemoryRouter>,
     );
