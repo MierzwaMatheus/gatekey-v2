@@ -3,6 +3,7 @@ import type { ActionCtx } from "../_generated/server";
 import { buildDiscoveryDocument, getSpaBaseUrl } from "./config";
 import { matchRedirectUri } from "./redirect";
 import { parseScopes } from "./store";
+import { handleLogout, handleRevoke, handleUserInfo } from "./sessionHandlers";
 import { handleToken } from "./tokenHandler";
 import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
 
@@ -296,6 +297,15 @@ export async function dispatchOidcRequest(ctx: ActionCtx, request: Request): Pro
   }
   if (method === "POST" && subpath === "token") {
     return await handleToken(ctx, slug, request);
+  }
+  if ((method === "GET" || method === "POST") && subpath === "userinfo") {
+    return await handleUserInfo(ctx, slug, request);
+  }
+  if (method === "POST" && subpath === "revoke") {
+    return await handleRevoke(ctx, slug, request);
+  }
+  if ((method === "GET" || method === "POST") && subpath === "logout") {
+    return await handleLogout(ctx, slug, request);
   }
 
   return oauthErrorResponse("invalid_request", `Endpoint OIDC não encontrado: /${subpath}`, 404);
