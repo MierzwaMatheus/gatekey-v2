@@ -292,6 +292,61 @@ export const mcp: McpServer = new McpServer(components.mcp, {
       }),
     }),
 
+    clients_rotate_server_secret: tool({
+      description:
+        "Gera ou troca a credencial de servidor de um app público (SPA): um segredo que só o backend do app usa para pedir token client_credentials e chamar a Management API (padrão: ler grants). Invalida o anterior e retorna o novo uma única vez. Exige confirm: true.",
+      args: {
+        clientId: v.id("clients"),
+        managementScopes: v.optional(v.array(v.string())),
+        confirm: v.boolean(),
+      },
+      annotations: { destructiveHint: true },
+      scope: "admin:write",
+      handler: async (ctx, args, user) => {
+        requireConfirm(args.confirm, "gerar a credencial de servidor do app");
+        const userId = user.userId as Id<"users">;
+        await ctx.runQuery(internal.mcpOps.assertClientAdmin, { userId, clientId: args.clientId });
+        const secret = generateClientSecret();
+        await ctx.runMutation(internal.clients.setServerSecret, {
+          actor: userActor(userId),
+          auditOrigin: "mcp",
+          clientId: args.clientId,
+          serverSecretHash: await hashClientSecret(secret),
+        });
+        await ctx.runMutation(internal.clients.update, {
+          actor: userActor(userId),
+          clientId: args.clientId,
+          managementScopes: args.managementScopes ?? ["grants:read"],
+        });
+        return { secret };
+      },
+    }),
+
+    clients_remove_server_secret: tool({
+      description:
+        "Remove a credencial de servidor de um app público: o backend dele perde o acesso à Management API. Exige confirm: true.",
+      args: { clientId: v.id("clients"), confirm: v.boolean() },
+      annotations: { destructiveHint: true },
+      scope: "admin:write",
+      handler: async (ctx, args, user) => {
+        requireConfirm(args.confirm, "remover a credencial de servidor do app");
+        const userId = user.userId as Id<"users">;
+        await ctx.runQuery(internal.mcpOps.assertClientAdmin, { userId, clientId: args.clientId });
+        await ctx.runMutation(internal.clients.update, {
+          actor: userActor(userId),
+          clientId: args.clientId,
+          managementScopes: [],
+        });
+        await ctx.runMutation(internal.clients.setServerSecret, {
+          actor: userActor(userId),
+          auditOrigin: "mcp",
+          clientId: args.clientId,
+          serverSecretHash: null,
+        });
+        return { removed: true };
+      },
+    }),
+
     clients_rotate_secret: tool({
       description:
         "Rotaciona o secret de um client confidencial, invalidando o secret anterior e retornando o novo uma única vez. Exige confirm: true.",

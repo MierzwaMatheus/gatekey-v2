@@ -115,6 +115,8 @@ describe("Servidor MCP do root", () => {
         "clients_list",
         "clients_create",
         "clients_update",
+        "clients_rotate_server_secret",
+        "clients_remove_server_secret",
         "clients_rotate_secret",
         "access_schema_get",
         "access_schema_set",

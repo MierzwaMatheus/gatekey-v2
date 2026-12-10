@@ -100,6 +100,47 @@ export const update = mutation({
   },
 });
 
+/**
+ * Gera (ou troca) a credencial de servidor de um app público e libera os escopos de gestão
+ * pedidos (padrão: ler grants). O segredo volta uma única vez.
+ */
+export const rotateServerSecret = action({
+  args: { clientId: v.id("clients"), managementScopes: v.optional(v.array(v.string())) },
+  handler: async (ctx, { clientId, managementScopes }): Promise<{ secret: string }> => {
+    const { userId } = await ctx.runQuery(internal.admin.auth.assertClientAdmin, { clientId });
+    const secret = generateClientSecret();
+    await ctx.runMutation(internal.clients.setServerSecret, {
+      actor: userActor(userId),
+      clientId,
+      serverSecretHash: await hashClientSecret(secret),
+    });
+    await ctx.runMutation(internal.clients.update, {
+      actor: userActor(userId),
+      clientId,
+      managementScopes: managementScopes ?? ["grants:read"],
+    });
+    return { secret };
+  },
+});
+
+/** Remove a credencial de servidor: o backend do app perde o acesso à API de gestão. */
+export const removeServerSecret = action({
+  args: { clientId: v.id("clients") },
+  handler: async (ctx, { clientId }) => {
+    const { userId } = await ctx.runQuery(internal.admin.auth.assertClientAdmin, { clientId });
+    await ctx.runMutation(internal.clients.update, {
+      actor: userActor(userId),
+      clientId,
+      managementScopes: [],
+    });
+    await ctx.runMutation(internal.clients.setServerSecret, {
+      actor: userActor(userId),
+      clientId,
+      serverSecretHash: null,
+    });
+  },
+});
+
 export const rotateSecret = action({
   args: { clientId: v.id("clients") },
   handler: async (ctx, { clientId }): Promise<{ secret: string }> => {

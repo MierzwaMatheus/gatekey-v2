@@ -44,6 +44,8 @@ export function ClientsSection() {
   const createClient = useAction(api.admin.clients.create);
   const updateClient = useMutation(api.admin.clients.update);
   const rotateSecret = useAction(api.admin.clients.rotateSecret);
+  const rotateServerSecret = useAction(api.admin.clients.rotateServerSecret);
+  const removeServerSecret = useAction(api.admin.clients.removeServerSecret);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<(typeof clients)[number] | null>(null);
@@ -192,6 +194,25 @@ export function ClientsSection() {
     }
   }
 
+  async function handleServerSecret(client: (typeof clients)[number]) {
+    try {
+      const { secret } = await rotateServerSecret({ clientId: client._id });
+      setRevealedSecret({ clientId: client.clientId, secret });
+      notify("Credencial de servidor gerada", "O backend do app pode ler os acessos dos usuários.");
+    } catch (err) {
+      notify("Erro ao gerar a credencial", formatError(err));
+    }
+  }
+
+  async function handleRemoveServerSecret(client: (typeof clients)[number]) {
+    try {
+      await removeServerSecret({ clientId: client._id });
+      notify("Credencial de servidor removida");
+    } catch (err) {
+      notify("Erro ao remover a credencial", formatError(err));
+    }
+  }
+
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -248,7 +269,30 @@ export function ClientsSection() {
                     <KeyRound className="mr-1.5 h-3.5 w-3.5" />
                     Rotacionar secret
                   </Button>
-                ) : null}
+                ) : (
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      title="Segredo que só o backend do app usa para ler os acessos dos usuários no GateKey"
+                      onClick={() => void handleServerSecret(client)}
+                    >
+                      <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+                      {client.hasServerSecret
+                        ? "Trocar credencial de servidor"
+                        : "Credencial de servidor"}
+                    </Button>
+                    {client.hasServerSecret ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void handleRemoveServerSecret(client)}
+                      >
+                        Remover credencial
+                      </Button>
+                    ) : null}
+                  </>
+                )}
                 <Button variant="outline" size="sm" onClick={() => openEdit(client)}>
                   <Pencil className="mr-1.5 h-3.5 w-3.5" />
                   Editar
