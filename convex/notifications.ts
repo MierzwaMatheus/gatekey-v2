@@ -23,8 +23,23 @@ export function assertText(title: string, body: string, link: string | undefined
     fail("INVALID_NOTIFICATION", `O corpo tem de ter de 1 a ${MAX_BODY} caracteres.`);
   }
   if (link !== undefined) {
-    // Só https ou caminho relativo ao app: nada de `javascript:` ou `data:`.
-    const ok = /^https:\/\/\S+$/i.test(link) || /^\/(?!\/)\S*$/.test(link);
+    // Só https ou caminho relativo ao app: nada de `javascript:`, `data:`, `\\` ou open redirect.
+    let ok = false;
+    if (!/\s/.test(link) && !link.includes("\\")) {
+      if (/^https:\/\//i.test(link)) {
+        try {
+          ok = new URL(link).protocol === "https:";
+        } catch {
+          ok = false;
+        }
+      } else if (link.startsWith("/") && !link.startsWith("//")) {
+        try {
+          ok = new URL(link, "https://x.invalid").origin === "https://x.invalid";
+        } catch {
+          ok = false;
+        }
+      }
+    }
     if (!ok)
       fail("INVALID_NOTIFICATION", "O link tem de ser https:// ou um caminho iniciado em /.");
   }
