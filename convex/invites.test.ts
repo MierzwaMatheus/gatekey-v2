@@ -2,11 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { setupAccess, system } from "./access.fixtures";
-import {
-  createMockInviteMailer,
-  setInviteMailer,
-  type MockInviteMailer,
-} from "./lib/inviteMailer";
+import { createMockInviteMailer, setInviteMailer, type MockInviteMailer } from "./lib/inviteMailer";
 import { hashInviteToken } from "./lib/inviteTokens";
 
 const DAY = 24 * 3600 * 1000;
@@ -210,16 +206,18 @@ describe("invites.accept", () => {
     ).rejects.toThrow(/INVITE_NOT_PENDING/);
 
     const expired = await invite(s, s.gerenteDe(s.norte));
-    await s.t.run((ctx) => ctx.db.patch("invites", expired.inviteId, { expiresAt: Date.now() - 1 }));
+    await s.t.run((ctx) =>
+      ctx.db.patch("invites", expired.inviteId, { expiresAt: Date.now() - 1 }),
+    );
     await expect(
       s.t.mutation(internal.invites.accept, { token: expired.token, userId }),
     ).rejects.toThrow(/INVITE_EXPIRED/);
 
     const ok = await invite(s, { profile: "admin" });
     await s.t.mutation(internal.invites.accept, { token: ok.token, userId });
-    await expect(s.t.mutation(internal.invites.accept, { token: ok.token, userId })).rejects.toThrow(
-      /INVITE_NOT_PENDING/,
-    );
+    await expect(
+      s.t.mutation(internal.invites.accept, { token: ok.token, userId }),
+    ).rejects.toThrow(/INVITE_NOT_PENDING/);
   });
 
   test("revalida no aceite: conflito com grant ganho depois do convite", async () => {
@@ -261,7 +259,9 @@ describe("invites.listPendingByClient", () => {
     const revoked = await invite(s, { email: "d@x.com" });
     await s.t.mutation(internal.invites.revoke, { actor: system, inviteId: revoked.inviteId });
     const expired = await invite(s, { email: "e@x.com" });
-    await s.t.run((ctx) => ctx.db.patch("invites", expired.inviteId, { expiresAt: Date.now() - 1 }));
+    await s.t.run((ctx) =>
+      ctx.db.patch("invites", expired.inviteId, { expiresAt: Date.now() - 1 }),
+    );
 
     const first = await s.t.query(internal.invites.listPendingByClient, {
       clientId: s.clientId,

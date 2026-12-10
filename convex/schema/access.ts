@@ -106,5 +106,7 @@ export const accessTables = {
   })
     .index("by_tokenHash", ["tokenHash"])
     .index("by_client_email", ["clientId", "email"])
-    .index("by_email_status", ["email", "status"]),
+    .index("by_email_status", ["email", "status"])
+    .index("by_client_status_expiresAt", ["clientId", "status", "expiresAt"])
+    .index("by_status_expiresAt", ["status", "expiresAt"]),
 };
