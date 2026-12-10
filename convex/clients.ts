@@ -1,6 +1,7 @@
 import { v } from "convex/values";
-import { internalMutation, internalQuery } from "./_generated/server";
+import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { recordAudit } from "./audit";
+import { generateClientId } from "./lib/clientIds";
 import { fail } from "./lib/errors";
 import { assertMappers } from "./lib/mappers";
 import { assertRedirectUris } from "./lib/redirectUris";
@@ -15,13 +16,14 @@ import {
   userPrefsMode,
 } from "./lib/validators";
 
-const CLIENT_ID = /^[a-z0-9][a-z0-9._-]{2,63}$/;
+/** Tentativas de gerar um clientId livre; colisão com 119 bits é teórica. */
+const CLIENT_ID_ATTEMPTS = 5;
 
 export const create = internalMutation({
   args: {
     actor,
     tenantId: v.id("tenants"),
-    clientId: v.string(),
+    /** Só rótulo; o clientId é gerado. */
     name: v.string(),
     type: clientType,
     /** Hash gerado por `hashClientSecret` numa action; o secret em claro não entra aqui. */
@@ -38,15 +40,6 @@ export const create = internalMutation({
   handler: async (ctx, args) => {
     const tenant = await ctx.db.get("tenants", args.tenantId);
     if (!tenant) fail("NOT_FOUND", "Tenant não existe.");
-
-    if (!CLIENT_ID.test(args.clientId)) {
-      fail("INVALID_CLIENT_ID", "clientId: minúsculas, dígitos, ponto, hífen e _, 3 a 64.");
-    }
-    const taken = await ctx.db
-      .query("clients")
-      .withIndex("by_clientId", (q) => q.eq("clientId", args.clientId))
-      .unique();
-    if (taken) fail("CLIENT_ID_TAKEN", `clientId "${args.clientId}" já existe.`);
 
     if (args.type === "confidential" && !args.secretHash) {
       fail("SECRET_REQUIRED", "Client confidencial precisa de secret.");
@@ -70,9 +63,10 @@ export const create = internalMutation({
     const mappers = args.mappers ?? [];
     assertMappers(mappers);
 
+    const clientId = await newClientId(ctx);
     const id = await ctx.db.insert("clients", {
       tenantId: args.tenantId,
-      clientId: args.clientId,
+      clientId,
       name: args.name,
       type: args.type,
       secretHash: args.secretHash,
@@ -92,11 +86,23 @@ export const create = internalMutation({
       target: { type: "client", id },
       tenantId: args.tenantId,
       clientId: id,
-      details: { clientId: args.clientId, type: args.type },
+      details: { clientId, name: args.name, type: args.type },
     });
     return id;
   },
 });
+
+async function newClientId(ctx: QueryCtx): Promise<string> {
+  for (let i = 0; i < CLIENT_ID_ATTEMPTS; i++) {
+    const candidate = generateClientId();
+    const taken = await ctx.db
+      .query("clients")
+      .withIndex("by_clientId", (q) => q.eq("clientId", candidate))
+      .unique();
+    if (!taken) return candidate;
+  }
+  fail("CLIENT_ID_EXHAUSTED", "Não foi possível gerar um clientId livre.");
+}
 
 export const getByClientId = internalQuery({
   args: { clientId: v.string() },
