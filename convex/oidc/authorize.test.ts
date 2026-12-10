@@ -142,12 +142,40 @@ describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
     const { sessionIdentity } = await import("../../tests/auth/setup");
     const asPending = harness.client.withIdentity(sessionIdentity(signIn.tokens));
 
+    // Confirm session is in enroll_required state (T6) and completeAuthorization blocks it
+    const session = await asPending.query(api.auth.getCurrentSession);
+    expect(session?.mfaStatus).toBe("enroll_required");
+
     await expect(
       asPending.mutation(api.oidc.authorize.completeAuthorization, {
         requestId,
         approveConsent: true,
       }),
     ).rejects.toThrow(/MFA_REQUIRED/);
+
+    // Also verify SSO cookie cannot bypass enroll_required on /authorize
+    const { generateOpaqueToken, hashOpaqueToken } = await import("./tokens");
+    const rawSso = generateOpaqueToken(32);
+    const ssoHash = await hashOpaqueToken(rawSso);
+    await harness.root.run(async (ctx) => {
+      await ctx.db.insert("oidcSsoSessions", {
+        tokenHash: ssoHash,
+        sessionId: session!.sessionId,
+        userId: user.userId,
+        createdAt: Date.now(),
+        lastActiveAt: Date.now(),
+        idleExpiresAt: Date.now() + 7 * DAY_MS,
+        absoluteExpiresAt: Date.now() + 30 * DAY_MS,
+      });
+    });
+    const ssoAttempt = await harness.root.fetch(
+      `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
+        "https://app.mmlo.app/callback",
+      )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid&state=s-mfa2`,
+      { headers: { Cookie: `gk_sso=${rawSso}` } },
+    );
+    expect(ssoAttempt.status).toBe(302);
+    expect(new URL(ssoAttempt.headers.get("location")!).pathname).toBe("/login");
   });
 
   test("accepts loopback redirect_uri with arbitrary port per RFC 8252", async () => {
