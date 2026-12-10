@@ -6,7 +6,7 @@ import { isExclusiveProfile } from "./lib/accessSchemaRules";
 import { generateClientId } from "./lib/clientIds";
 import { fail } from "./lib/errors";
 import { assertMappers } from "./lib/mappers";
-import { assertRedirectUris } from "./lib/redirectUris";
+import { assertRedirectUris, assertWebOrigins } from "./lib/redirectUris";
 import { resolveSession } from "./lib/session";
 import {
   actor,
@@ -32,6 +32,7 @@ export const create = internalMutation({
     secretHash: v.optional(v.string()),
     redirectUris: v.array(v.string()),
     postLogoutRedirectUris: v.optional(v.array(v.string())),
+    webOrigins: v.optional(v.array(v.string())),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.string()),
     userPrefsMode: v.optional(userPrefsMode),
@@ -53,6 +54,8 @@ export const create = internalMutation({
     assertRedirectUris(args.redirectUris, { required: true });
     const postLogoutRedirectUris = args.postLogoutRedirectUris ?? [];
     assertRedirectUris(postLogoutRedirectUris, { required: false });
+    const webOrigins = args.webOrigins ?? [];
+    assertWebOrigins(webOrigins);
 
     const mode = args.signupMode ?? "invite";
     if (args.defaultProfile !== undefined && mode !== "open") {
@@ -74,6 +77,7 @@ export const create = internalMutation({
       secretHash: args.secretHash,
       redirectUris: args.redirectUris,
       postLogoutRedirectUris,
+      webOrigins,
       signupMode: mode,
       defaultProfile: args.defaultProfile,
       userPrefsMode: args.userPrefsMode ?? "shared",

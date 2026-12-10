@@ -20,4 +20,12 @@ crons.daily(
   {},
 );
 
+// OIDC (T5): descarta requests, codes e refresh tokens vencidos, em lotes.
+crons.daily(
+  "purge expired oidc records",
+  { hourUTC: 5, minuteUTC: 45 },
+  internal.oidc.store.purgeExpired,
+  {},
+);
+
 export default crons;

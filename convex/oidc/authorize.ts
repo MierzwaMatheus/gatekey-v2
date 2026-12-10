@@ -1,0 +1,278 @@
+import { v } from "convex/values";
+import { mutation, query } from "../_generated/server";
+import { resolveUserClientAccess } from "../access";
+import { recordAudit } from "../audit";
+import { getAuthSession, getVerifiedAuthUserId } from "../authSession";
+import { fail } from "../lib/errors";
+import { getSpaBaseUrl } from "./config";
+import { AUTH_CODE_TTL_MS, isUserBlocked, parseScopes } from "./store";
+import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
+
+function buildRedirectWithParams(
+  redirectUri: string,
+  params: Record<string, string | undefined>,
+): string {
+  const url = new URL(redirectUri);
+  for (const [k, val] of Object.entries(params)) {
+    if (val !== undefined) url.searchParams.set(k, val);
+  }
+  return url.toString();
+}
+
+/**
+ * Consulta segura para a SPA (`/login`, `/consent`) exibir detalhes do pedido OIDC.
+ */
+export const getAuthRequest = query({
+  args: { requestId: v.string() },
+  handler: async (ctx, { requestId }) => {
+    const req = await ctx.db
+      .query("oidcAuthRequests")
+      .withIndex("by_requestId", (q) => q.eq("requestId", requestId))
+      .unique();
+    if (!req || req.status !== "pending" || Date.now() >= req.expiresAt) {
+      return null;
+    }
+
+    const tenant = await ctx.db.get("tenants", req.tenantId);
+    const client = await ctx.db.get("clients", req.clientDocId);
+    if (!tenant || !client || client.disabled) return null;
+
+    const session = await getAuthSession(ctx);
+    const scopes = parseScopes(req.scope);
+    let consentGranted = false;
+    if (session && !session.mfaPending) {
+      const consent = await ctx.db
+        .query("oidcConsents")
+        .withIndex("by_user_client", (q) =>
+          q.eq("userId", session.userId).eq("clientId", req.clientDocId),
+        )
+        .unique();
+      const grantedSet = new Set(consent?.scopes ?? []);
+      consentGranted = scopes.every((s) => grantedSet.has(s));
+    }
+
+    return {
+      requestId: req.requestId,
+      tenantSlug: tenant.slug,
+      tenantName: tenant.name,
+      clientId: client.clientId,
+      clientName: client.name,
+      scopes,
+      isAuthenticated: session !== null && !session.mfaPending,
+      mfaPending: session?.mfaPending ?? false,
+      consentGranted,
+    };
+  },
+});
+
+/**
+ * Chamada pela SPA (`/login` ou `/consent`) após o login/MFA/consentimento para concluir
+ * o fluxo `/authorize`, registrar a sessão SSO na central e obter a URL de retorno com o `code`.
+ *
+ * Nunca emite `code` se a sessão estiver pendente de MFA (`getVerifiedAuthUserId` retorna `null`).
+ */
+export const completeAuthorization = mutation({
+  args: {
+    requestId: v.string(),
+    approveConsent: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { requestId, approveConsent }) => {
+    const session = await getAuthSession(ctx);
+    if (!session) {
+      fail("UNAUTHENTICATED", "É preciso entrar na conta antes de autorizar o aplicativo.");
+    }
+    const verifiedUserId = await getVerifiedAuthUserId(ctx);
+    if (!verifiedUserId) {
+      fail("MFA_REQUIRED", "Conclua a verificação em duas etapas (MFA) antes de continuar.");
+    }
+
+    const now = Date.now();
+    const req = await ctx.db
+      .query("oidcAuthRequests")
+      .withIndex("by_requestId", (q) => q.eq("requestId", requestId))
+      .unique();
+    if (!req || req.status !== "pending" || now >= req.expiresAt) {
+      fail("INVALID_AUTH_REQUEST", "Solicitação de autorização inválida ou expirada.");
+    }
+
+    const tenant = await ctx.db.get("tenants", req.tenantId);
+    const client = await ctx.db.get("clients", req.clientDocId);
+    if (!tenant || !client || client.disabled) {
+      fail("CLIENT_DISABLED", "Aplicativo indisponível.");
+    }
+
+    if (await isUserBlocked(ctx, verifiedUserId, tenant._id, client._id)) {
+      fail("USER_BLOCKED", "Acesso bloqueado para este usuário.");
+    }
+
+    // Controle de acesso (T7): resolveAccess antes de emitir qualquer code
+    const access = await resolveUserClientAccess(ctx, verifiedUserId, client._id);
+    if (access.status === "pending") {
+      await ctx.db.patch("oidcAuthRequests", req._id, { status: "denied" });
+      await recordAudit(ctx, {
+        actor: { type: "user", userId: verifiedUserId },
+        action: "oidc.access_pending",
+        target: { type: "oidcAuthRequest", id: req._id },
+        tenantId: tenant._id,
+        clientId: client._id,
+      });
+      return {
+        status: "pending" as const,
+        redirectUrl: `${getSpaBaseUrl()}/t/${encodeURIComponent(tenant.slug)}/acesso-pendente`,
+      };
+    }
+    if (access.status === "denied") {
+      await ctx.db.patch("oidcAuthRequests", req._id, { status: "denied" });
+      await recordAudit(ctx, {
+        actor: { type: "user", userId: verifiedUserId },
+        action: "oidc.access_denied",
+        target: { type: "oidcAuthRequest", id: req._id },
+        tenantId: tenant._id,
+        clientId: client._id,
+        details: { reason: access.reason },
+      });
+      return {
+        status: "denied" as const,
+        reason: access.reason,
+        redirectUrl: buildRedirectWithParams(req.redirectUri, {
+          error: "access_denied",
+          state: req.state,
+        }),
+      };
+    }
+
+    const requestedScopes = parseScopes(req.scope);
+    const existingConsent = await ctx.db
+      .query("oidcConsents")
+      .withIndex("by_user_client", (q) => q.eq("userId", verifiedUserId).eq("clientId", client._id))
+      .unique();
+    const grantedSet = new Set(existingConsent?.scopes ?? []);
+    const alreadyConsented =
+      req.prompt !== "consent" && requestedScopes.every((s) => grantedSet.has(s));
+
+    if (!alreadyConsented && !approveConsent) {
+      return { status: "consent_required" as const, requestId };
+    }
+
+    if (approveConsent) {
+      const mergedScopes = [...new Set([...grantedSet, ...requestedScopes])].sort();
+      if (existingConsent) {
+        await ctx.db.patch("oidcConsents", existingConsent._id, {
+          scopes: mergedScopes,
+          updatedAt: now,
+        });
+      } else {
+        await ctx.db.insert("oidcConsents", {
+          tenantId: tenant._id,
+          clientId: client._id,
+          userId: verifiedUserId,
+          scopes: mergedScopes,
+          grantedAt: now,
+          updatedAt: now,
+        });
+      }
+    }
+
+    // Cria ou renova a sessão SSO na central (padrão 7d idle / 30d máximo)
+    const { ssoIdleSec, ssoMaxSec } = tenant.sessionDefaults;
+    const ssoToken = generateOpaqueToken(32);
+    const ssoTokenHash = await hashOpaqueToken(ssoToken);
+    const existingSso = await ctx.db
+      .query("oidcSsoSessions")
+      .withIndex("by_sessionId", (q) => q.eq("sessionId", session.sessionId))
+      .unique();
+
+    if (existingSso && existingSso.revokedAt === undefined && now < existingSso.absoluteExpiresAt) {
+      const nextIdle = Math.min(now + ssoIdleSec * 1000, existingSso.absoluteExpiresAt);
+      await ctx.db.patch("oidcSsoSessions", existingSso._id, {
+        tokenHash: ssoTokenHash,
+        lastActiveAt: now,
+        idleExpiresAt: nextIdle,
+      });
+    } else {
+      const absoluteExpiresAt = now + ssoMaxSec * 1000;
+      const idleExpiresAt = Math.min(now + ssoIdleSec * 1000, absoluteExpiresAt);
+      await ctx.db.insert("oidcSsoSessions", {
+        tokenHash: ssoTokenHash,
+        sessionId: session.sessionId,
+        userId: verifiedUserId,
+        createdAt: now,
+        lastActiveAt: now,
+        idleExpiresAt,
+        absoluteExpiresAt,
+      });
+    }
+
+    // Emite authorization code de uso único (60s)
+    const code = generateOpaqueToken(32);
+    const codeHash = await hashOpaqueToken(code);
+    const codeId = await ctx.db.insert("oidcAuthCodes", {
+      codeHash,
+      tenantId: tenant._id,
+      clientId: client._id,
+      userId: verifiedUserId,
+      sessionId: session.sessionId,
+      redirectUri: req.redirectUri,
+      scope: req.scope,
+      nonce: req.nonce,
+      codeChallenge: req.codeChallenge,
+      codeChallengeMethod: req.codeChallengeMethod,
+      authTime: Math.floor(now / 1000),
+      createdAt: now,
+      expiresAt: now + AUTH_CODE_TTL_MS,
+    });
+
+    await ctx.db.patch("oidcAuthRequests", req._id, { status: "completed" });
+
+    await recordAudit(ctx, {
+      actor: { type: "user", userId: verifiedUserId },
+      action: "oidc.code_issued",
+      target: { type: "oidcAuthCode", id: codeId },
+      tenantId: tenant._id,
+      clientId: client._id,
+      details: { via: "spa", scope: req.scope },
+    });
+
+    const redirectUrl = buildRedirectWithParams(req.redirectUri, {
+      code,
+      state: req.state,
+    });
+
+    return {
+      status: "complete" as const,
+      redirectUrl,
+      ssoToken,
+    };
+  },
+});
+
+/** Recusa o consentimento na SPA e devolve a URL de retorno com `error=access_denied`. */
+export const denyAuthorization = mutation({
+  args: { requestId: v.string() },
+  handler: async (ctx, { requestId }) => {
+    const req = await ctx.db
+      .query("oidcAuthRequests")
+      .withIndex("by_requestId", (q) => q.eq("requestId", requestId))
+      .unique();
+    if (!req || req.status !== "pending") {
+      fail("INVALID_AUTH_REQUEST", "Solicitação de autorização inválida.");
+    }
+    await ctx.db.patch("oidcAuthRequests", req._id, { status: "denied" });
+
+    const session = await getAuthSession(ctx);
+    await recordAudit(ctx, {
+      actor: session ? { type: "user", userId: session.userId } : { type: "system" },
+      action: "oidc.authorization_denied",
+      target: { type: "oidcAuthRequest", id: req._id },
+      tenantId: req.tenantId,
+      clientId: req.clientDocId,
+    });
+
+    return {
+      redirectUrl: buildRedirectWithParams(req.redirectUri, {
+        error: "access_denied",
+        state: req.state,
+      }),
+    };
+  },
+});

@@ -15,6 +15,7 @@ import { CONFLICT_MESSAGES, findGrantConflict, type GrantConflict } from "./lib/
 import { fail } from "./lib/errors";
 import { getPrimaryEmail } from "./lib/userEmails";
 import { actor, type Actor } from "./lib/validators";
+import { revokeUserClientRefreshTokens } from "./oidc/store";
 import { dimensionValue } from "./schema/access";
 
 async function readVersion(ctx: QueryCtx, userId: Id<"users">, clientId: Id<"clients">) {
@@ -192,6 +193,15 @@ export const revoke = internalMutation({
     if (!g) fail("NOT_FOUND", "Grant não existe.");
     await ctx.db.delete("grants", grantId);
     const gv = await bumpGrantVersion(ctx, g.userId, g.clientId);
+    const remaining = await listGrants(ctx, g.userId, g.clientId);
+    if (remaining.length === 0) {
+      await revokeUserClientRefreshTokens(ctx, {
+        userId: g.userId,
+        tenantId: g.tenantId,
+        clientId: g.clientId,
+        reason: "last_grant_revoked",
+      });
+    }
     await recordAudit(ctx, {
       actor,
       action: "grant.revoked",
