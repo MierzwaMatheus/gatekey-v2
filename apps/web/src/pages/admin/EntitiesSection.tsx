@@ -15,6 +15,7 @@ import { useMutation, useQuery } from "convex/react";
 import { Plus, Search } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { api, type Id } from "../../lib/convexApi";
+import { slugifyKey } from "./accessSchemaBuilder";
 import { useAdminContext } from "./AdminContext";
 import { formatError } from "./adminUtils";
 import {
@@ -45,8 +46,9 @@ export function EntitiesSection() {
   const removeEntity = useMutation(api.admin.entities.remove);
 
   const [activeType, setActiveType] = useState<string>("");
-  const [typeKey, setTypeKey] = useState("");
   const [typeName, setTypeName] = useState("");
+  const [typeKey, setTypeKey] = useState("");
+  const [typeKeyEdited, setTypeKeyEdited] = useState(false);
   const [entityName, setEntityName] = useState("");
   const [externalId, setExternalId] = useState("");
   const [parentId, setParentId] = useState("");
@@ -107,16 +109,19 @@ export function EntitiesSection() {
   async function handleCreateType(e: FormEvent) {
     e.preventDefault();
     if (!selectedTenantId) return;
+    const finalKey = (typeKey || slugifyKey(typeName)).trim();
+    if (!finalKey || !typeName.trim()) return;
     setError(null);
     try {
       await createType({
         tenantId: selectedTenantId,
-        key: typeKey.trim(),
+        key: finalKey,
         name: typeName.trim(),
       });
-      selectType(typeKey.trim());
+      selectType(finalKey);
       setTypeKey("");
       setTypeName("");
+      setTypeKeyEdited(false);
       notify("Tipo de entidade criado");
     } catch (err) {
       setError(formatError(err));
@@ -227,17 +232,24 @@ export function EntitiesSection() {
           <h2 className="font-semibold text-gk-fg-strong">Tipos de entidade</h2>
           <form onSubmit={handleCreateType} className="flex flex-wrap gap-2">
             <Input
-              placeholder="key (ex: loja)"
-              required
-              value={typeKey}
-              onChange={(e) => setTypeKey(e.target.value)}
-              className="flex-1"
-            />
-            <Input
               placeholder="Nome (ex: Loja)"
               required
               value={typeName}
-              onChange={(e) => setTypeName(e.target.value)}
+              onChange={(e) => {
+                const nextName = e.target.value;
+                setTypeName(nextName);
+                if (!typeKeyEdited) setTypeKey(slugifyKey(nextName));
+              }}
+              className="flex-1"
+            />
+            <Input
+              placeholder="chave (ex: loja)"
+              required
+              value={typeKey}
+              onChange={(e) => {
+                setTypeKey(e.target.value);
+                setTypeKeyEdited(true);
+              }}
               className="flex-1"
             />
             <Button type="submit" size="sm" disabled={!selectedTenantId}>

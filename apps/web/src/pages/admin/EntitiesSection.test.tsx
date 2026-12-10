@@ -250,4 +250,37 @@ describe("EntitiesSection", () => {
       });
     });
   });
+
+  it("autopreenche a chave em minúsculo com underline a partir do nome ao criar tipo de entidade", async () => {
+    setupQueries();
+    mockMutationFn.mockResolvedValueOnce("et_novo");
+
+    render(<EntitiesSection />);
+
+    const nameInput = screen.getByPlaceholderText(/nome \(ex: loja\)/i);
+    const keyInput = screen.getByPlaceholderText(/chave \(ex: loja\)/i) as HTMLInputElement;
+
+    // Nome vem antes da chave no DOM
+    expect(
+      nameInput.compareDocumentPosition(keyInput) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    fireEvent.change(nameInput, { target: { value: "Centro de Custo" } });
+    expect(keyInput.value).toBe("centro_de_custo");
+
+    // Se editar a chave manualmente, o nome não sobrescreve mais
+    fireEvent.change(keyInput, { target: { value: "c_custo" } });
+    fireEvent.change(nameInput, { target: { value: "Centro de Custo Geral" } });
+    expect(keyInput.value).toBe("c_custo");
+
+    fireEvent.click(screen.getByRole("button", { name: /^criar$/i }));
+
+    await waitFor(() => {
+      expect(mockMutationFn).toHaveBeenCalledWith({
+        tenantId: TENANT_ID,
+        name: "Centro de Custo Geral",
+        key: "c_custo",
+      });
+    });
+  });
 });
