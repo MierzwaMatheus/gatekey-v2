@@ -1,7 +1,15 @@
 // Ponto único de construção das claims do access token (#12), do id_token e do /userinfo,
 // com os mappers declarativos por client (#13). Formato documentado em docs/token.md.
 
-import type { Mapper } from "../lib/validators";
+import {
+  isMapperAllowed,
+  mapperTargets,
+  parseTemplate,
+  RESERVED_CLAIMS,
+  splitPath,
+  type TemplatePart,
+} from "../lib/mappers";
+import type { Mapper, MapperTarget } from "../lib/validators";
 
 export type TokenGrantDimension = {
   dimension: string;
@@ -110,10 +118,200 @@ export function buildBaseAccessClaims(user: TokenUserContext): BaseAccessClaims 
   };
 }
 
+// ---------------------------------------------------------------------------
+// Caminhos "a.b.c" dentro das claims
+// ---------------------------------------------------------------------------
+
+type Obj = Record<string, unknown>;
+
+const isPlainObject = (v: unknown): v is Obj =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Cópia profunda de valor JSON (claims nunca compartilham referência com a config). */
+const cloneJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+function getPath(root: unknown, parts: string[]): unknown {
+  let cur: unknown = root;
+  for (const p of parts) {
+    if (!isPlainObject(cur) || !Object.hasOwn(cur, p)) return undefined;
+    cur = cur[p];
+  }
+  return cur;
+}
+
+function setPath(root: Obj, parts: string[], value: unknown) {
+  let cur = root;
+  for (const p of parts.slice(0, -1)) {
+    const next = Object.hasOwn(cur, p) ? cur[p] : undefined;
+    if (next === undefined) {
+      const created: Obj = {};
+      cur[p] = created;
+      cur = created;
+    } else if (isPlainObject(next)) {
+      cur = next;
+    } else {
+      return; // não pisa em valor que não é objeto
+    }
+  }
+  cur[parts[parts.length - 1]!] = value;
+}
+
+function deletePath(root: Obj, parts: string[]): unknown {
+  const parent = getPath(root, parts.slice(0, -1));
+  const last = parts[parts.length - 1]!;
+  if (!isPlainObject(parent) || !Object.hasOwn(parent, last)) return undefined;
+  const value = parent[last];
+  delete parent[last];
+  return value;
+}
+
+// ---------------------------------------------------------------------------
+// Mappers (#13)
+// ---------------------------------------------------------------------------
+
+function flattenGrants(grants: TokenGrant[], parts: TemplatePart[]): string[] {
+  const out: string[] = [];
+  for (const g of grants) {
+    let value = "";
+    let complete = true;
+    for (const part of parts) {
+      if ("text" in part) value += part.text;
+      else if ("profile" in part) value += g.profile;
+      else {
+        const d = g.dimensions.find((x) => x.dimension === part.dimension);
+        const field =
+          d === undefined
+            ? undefined
+            : part.field === "value" || part.field === "id"
+              ? (d.externalId ?? d.entityId)
+              : part.field === "externalId"
+                ? d.externalId
+                : part.field === "name"
+                  ? d.name
+                  : d.entityType;
+        if (field === undefined || field === "") {
+          complete = false;
+          break;
+        }
+        value += field;
+      }
+    }
+    if (complete && !out.includes(value)) out.push(value);
+  }
+  return out;
+}
+
+function keycloakPreset(claims: Obj, base: BaseAccessClaims, input: BuildClaimsInput) {
+  claims.realm_access = { roles: [...base.roles] };
+  claims.resource_access = { [input.clientId]: { roles: [...base.roles] } };
+  if (input.user.email) {
+    claims.preferred_username = input.user.email;
+    claims.email = input.user.email;
+  }
+  claims.email_verified = Boolean(input.user.email);
+}
+
+function stripReserved(claims: Obj): Obj {
+  for (const key of RESERVED_CLAIMS) delete claims[key];
+  return claims;
+}
+
+/**
+ * Aplica, em ordem, os mappers do client que têm `target` entre os alvos. Mapper que a
+ * validação recusaria (ex.: mexe em claim intocável) é ignorado. Claims reservadas que
+ * sobrarem são removidas: quem as põe é o emissor.
+ */
+export function applyMappers(target: MapperTarget, start: Obj, input: BuildClaimsInput): Obj {
+  const claims = start;
+  let base: BaseAccessClaims | undefined;
+  const getBase = () => (base ??= buildBaseAccessClaims(input.user));
+
+  for (const m of input.mappers ?? []) {
+    if (!mapperTargets(m).includes(target) || !isMapperAllowed(m)) continue;
+    switch (m.kind) {
+      case "block":
+        if (m.enabled) claims[m.block] = cloneJson(getBase()[m.block]);
+        else delete claims[m.block];
+        break;
+      case "rename": {
+        const value = deletePath(claims, splitPath(m.from)!);
+        if (value !== undefined) setPath(claims, splitPath(m.to)!, value);
+        break;
+      }
+      case "flattenGrants": {
+        const parts = parseTemplate(m.template);
+        if (typeof parts === "string") break;
+        setPath(claims, splitPath(m.claim)!, flattenGrants(input.user.grants, parts));
+        break;
+      }
+      case "fixedClaim":
+        setPath(claims, splitPath(m.claim)!, cloneJson(m.value));
+        break;
+      case "userAttribute": {
+        const value = getPath(input.user.metadata ?? {}, m.path.split(".").slice(1));
+        if (value !== undefined) setPath(claims, splitPath(m.claim)!, cloneJson(value));
+        break;
+      }
+      case "preset":
+        keycloakPreset(claims, getBase(), input);
+        break;
+    }
+  }
+  return stripReserved(claims);
+}
+
+// ---------------------------------------------------------------------------
+// Emissão
+// ---------------------------------------------------------------------------
+
+/**
+ * Nível do access token. `full`: base + mappers. Se o token estourar o limite de tamanho,
+ * o emissor tenta `reduced` (só `gv` e `access`) e depois `minimal` (só `gv`); os dois
+ * levam `gk_truncated: true`.
+ */
+export type AccessClaimsLevel = "full" | "reduced" | "minimal";
+
 /**
  * Claims do access token: base fixa + mappers do client. Nunca inclui `iss`, `aud`, `sub`,
- * `exp`, `iat`, `jti`, que vêm do emissor.
+ * `exp`, `iat`, `jti`, que vêm do emissor; `gv` é sempre o da base.
  */
-export function buildAccessClaims(input: BuildClaimsInput): Claims {
-  return { ...buildBaseAccessClaims(input.user) };
+export function buildAccessClaims(
+  input: BuildClaimsInput,
+  level: AccessClaimsLevel = "full",
+): Claims {
+  const base = buildBaseAccessClaims(input.user);
+  if (level === "minimal") return { gv: base.gv, gk_truncated: true };
+  if (level === "reduced") return { gv: base.gv, access: base.access, gk_truncated: true };
+  const { gv, ...rest } = base;
+  return { gv, ...applyMappers("access_token", cloneJson(rest), input) };
+}
+
+/** Claims de perfil padrão do OIDC conforme os escopos (`email`, `profile`). */
+function scopedProfileClaims(user: TokenUserContext, scopes: string[]): Obj {
+  const { email, email_verified, name, picture } = userProfileClaims(user);
+  const claims: Obj = {};
+  if (scopes.includes("email") && email) Object.assign(claims, { email, email_verified });
+  if (scopes.includes("profile")) {
+    if (name) claims.name = name;
+    if (picture) claims.picture = picture;
+  }
+  return claims;
+}
+
+/**
+ * Claims de usuário do id_token (sem `iss`, `aud`, `sub`, `exp`, `iat`, `nonce`, `auth_time`):
+ * perfil conforme os escopos + mappers com alvo `id_token`. Com `withMappers: false`, só a base.
+ */
+export function buildIdTokenClaims(
+  input: BuildClaimsInput,
+  scopes: string[],
+  withMappers = true,
+): Claims {
+  const claims = scopedProfileClaims(input.user, scopes);
+  return withMappers ? applyMappers("id_token", claims, input) : claims;
+}
+
+/** Corpo do `/userinfo` sem o `sub`: perfil conforme os escopos + mappers com alvo `userinfo`. */
+export function buildUserInfoClaims(input: BuildClaimsInput, scopes: string[]): Claims {
+  return applyMappers("userinfo", scopedProfileClaims(input.user, scopes), input);
 }

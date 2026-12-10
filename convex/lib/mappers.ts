@@ -76,8 +76,7 @@ export function parseTemplate(template: string): TemplatePart[] | string {
     }
     const seg = inner.split(".");
     const [head, key, field] = seg;
-    const fieldOk =
-      field === undefined || (DIMENSION_FIELDS as readonly string[]).includes(field);
+    const fieldOk = field === undefined || (DIMENSION_FIELDS as readonly string[]).includes(field);
     if (head !== "dimension" || !key || !SEGMENT.test(key) || seg.length > 3 || !fieldOk) {
       return (
         `molde "${template}": marcador {${inner}} desconhecido. Use {profile}, ` +
