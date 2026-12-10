@@ -1,0 +1,163 @@
+import { ConvexError } from "convex/values";
+import { describe, expect, test } from "vitest";
+import { api, internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
+import {
+  createAuthTest,
+  extractEmailCode,
+  sentEmails,
+  sessionIdentity,
+} from "../../tests/auth/setup";
+
+const PASSWORD = "correct-horse-battery-staple-42!";
+const system = { type: "system" as const };
+
+async function createVerifiedUser(
+  t: ReturnType<typeof createAuthTest>["client"],
+  root: ReturnType<typeof createAuthTest>["root"],
+  email: string,
+) {
+  const signUp = await t.mutation(api.auth.signUpWithEmailPassword, { email, password: PASSWORD });
+  if (!signUp.success) throw new Error(`signUp failed for ${email}`);
+  const emails = await sentEmails(root);
+  const matching = [...emails].reverse().find((e) => e.to.includes(email));
+  if (!matching) throw new Error(`no verification email for ${email}`);
+  const verified = await t.mutation(api.auth.completeSignUpWithEmailPassword, {
+    emailCode: extractEmailCode(matching),
+    browserSecret: signUp.browserSecret,
+  });
+  if (verified.status !== "complete") throw new Error(`verify failed for ${email}`);
+  return {
+    userId: verified.tokens.userId as Id<"users">,
+    identity: sessionIdentity(verified.tokens),
+  };
+}
+
+const errorCode = (err: unknown) =>
+  err instanceof ConvexError ? (err.data as { code?: string })?.code : undefined;
+
+async function setup() {
+  const { root, client: t } = createAuthTest();
+  const admin = await createVerifiedUser(t, root, "admin@mmlo.app");
+  const ana = await createVerifiedUser(t, root, "ana@mmlo.app");
+  const estranho = await createVerifiedUser(t, root, "estranho@mmlo.app");
+  const tenantId = await root.mutation(internal.tenants.create, {
+    actor: system,
+    slug: "mmlo",
+    name: "mmlo",
+  });
+  await root.mutation(internal.tenants.addMember, {
+    actor: system,
+    tenantId,
+    userId: admin.userId,
+    role: "admin",
+  });
+  const mk = async (name: string, publicId: string) =>
+    await root.mutation(internal.clients.create, {
+      actor: system,
+      tenantId,
+      name,
+      publicId,
+      type: "public",
+      redirectUris: [`https://${publicId}.mmlo.app/callback`],
+    });
+  const short = await mk("MY·SHORT", "myshort");
+  const tucano = await mk("Tucano", "tucano");
+  await root.mutation(internal.accessSchema.set, {
+    actor: system,
+    clientId: short,
+    profiles: [{ key: "usuario", name: "Usuário", dimensions: [] }],
+    scopes: [],
+    modifiers: [],
+    dimensions: [],
+  });
+  await root.mutation(internal.accessSchema.set, {
+    actor: system,
+    clientId: tucano,
+    profiles: [
+      { key: "root", name: "Root", dimensions: [] },
+      { key: "admin", name: "Admin", dimensions: [] },
+    ],
+    scopes: [],
+    modifiers: [],
+    dimensions: [],
+  });
+  await root.mutation(internal.grants.grant, {
+    actor: system,
+    clientId: short,
+    userId: ana.userId,
+    profile: "usuario",
+  });
+  return { root, t, admin, ana, estranho, tenantId, short, tucano };
+}
+
+describe("admin/users", () => {
+  test("lista os usuários do tenant com quantos apps cada um acessa", async () => {
+    const { t, admin, tenantId } = await setup();
+    const rows = await t.withIdentity(admin.identity).query(api.admin.users.listByTenant, {
+      tenantId,
+    });
+    const emails = rows.map((r) => r.email);
+    expect(emails).toContain("ana@mmlo.app");
+    expect(emails).toContain("admin@mmlo.app");
+    expect(emails).not.toContain("estranho@mmlo.app");
+    expect(rows.find((r) => r.email === "ana@mmlo.app")?.apps).toBe(1);
+  });
+
+  test("painel do usuário traz todos os apps do tenant com schema e grants", async () => {
+    const { t, admin, ana, tenantId } = await setup();
+    const view = await t.withIdentity(admin.identity).query(api.admin.users.overview, {
+      tenantId,
+      userId: ana.userId,
+    });
+    expect(view.user.email).toBe("ana@mmlo.app");
+    expect(view.apps.map((a) => a.client.clientId).sort()).toEqual(["myshort", "tucano"]);
+    const short = view.apps.find((a) => a.client.clientId === "myshort")!;
+    expect(short.grants.map((g) => g.profile)).toEqual(["usuario"]);
+    expect(view.apps.find((a) => a.client.clientId === "tucano")!.schema?.profiles).toHaveLength(2);
+  });
+
+  test("não mostra usuário sem ligação com o tenant", async () => {
+    const { t, admin, estranho, tenantId } = await setup();
+    await expect(
+      t.withIdentity(admin.identity).query(api.admin.users.overview, {
+        tenantId,
+        userId: estranho.userId,
+      }),
+    ).rejects.toSatisfy((e) => errorCode(e) === "NOT_FOUND");
+  });
+
+  test("define o acesso do usuário em outro app direto do painel", async () => {
+    const { t, admin, ana, tenantId, tucano } = await setup();
+    const asAdmin = t.withIdentity(admin.identity);
+    await asAdmin.mutation(api.admin.users.setAppAccess, {
+      clientId: tucano,
+      userId: ana.userId,
+      grants: [{ profile: "admin" }],
+    });
+    await asAdmin.mutation(api.admin.users.setAppAccess, {
+      clientId: tucano,
+      userId: ana.userId,
+      grants: [{ profile: "root" }],
+    });
+    const view = await asAdmin.query(api.admin.users.overview, { tenantId, userId: ana.userId });
+    expect(view.apps.find((a) => a.client._id === tucano)!.grants.map((g) => g.profile)).toEqual([
+      "root",
+    ]);
+  });
+
+  test("usuário comum não lista nem altera", async () => {
+    const { t, ana, tenantId, tucano } = await setup();
+    const asAna = t.withIdentity(ana.identity);
+    await expect(asAna.query(api.admin.users.listByTenant, { tenantId })).rejects.toSatisfy(
+      (e) => errorCode(e) === "FORBIDDEN",
+    );
+    await expect(
+      asAna.mutation(api.admin.users.setAppAccess, {
+        clientId: tucano,
+        userId: ana.userId,
+        grants: [{ profile: "root" }],
+      }),
+    ).rejects.toSatisfy((e) => errorCode(e) === "FORBIDDEN");
+  });
+});
