@@ -19,6 +19,7 @@ type RpcResponse = {
 
 function setupMcpTest() {
   process.env.CONVEX_SITE_URL = "https://test.convex.site";
+  process.env.GATEKEY_KEY_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
   const authTest = createAuthTest();
   mcpTest.register(authTest.root);
   return authTest;
@@ -156,10 +157,19 @@ describe("Servidor MCP do root", () => {
       role: "admin",
     });
 
-    const { as: asSuper } = await signIn(client, "super@mmlo.app");
+    const { as: asSuper, tokens: superTokens } = await signIn(client, "super@mmlo.app");
     const { as: asAdminA } = await signIn(client, "admin-a@mmlo.app");
     const { as: asAdminB } = await signIn(client, "admin-b@mmlo.app");
     const { as: asMember } = await signIn(client, "member@mmlo.app");
+
+    // Super admin exige MFA: simula verificação MFA concluída na sessão
+    const superSession = await asSuper.query(api.auth.getCurrentSession, {});
+    if (superSession?.sessionId) {
+      await root.mutation(internal.authSession.markSessionMfaVerified, {
+        sessionId: superSession.sessionId,
+      });
+    }
+    void superTokens;
 
     const superKey = (await asSuper.action(api.mcp.createApiKey, { name: "super" })).apiKey;
     const adminAKey = (await asAdminA.action(api.mcp.createApiKey, { name: "admin-a" })).apiKey;
@@ -334,7 +344,7 @@ describe("Servidor MCP do root", () => {
             profile: "operador",
             scopes: ["read"],
             modifiers: [],
-            dimensionValues: { loja: [loja.entityId] },
+            dimensions: [{ dimension: "loja", entityId: loja.entityId }],
           },
         },
         adminAKey,
@@ -381,7 +391,7 @@ describe("Servidor MCP do root", () => {
             profile: "operador",
             scopes: ["read"],
             modifiers: [],
-            dimensionValues: { loja: [loja.entityId] },
+            dimensions: [{ dimension: "loja", entityId: loja.entityId }],
           },
         },
         adminAKey,
@@ -444,12 +454,18 @@ describe("Servidor MCP do root", () => {
     expect(retention.days).toBe(180);
 
     // 9. Chaves de assinatura (super admin; só metadados)
-    await root.action(internal.keyring.keys.ensureActiveKey, {});
+    const keysForbidden = parseToolError(
+      await rpc(root, "tools/call", { name: "keys_list", arguments: {} }, adminAKey),
+    );
+    expect(keysForbidden).toContain("FORBIDDEN");
+
+    await root.action(internal.keyring.actions.rotate, {});
     const keys = parseToolJson(
       await rpc(root, "tools/call", { name: "keys_list", arguments: {} }, superKey),
     ) as Array<Record<string, unknown>>;
     expect(keys.length).toBeGreaterThanOrEqual(1);
     expect(keys[0]?.kid).toBeTruthy();
     expect(keys[0]?.privateKey).toBeUndefined();
+    expect(keys[0]?.encryptedPrivateKey).toBeUndefined();
   });
 });

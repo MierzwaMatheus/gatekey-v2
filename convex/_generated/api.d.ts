@@ -57,6 +57,8 @@ import type * as lib_session from "../lib/session.js";
 import type * as lib_totp from "../lib/totp.js";
 import type * as lib_userEmails from "../lib/userEmails.js";
 import type * as lib_validators from "../lib/validators.js";
+import type * as mcp from "../mcp.js";
+import type * as mcpOps from "../mcpOps.js";
 import type * as mfa from "../mfa.js";
 import type * as mfaStore from "../mfaStore.js";
 import type * as oidc_authorize from "../oidc/authorize.js";
@@ -141,6 +143,8 @@ declare const fullApi: ApiFromModules<{
   "lib/totp": typeof lib_totp;
   "lib/userEmails": typeof lib_userEmails;
   "lib/validators": typeof lib_validators;
+  mcp: typeof mcp;
+  mcpOps: typeof mcpOps;
   mfa: typeof mfa;
   mfaStore: typeof mfaStore;
   "oidc/authorize": typeof oidc_authorize;
