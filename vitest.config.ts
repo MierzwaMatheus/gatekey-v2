@@ -37,6 +37,15 @@ export default defineConfig({
         },
       },
       {
+        plugins: [convexWasmModulePlugin()],
+        test: {
+          name: "scripts",
+          environment: "node",
+          include: ["scripts/**/*.test.ts"],
+          server: { deps: { inline: ["password-hash-wasm"] } },
+        },
+      },
+      {
         test: {
           name: "packages",
           environment: "jsdom",
