@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { getFunctionName, type FunctionReference } from "convex/server";
+import { ConvexError } from "convex/values";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConsentPage } from "./ConsentPage";
@@ -162,5 +163,41 @@ describe("ConsentPage", () => {
     );
 
     expect(await screen.findByText("Tela de Erro")).toBeInTheDocument();
+  });
+
+  it("acesso negado ao permitir: abre a tela /erro do GateKey em vez de despejar o erro", async () => {
+    mockCompleteAuthorization.mockResolvedValueOnce({
+      status: "denied",
+      reason: "USER_BLOCKED",
+      redirectUrl: "https://myshort.mmlo.app/callback?error=access_denied&state=s1",
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/consent?auth_request=req-1&tenant=tucano"]}>
+        <Routes>
+          <Route path="/consent" element={<ConsentPage />} />
+          <Route path="/erro" element={<div>Tela de Erro</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /permitir/i }));
+    expect(await screen.findByText("Tela de Erro")).toBeInTheDocument();
+  });
+
+  it("erro do servidor ao permitir vira frase amigável, sem JSON", async () => {
+    mockCompleteAuthorization.mockRejectedValueOnce(
+      new ConvexError({ code: "INVALID_AUTH_REQUEST", message: "x" }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/consent?auth_request=req-1&tenant=tucano"]}>
+        <Routes>
+          <Route path="/consent" element={<ConsentPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /permitir/i }));
+    expect(
+      await screen.findByText("Este pedido de login venceu. Volte ao app e entre de novo."),
+    ).toBeInTheDocument();
   });
 });
