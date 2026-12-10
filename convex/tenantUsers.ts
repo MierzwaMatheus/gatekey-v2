@@ -6,6 +6,7 @@ import type { QueryCtx } from "./_generated/server";
 import { getAccessSchema } from "./accessSchema";
 import { fail } from "./lib/errors";
 import { getPrimaryEmail } from "./lib/userEmails";
+import { isSuspendedIn } from "./suspension";
 
 /** Teto de linhas lidas por tenant no MVP (poucos usuários por tenant). */
 const MAX_ROWS = 5000;
@@ -87,6 +88,8 @@ export type UserAppAccess = {
   schema: Doc<"accessSchemas"> | null;
   grants: Doc<"grants">[];
   access: Pick<Doc<"clientAccess">, "_id" | "status" | "requestedAt"> | null;
+  /** Acesso mantido, mas login recusado até reativar. */
+  suspended: boolean;
 };
 
 /** Se o usuário tem alguma ligação com o tenant (membro, grant ou pedido). */
@@ -154,6 +157,7 @@ export async function userAccessOverview(
       access: access
         ? { _id: access._id, status: access.status, requestedAt: access.requestedAt }
         : null,
+      suspended: await isSuspendedIn(ctx, userId, c._id),
     });
   }
   apps.sort((a, b) => a.client.name.localeCompare(b.client.name));

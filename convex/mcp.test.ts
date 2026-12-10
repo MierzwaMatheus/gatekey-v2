@@ -122,6 +122,8 @@ describe("Servidor MCP do root", () => {
         "users_list",
         "users_get_access",
         "users_set_app_access",
+        "users_suspend",
+        "users_reactivate",
         "invites_list_pending",
         "invites_send",
         "invites_revoke",

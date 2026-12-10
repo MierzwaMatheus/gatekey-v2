@@ -38,3 +38,22 @@ export const setAppAccess = mutation({
     });
   },
 });
+
+/** Suspende a pessoa no app: mantém o acesso configurado, recusa login e refresh. */
+export const suspend = mutation({
+  args: { clientId: v.id("clients"), userId: v.id("users"), reason: v.optional(v.string()) },
+  handler: async (ctx, args): Promise<null> => {
+    const { userId: adminUserId } = await requireClientAdmin(ctx, args.clientId);
+    await ctx.runMutation(internal.suspension.suspend, { actor: userActor(adminUserId), ...args });
+    return null;
+  },
+});
+
+export const reactivate = mutation({
+  args: { clientId: v.id("clients"), userId: v.id("users") },
+  handler: async (ctx, args): Promise<null> => {
+    const { userId: adminUserId } = await requireClientAdmin(ctx, args.clientId);
+    await ctx.runMutation(internal.suspension.reactivate, { actor: userActor(adminUserId), ...args });
+    return null;
+  },
+});

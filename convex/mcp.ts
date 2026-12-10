@@ -395,6 +395,40 @@ export const mcp: McpServer = new McpServer(components.mcp, {
       },
     }),
 
+    users_suspend: tool({
+      description:
+        "Suspende a pessoa num app: o acesso configurado fica, mas login e refresh são recusados e as sessões caem. Exige confirm: true.",
+      args: {
+        clientId: v.id("clients"),
+        userId: v.id("users"),
+        reason: v.optional(v.string()),
+        confirm: v.boolean(),
+      },
+      annotations: { destructiveHint: true },
+      scope: "admin:write",
+      handler: async (ctx, { confirm, ...args }, user) => {
+        requireConfirm(confirm, "suspender a pessoa no app");
+        await ctx.runMutation(internal.mcpOps.usersSuspend, {
+          actorUserId: user.userId as Id<"users">,
+          ...args,
+        });
+        return { suspended: true };
+      },
+    }),
+
+    users_reactivate: tool({
+      description: "Reativa a pessoa suspensa num app; o acesso que ela tinha volta a valer.",
+      args: { clientId: v.id("clients"), userId: v.id("users") },
+      scope: "admin:write",
+      handler: async (ctx, args, user) => {
+        await ctx.runMutation(internal.mcpOps.usersReactivate, {
+          actorUserId: user.userId as Id<"users">,
+          ...args,
+        });
+        return { suspended: false };
+      },
+    }),
+
     grants_grant: tool({
       description:
         "Concede um grant (perfil, escopos, modificadores e dimensões) a um usuário num client.",

@@ -559,3 +559,34 @@ export const usersSetAppAccess = internalMutation({
     });
   },
 });
+
+export const usersSuspend = internalMutation({
+  args: {
+    actorUserId: v.id("users"),
+    clientId: v.id("clients"),
+    userId: v.id("users"),
+    reason: v.optional(v.string()),
+  },
+  handler: async (ctx, { actorUserId, ...args }): Promise<null> => {
+    await assertUserIsClientAdmin(ctx, actorUserId, args.clientId);
+    await ctx.runMutation(internal.suspension.suspend, {
+      actor: userActor(actorUserId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+    return null;
+  },
+});
+
+export const usersReactivate = internalMutation({
+  args: { actorUserId: v.id("users"), clientId: v.id("clients"), userId: v.id("users") },
+  handler: async (ctx, { actorUserId, ...args }): Promise<null> => {
+    await assertUserIsClientAdmin(ctx, actorUserId, args.clientId);
+    await ctx.runMutation(internal.suspension.reactivate, {
+      actor: userActor(actorUserId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+    return null;
+  },
+});
