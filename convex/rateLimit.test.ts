@@ -98,3 +98,43 @@ describe("limpeza", () => {
     expect(rows.map((r) => r.key)).toEqual(["2.2.2.2"]);
   });
 });
+
+describe("audit log dos bloqueios", () => {
+  test("grava rate_limit.blocked uma vez por janela, sem dado sensível, e sobrevive ao erro", async () => {
+    const t = convexTest(schema, modules);
+    const ctx = actionCtx(t);
+    const tenantId = await t.mutation(internal.tenants.create, {
+      actor: { type: "system" },
+      slug: "mmlo",
+      name: "mmlo",
+    });
+    const { limit, windowMs } = RATE_LIMITS["login.email"];
+    const scope = { tenantId };
+    for (let i = 0; i < limit; i++) await enforceRateLimit(ctx, "login.email", "a@b.c", scope);
+    for (let i = 0; i < 3; i++)
+      await enforceRateLimit(ctx, "login.email", "a@b.c", scope).catch(() => undefined);
+
+    const blocked = (await t.query(internal.audit.listByTenant, { tenantId })).filter(
+      (e) => e.action === "rate_limit.blocked",
+    );
+    expect(blocked).toHaveLength(1);
+    expect(blocked[0]?.actor).toEqual({ type: "system" });
+    expect(blocked[0]?.target).toEqual({ type: "rateLimit", id: "login.email:a@b.c" });
+    expect(blocked[0]?.details).toEqual({
+      name: "login.email",
+      key: "a@b.c",
+      limit,
+      windowMs,
+      retryAfter: Math.ceil(windowMs / 1000),
+    });
+
+    // Nova janela, novo bloqueio, novo registro.
+    vi.setSystemTime(T0 + windowMs + 1);
+    for (let i = 0; i < limit; i++) await enforceRateLimit(ctx, "login.email", "a@b.c", scope);
+    await enforceRateLimit(ctx, "login.email", "a@b.c", scope).catch(() => undefined);
+    const again = (await t.query(internal.audit.listByTenant, { tenantId })).filter(
+      (e) => e.action === "rate_limit.blocked",
+    );
+    expect(again).toHaveLength(2);
+  });
+});
