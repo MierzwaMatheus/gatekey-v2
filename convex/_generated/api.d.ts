@@ -8,10 +8,12 @@
  * @module
  */
 
+import type * as accessSchema from "../accessSchema.js";
 import type * as audit from "../audit.js";
 import type * as clients from "../clients.js";
 import type * as entities from "../entities.js";
 import type * as health from "../health.js";
+import type * as lib_accessSchemaRules from "../lib/accessSchemaRules.js";
 import type * as lib_clientSecret from "../lib/clientSecret.js";
 import type * as lib_errors from "../lib/errors.js";
 import type * as lib_keys from "../lib/keys.js";
@@ -34,10 +36,12 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accessSchema: typeof accessSchema;
   audit: typeof audit;
   clients: typeof clients;
   entities: typeof entities;
   health: typeof health;
+  "lib/accessSchemaRules": typeof lib_accessSchemaRules;
   "lib/clientSecret": typeof lib_clientSecret;
   "lib/errors": typeof lib_errors;
   "lib/keys": typeof lib_keys;
