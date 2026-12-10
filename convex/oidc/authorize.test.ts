@@ -13,15 +13,15 @@ afterEach(() => {
 describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
   test("rejects unlisted redirect_uri with 400 without redirecting", async () => {
     const harness = createOidcTest();
-    await createTenantAndClient(harness, {
+    const { clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "web-app",
+      name: "Web App",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
     const challenge = await computeS256Challenge(VERIFIER);
 
     const res = await harness.root.fetch(
-      `/t/mmlo/authorize?response_type=code&client_id=web-app&redirect_uri=${encodeURIComponent(
+      `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
         "https://evil.example/steal",
       )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid&state=s1`,
     );
@@ -33,15 +33,15 @@ describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
 
   test("requires PKCE S256 for public clients and redirects error to valid redirect_uri", async () => {
     const harness = createOidcTest();
-    await createTenantAndClient(harness, {
+    const { clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "spa-app",
+      name: "SPA App",
       type: "public",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
 
     const res = await harness.root.fetch(
-      `/t/mmlo/authorize?response_type=code&client_id=spa-app&redirect_uri=${encodeURIComponent(
+      `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
         "https://app.mmlo.app/callback",
       )}&scope=openid&state=st42`,
     );
@@ -54,16 +54,16 @@ describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
 
   test("redirects to SPA /login when no SSO session, enforces consent, and issues code on completion", async () => {
     const harness = createOidcTest();
-    await createTenantAndClient(harness, {
+    const { clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "spa-app",
+      name: "SPA App",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
     const user = await createVerifiedUser(harness);
     const challenge = await computeS256Challenge(VERIFIER);
 
     const authRes = await harness.root.fetch(
-      `/t/mmlo/authorize?response_type=code&client_id=spa-app&redirect_uri=${encodeURIComponent(
+      `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
         "https://app.mmlo.app/callback",
       )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid%20profile&state=st1&nonce=n1`,
     );
@@ -100,7 +100,7 @@ describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
 
     // Subsequent /authorize with valid gk_sso cookie skips /login and /consent
     const ssoRes = await harness.root.fetch(
-      `/t/mmlo/authorize?response_type=code&client_id=spa-app&redirect_uri=${encodeURIComponent(
+      `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
         "https://app.mmlo.app/callback",
       )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid%20profile&state=st2`,
       { headers: { Cookie: `gk_sso=${completed.ssoToken}` } },
@@ -114,13 +114,13 @@ describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
 
   test("blocks code issuance when session is MFA-pending (getVerifiedAuthUserId)", async () => {
     const harness = createOidcTest();
-    await createTenantAndClient(harness, {
+    const { clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "spa-app",
+      name: "SPA App",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
     const user = await createVerifiedUser(harness, "mfa@mmlo.app");
-    // Require MFA for this user and sign in again so the new session is mfaStatus=pending
+    // Require MFA for this user and sign in again so the new session is mfaStatus=enroll_required
     await harness.root.mutation(internal.authSession.setUserMfaRequired, {
       userId: user.userId,
       required: true,
@@ -133,7 +133,7 @@ describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
 
     const challenge = await computeS256Challenge(VERIFIER);
     const authRes = await harness.root.fetch(
-      `/t/mmlo/authorize?response_type=code&client_id=spa-app&redirect_uri=${encodeURIComponent(
+      `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
         "https://app.mmlo.app/callback",
       )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid&state=s-mfa`,
     );
@@ -152,16 +152,16 @@ describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
 
   test("accepts loopback redirect_uri with arbitrary port per RFC 8252", async () => {
     const harness = createOidcTest();
-    await createTenantAndClient(harness, {
+    const { clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "cli-tool",
+      name: "CLI Tool",
       type: "public",
       redirectUris: ["http://127.0.0.1/cb"],
     });
     const challenge = await computeS256Challenge(VERIFIER);
 
     const res = await harness.root.fetch(
-      `/t/mmlo/authorize?response_type=code&client_id=cli-tool&redirect_uri=${encodeURIComponent(
+      `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
         "http://127.0.0.1:54321/cb",
       )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid&state=cli1`,
     );
@@ -176,16 +176,16 @@ describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
     vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
 
     const harness = createOidcTest();
-    await createTenantAndClient(harness, {
+    const { clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "spa-app",
+      name: "SPA App",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
     const user = await createVerifiedUser(harness, "sso@mmlo.app");
     const challenge = await computeS256Challenge(VERIFIER);
 
     const authRes = await harness.root.fetch(
-      `/t/mmlo/authorize?response_type=code&client_id=spa-app&redirect_uri=${encodeURIComponent(
+      `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
         "https://app.mmlo.app/callback",
       )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid`,
     );
@@ -199,7 +199,7 @@ describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
     // Advance 8 days (> 7d idle) -> SSO session must be expired, redirecting to /login
     vi.setSystemTime(Date.now() + 8 * DAY_MS);
     const afterIdle = await harness.root.fetch(
-      `/t/mmlo/authorize?response_type=code&client_id=spa-app&redirect_uri=${encodeURIComponent(
+      `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
         "https://app.mmlo.app/callback",
       )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid`,
       { headers: { Cookie: `gk_sso=${completed.ssoToken}` } },

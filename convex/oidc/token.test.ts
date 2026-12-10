@@ -60,9 +60,9 @@ async function postToken(
 describe("OIDC /token endpoint", () => {
   test("authorization_code + PKCE issues access_token and id_token verifiable by published JWKS and matching discovery issuer", async () => {
     const harness = createOidcTest();
-    const { tenantId, clientDocId } = await createTenantAndClient(harness, {
+    const { tenantId, clientDocId, clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "my-short-web",
+      name: "MY SHORT Web",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
     const user = await createVerifiedUser(harness, "alice@mmlo.app");
@@ -92,7 +92,7 @@ describe("OIDC /token endpoint", () => {
 
     const code = await issueAuthCode(harness, {
       slug: "mmlo",
-      clientId: "my-short-web",
+      clientId,
       redirectUri: "https://app.mmlo.app/callback",
       asUser: user.asUser,
       nonce: "nonce-xyz-123",
@@ -100,7 +100,7 @@ describe("OIDC /token endpoint", () => {
 
     const tokenRes = await postToken(harness, "mmlo", {
       grant_type: "authorization_code",
-      client_id: "my-short-web",
+      client_id: clientId,
       redirect_uri: "https://app.mmlo.app/callback",
       code,
       code_verifier: VERIFIER,
@@ -127,10 +127,10 @@ describe("OIDC /token endpoint", () => {
 
     const { payload: atPayload } = await jwtVerify(tokens.access_token, jwks, {
       issuer: disc.issuer,
-      audience: "my-short-web",
+      audience: clientId,
     });
     expect(atPayload.iss).toBe(disc.issuer);
-    expect(atPayload.aud).toBe("my-short-web");
+    expect(atPayload.aud).toBe(clientId);
     expect(atPayload.sub).toBe(user.userId);
     expect(atPayload.jti).toBeTruthy();
     expect(atPayload.gv).toBe(1);
@@ -146,7 +146,7 @@ describe("OIDC /token endpoint", () => {
     // Verify id_token RS256 against published JWKS + nonce
     const { payload: idPayload } = await jwtVerify(tokens.id_token, jwks, {
       issuer: disc.issuer,
-      audience: "my-short-web",
+      audience: clientId,
     });
     expect(idPayload.sub).toBe(user.userId);
     expect(idPayload.nonce).toBe("nonce-xyz-123");
@@ -160,22 +160,22 @@ describe("OIDC /token endpoint", () => {
 
   test("rejects wrong PKCE code_verifier", async () => {
     const harness = createOidcTest();
-    await createTenantAndClient(harness, {
+    const { clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "spa-app",
+      name: "SPA App",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
     const user = await createVerifiedUser(harness, "pkce@mmlo.app");
     const code = await issueAuthCode(harness, {
       slug: "mmlo",
-      clientId: "spa-app",
+      clientId,
       redirectUri: "https://app.mmlo.app/callback",
       asUser: user.asUser,
     });
 
     const res = await postToken(harness, "mmlo", {
       grant_type: "authorization_code",
-      client_id: "spa-app",
+      client_id: clientId,
       redirect_uri: "https://app.mmlo.app/callback",
       code,
       code_verifier: "wrong-verifier-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -186,22 +186,22 @@ describe("OIDC /token endpoint", () => {
 
   test("rejects reused authorization code and records audit event", async () => {
     const harness = createOidcTest();
-    const { tenantId } = await createTenantAndClient(harness, {
+    const { tenantId, clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "spa-app",
+      name: "SPA App",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
     const user = await createVerifiedUser(harness, "reuse-code@mmlo.app");
     const code = await issueAuthCode(harness, {
       slug: "mmlo",
-      clientId: "spa-app",
+      clientId,
       redirectUri: "https://app.mmlo.app/callback",
       asUser: user.asUser,
     });
 
     const first = await postToken(harness, "mmlo", {
       grant_type: "authorization_code",
-      client_id: "spa-app",
+      client_id: clientId,
       redirect_uri: "https://app.mmlo.app/callback",
       code,
       code_verifier: VERIFIER,
@@ -211,7 +211,7 @@ describe("OIDC /token endpoint", () => {
 
     const second = await postToken(harness, "mmlo", {
       grant_type: "authorization_code",
-      client_id: "spa-app",
+      client_id: clientId,
       redirect_uri: "https://app.mmlo.app/callback",
       code,
       code_verifier: VERIFIER,
@@ -222,7 +222,7 @@ describe("OIDC /token endpoint", () => {
     // Reusing the code also revokes derived refresh tokens
     const refreshAfter = await postToken(harness, "mmlo", {
       grant_type: "refresh_token",
-      client_id: "spa-app",
+      client_id: clientId,
       refresh_token: r1,
     });
     expect(refreshAfter.status).toBe(400);
@@ -233,15 +233,15 @@ describe("OIDC /token endpoint", () => {
 
   test("rotates refresh_token and revokes entire family on reuse detection", async () => {
     const harness = createOidcTest();
-    const { tenantId } = await createTenantAndClient(harness, {
+    const { tenantId, clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "spa-app",
+      name: "SPA App",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
     const user = await createVerifiedUser(harness, "refresh@mmlo.app");
     const code = await issueAuthCode(harness, {
       slug: "mmlo",
-      clientId: "spa-app",
+      clientId,
       redirectUri: "https://app.mmlo.app/callback",
       asUser: user.asUser,
     });
@@ -249,7 +249,7 @@ describe("OIDC /token endpoint", () => {
     const initial = await (
       await postToken(harness, "mmlo", {
         grant_type: "authorization_code",
-        client_id: "spa-app",
+        client_id: clientId,
         redirect_uri: "https://app.mmlo.app/callback",
         code,
         code_verifier: VERIFIER,
@@ -259,7 +259,7 @@ describe("OIDC /token endpoint", () => {
     // Rotate R1 -> R2
     const rotatedRes = await postToken(harness, "mmlo", {
       grant_type: "refresh_token",
-      client_id: "spa-app",
+      client_id: clientId,
       refresh_token: initial.refresh_token,
     });
     expect(rotatedRes.status).toBe(200);
@@ -270,7 +270,7 @@ describe("OIDC /token endpoint", () => {
     // Replay R1 -> triggers reuse detection and revokes the entire family (including R2)
     const replayRes = await postToken(harness, "mmlo", {
       grant_type: "refresh_token",
-      client_id: "spa-app",
+      client_id: clientId,
       refresh_token: initial.refresh_token,
     });
     expect(replayRes.status).toBe(400);
@@ -279,7 +279,7 @@ describe("OIDC /token endpoint", () => {
     // R2 must now also be revoked!
     const r2Res = await postToken(harness, "mmlo", {
       grant_type: "refresh_token",
-      client_id: "spa-app",
+      client_id: clientId,
       refresh_token: rotated.refresh_token,
     });
     expect(r2Res.status).toBe(400);
@@ -291,22 +291,22 @@ describe("OIDC /token endpoint", () => {
 
   test("blocking a user revokes active refresh tokens immediately", async () => {
     const harness = createOidcTest();
-    const { tenantId, clientDocId } = await createTenantAndClient(harness, {
+    const { tenantId, clientDocId, clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "spa-app",
+      name: "SPA App",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
     const user = await createVerifiedUser(harness, "blocked@mmlo.app");
     const code = await issueAuthCode(harness, {
       slug: "mmlo",
-      clientId: "spa-app",
+      clientId,
       redirectUri: "https://app.mmlo.app/callback",
       asUser: user.asUser,
     });
     const { refresh_token } = await (
       await postToken(harness, "mmlo", {
         grant_type: "authorization_code",
-        client_id: "spa-app",
+        client_id: clientId,
         redirect_uri: "https://app.mmlo.app/callback",
         code,
         code_verifier: VERIFIER,
@@ -322,7 +322,7 @@ describe("OIDC /token endpoint", () => {
 
     const afterBlock = await postToken(harness, "mmlo", {
       grant_type: "refresh_token",
-      client_id: "spa-app",
+      client_id: clientId,
       refresh_token,
     });
     expect(afterBlock.status).toBe(400);
@@ -331,9 +331,9 @@ describe("OIDC /token endpoint", () => {
 
   test("client_credentials verifies secret via T1 verifyClientSecret and rejects wrong secret", async () => {
     const harness = createOidcTest();
-    await createTenantAndClient(harness, {
+    const { clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "mgmt-svc",
+      name: "Mgmt Service",
       type: "confidential",
       secret: "correct-secret-xyz",
       redirectUris: ["https://svc.mmlo.app/cb"],
@@ -341,14 +341,14 @@ describe("OIDC /token endpoint", () => {
 
     const bad = await postToken(harness, "mmlo", {
       grant_type: "client_credentials",
-      client_id: "mgmt-svc",
+      client_id: clientId,
       client_secret: "wrong-secret",
       scope: "entities:write",
     });
     expect(bad.status).toBe(401);
     expect((await bad.json()).error).toBe("invalid_client");
 
-    const basic = btoa("mgmt-svc:correct-secret-xyz");
+    const basic = btoa(`${clientId}:correct-secret-xyz`);
     const ok = await postToken(
       harness,
       "mmlo",
@@ -367,9 +367,9 @@ describe("OIDC /token endpoint", () => {
     const jwks = createLocalJWKSet(await (await harness.root.fetch("/t/mmlo/jwks")).json());
     const { payload } = await jwtVerify(body.access_token, jwks, {
       issuer: "https://auth.mmlo.app/t/mmlo",
-      audience: "mgmt-svc",
+      audience: clientId,
     });
-    expect(payload.sub).toBe("mgmt-svc");
+    expect(payload.sub).toBe(clientId);
     expect(payload.tenant).toBe("mmlo");
     expect(payload.scope).toBe("entities:write notifications:write");
   });
@@ -379,23 +379,23 @@ describe("OIDC /token endpoint", () => {
     vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
 
     const harness = createOidcTest();
-    await createTenantAndClient(harness, {
+    const { clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "short-refresh",
+      name: "Short Refresh",
       redirectUris: ["https://app.mmlo.app/callback"],
       session: { accessTokenTtlSec: 300, refreshIdleSec: 3600, refreshMaxSec: 7200 },
     });
     const user = await createVerifiedUser(harness, "ttl@mmlo.app");
     const code = await issueAuthCode(harness, {
       slug: "mmlo",
-      clientId: "short-refresh",
+      clientId,
       redirectUri: "https://app.mmlo.app/callback",
       asUser: user.asUser,
     });
     const { refresh_token: r1 } = await (
       await postToken(harness, "mmlo", {
         grant_type: "authorization_code",
-        client_id: "short-refresh",
+        client_id: clientId,
         redirect_uri: "https://app.mmlo.app/callback",
         code,
         code_verifier: VERIFIER,
@@ -406,7 +406,7 @@ describe("OIDC /token endpoint", () => {
     vi.setSystemTime(Date.now() + 45 * 60 * 1000);
     const r2Res = await postToken(harness, "mmlo", {
       grant_type: "refresh_token",
-      client_id: "short-refresh",
+      client_id: clientId,
       refresh_token: r1,
     });
     expect(r2Res.status).toBe(200);
@@ -416,7 +416,7 @@ describe("OIDC /token endpoint", () => {
     vi.setSystemTime(Date.now() + 80 * 60 * 1000);
     const expiredRes = await postToken(harness, "mmlo", {
       grant_type: "refresh_token",
-      client_id: "short-refresh",
+      client_id: clientId,
       refresh_token: r2,
     });
     expect(expiredRes.status).toBe(400);

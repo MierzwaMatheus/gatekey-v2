@@ -49,20 +49,20 @@ async function loginAndGetTokens(
 describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
   test("GET /t/<slug>/userinfo returns user claims for valid Bearer token and rejects cross-tenant token", async () => {
     const harness = createOidcTest();
-    await createTenantAndClient(harness, {
+    const { clientId: clientA } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "spa-a",
+      name: "SPA A",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
     await createTenantAndClient(harness, {
       slug: "other",
-      clientId: "spa-b",
+      name: "SPA B",
       redirectUris: ["https://other.mmlo.app/callback"],
     });
 
     const { user, tokens } = await loginAndGetTokens(harness, {
       slug: "mmlo",
-      clientId: "spa-a",
+      clientId: clientA,
       redirectUri: "https://app.mmlo.app/callback",
       email: "ui@mmlo.app",
     });
@@ -98,14 +98,14 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
 
   test("POST /t/<slug>/revoke revokes refresh token family and records audit log", async () => {
     const harness = createOidcTest();
-    const { tenantId } = await createTenantAndClient(harness, {
+    const { tenantId, clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "spa-rev",
+      name: "SPA Rev",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
     const { tokens } = await loginAndGetTokens(harness, {
       slug: "mmlo",
-      clientId: "spa-rev",
+      clientId,
       redirectUri: "https://app.mmlo.app/callback",
       email: "rev@mmlo.app",
     });
@@ -115,7 +115,7 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         token: tokens.refresh_token,
-        client_id: "spa-rev",
+        client_id: clientId,
       }).toString(),
     });
     expect(revRes.status).toBe(200);
@@ -126,7 +126,7 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "refresh_token",
-        client_id: "spa-rev",
+        client_id: clientId,
         refresh_token: tokens.refresh_token,
       }).toString(),
     });
@@ -138,7 +138,7 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         token: "non-existent-token",
-        client_id: "spa-rev",
+        client_id: clientId,
       }).toString(),
     });
     expect(unknownRes.status).toBe(200);
@@ -149,22 +149,22 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
 
   test("GET /t/<slug>/logout validates post_logout_redirect_uri, clears SSO, revokes refresh tokens", async () => {
     const harness = createOidcTest();
-    const { tenantId } = await createTenantAndClient(harness, {
+    const { tenantId, clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "spa-out",
+      name: "SPA Out",
       redirectUris: ["https://app.mmlo.app/callback"],
       postLogoutRedirectUris: ["https://app.mmlo.app/goodbye"],
     });
     const { tokens, ssoToken } = await loginAndGetTokens(harness, {
       slug: "mmlo",
-      clientId: "spa-out",
+      clientId,
       redirectUri: "https://app.mmlo.app/callback",
       email: "out@mmlo.app",
     });
 
     // Unlisted post_logout_redirect_uri -> 400 without redirect
     const badLogout = await harness.root.fetch(
-      `/t/mmlo/logout?client_id=spa-out&post_logout_redirect_uri=${encodeURIComponent(
+      `/t/mmlo/logout?client_id=${clientId}&post_logout_redirect_uri=${encodeURIComponent(
         "https://evil.example/phish",
       )}`,
     );
@@ -173,7 +173,7 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
 
     // Valid logout clears cookie, revokes refresh tokens, and redirects with state
     const okLogout = await harness.root.fetch(
-      `/t/mmlo/logout?client_id=spa-out&post_logout_redirect_uri=${encodeURIComponent(
+      `/t/mmlo/logout?client_id=${clientId}&post_logout_redirect_uri=${encodeURIComponent(
         "https://app.mmlo.app/goodbye",
       )}&state=bye1`,
       { headers: { Cookie: `gk_sso=${ssoToken}` } },
@@ -189,7 +189,7 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "refresh_token",
-        client_id: "spa-out",
+        client_id: clientId,
         refresh_token: tokens.refresh_token,
       }).toString(),
     });
@@ -201,9 +201,9 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
 
   test("enforces T8 rate limit on POST /t/<slug>/token and returns 429 with Retry-After", async () => {
     const harness = createOidcTest();
-    const { tenantId } = await createTenantAndClient(harness, {
+    const { tenantId, clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
-      clientId: "rate-client",
+      name: "Rate Client",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
 
@@ -227,7 +227,7 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
       },
       body: new URLSearchParams({
         grant_type: "refresh_token",
-        client_id: "rate-client",
+        client_id: clientId,
         refresh_token: "dummy",
       }).toString(),
     });

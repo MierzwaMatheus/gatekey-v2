@@ -23,7 +23,7 @@ export async function createTenantAndClient(
   harness: OidcTestHarness,
   opts: {
     slug?: string;
-    clientId?: string;
+    name?: string;
     type?: "public" | "confidential";
     secret?: string;
     redirectUris?: string[];
@@ -36,7 +36,7 @@ export async function createTenantAndClient(
   } = {},
 ) {
   const slug = opts.slug ?? "mmlo";
-  const clientId = opts.clientId ?? "my-short-web";
+  const name = opts.name ?? "Client App";
   const type = opts.type ?? "public";
   const secretHash =
     type === "confidential"
@@ -52,8 +52,7 @@ export async function createTenantAndClient(
   const clientDocId: Id<"clients"> = await harness.root.mutation(internal.clients.create, {
     actor: SYSTEM_ACTOR,
     tenantId,
-    clientId,
-    name: `Client ${clientId}`,
+    name,
     type,
     secretHash,
     redirectUris: opts.redirectUris ?? ["https://app.mmlo.app/callback"],
@@ -61,7 +60,10 @@ export async function createTenantAndClient(
     session: opts.session,
   });
 
-  return { tenantId, clientDocId, slug, clientId };
+  const clientDoc = await harness.root.run(async (ctx) => await ctx.db.get("clients", clientDocId));
+  if (!clientDoc) throw new Error("client not found after create");
+
+  return { tenantId, clientDocId, slug, clientId: clientDoc.clientId };
 }
 
 export async function createVerifiedUser(
