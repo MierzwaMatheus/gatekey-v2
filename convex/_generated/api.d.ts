@@ -105,6 +105,7 @@ import type * as sdk_announcements from "../sdk/announcements.js";
 import type * as sdk_notifications from "../sdk/notifications.js";
 import type * as sdk_prefs from "../sdk/prefs.js";
 import type * as suspension from "../suspension.js";
+import type * as tenantInvites from "../tenantInvites.js";
 import type * as tenantUsers from "../tenantUsers.js";
 import type * as tenants from "../tenants.js";
 import type * as userPrefs from "../userPrefs.js";
@@ -215,6 +216,7 @@ declare const fullApi: ApiFromModules<{
   "sdk/notifications": typeof sdk_notifications;
   "sdk/prefs": typeof sdk_prefs;
   suspension: typeof suspension;
+  tenantInvites: typeof tenantInvites;
   tenantUsers: typeof tenantUsers;
   tenants: typeof tenants;
   userPrefs: typeof userPrefs;

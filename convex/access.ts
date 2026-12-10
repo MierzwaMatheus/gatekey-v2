@@ -5,6 +5,7 @@ import { internalMutation, internalQuery, type MutationCtx } from "./_generated/
 import { getAccessSchema } from "./accessSchema";
 import { recordAudit, withAuditOrigin } from "./audit";
 import { getClientAccess } from "./clientAccess";
+import { acceptOpenTenantInvites } from "./tenantInvites";
 import { checkGrantConflict, createGrant, validateGrantInput } from "./grants";
 import { grantInput } from "./lib/grantInput";
 import { acceptInvite, pendingInvitesFor } from "./invites";
@@ -90,6 +91,7 @@ export async function resolveUserClientAccess(
   if (current) return current;
 
   await acceptPendingInvites(ctx, client, userId, by);
+  await acceptOpenTenantInvites(ctx, client.tenantId, userId, by);
   const invited = await allowed(ctx, userId, clientId);
   if (invited) return invited;
 

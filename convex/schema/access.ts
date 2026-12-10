@@ -128,6 +128,46 @@ export const accessTables = {
     .index("by_tenant", ["tenantId"]),
 
   /**
+   * Convite para o tenant (#26): a pessoa aparece como convidada na tela de usuários
+   * e os acessos dela em cada app ficam em `pendingAppAccess` até o aceite.
+   */
+  tenantInvites: defineTable({
+    tenantId: v.id("tenants"),
+    /** E-mail normalizado. */
+    email: v.string(),
+    name: v.optional(v.string()),
+    tokenHash: v.string(),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("revoked"),
+      v.literal("expired"),
+    ),
+    expiresAt: v.number(),
+    invitedBy: v.optional(v.id("users")),
+    acceptedBy: v.optional(v.id("users")),
+    acceptedAt: v.optional(v.number()),
+  })
+    .index("by_tokenHash", ["tokenHash"])
+    .index("by_tenant_status", ["tenantId", "status"])
+    .index("by_email_status", ["email", "status"]),
+
+  /** Acessos de um convidado num app, já validados, aplicados no aceite. */
+  pendingAppAccess: defineTable({
+    tenantId: v.id("tenants"),
+    inviteId: v.id("tenantInvites"),
+    clientId: v.id("clients"),
+    grants: v.array(
+      v.object({
+        profile: v.string(),
+        scopes: v.array(v.string()),
+        modifiers: v.array(v.string()),
+        dimensions: v.array(dimensionValue),
+      }),
+    ),
+  }).index("by_invite_client", ["inviteId", "clientId"]),
+
+  /**
    * Convites (#6). Ao aceitar: se a conta já existe, só vira grant; se não, a conta
    * é criada no cadastro e depois vira grant. Fluxo de aceite é da T7.
    */

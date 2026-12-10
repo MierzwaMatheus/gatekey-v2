@@ -106,7 +106,10 @@ export async function validateGrantInput(
   const seen = new Set<string>();
   for (const d of input.dimensions ?? []) {
     const list = byDim.get(d.dimension) ?? [];
-    if (!profile.dimensions.includes(d.dimension) || (list.length > 0 && !multiple.has(d.dimension))) {
+    if (
+      !profile.dimensions.includes(d.dimension) ||
+      (list.length > 0 && !multiple.has(d.dimension))
+    ) {
       fail("UNEXPECTED_DIMENSION", `Dimensão "${d.dimension}" não cabe no perfil.`);
     }
     const k = `${d.dimension}=${d.entityId}`;
@@ -122,7 +125,12 @@ export async function validateGrantInput(
     const def = schema.dimensions.find((x) => x.key === dk);
     for (const entityId of entityIds) {
       const entity = await ctx.db.get("entities", entityId);
-      if (!def || !entity || entity.tenantId !== client.tenantId || entity.type !== def.entityType) {
+      if (
+        !def ||
+        !entity ||
+        entity.tenantId !== client.tenantId ||
+        entity.type !== def.entityType
+      ) {
         fail("INVALID_DIMENSION_VALUE", `Entidade inválida para a dimensão "${dk}".`);
       }
       if (def.dependsOn !== undefined) {
@@ -270,7 +278,8 @@ async function assertProfilesStillHeld(
       .withIndex("by_client_user", (q) => q.eq("clientId", clientId))
       .filter((q) => q.eq(q.field("profile"), key))
       .first();
-    if (!holder) fail("LAST_HOLDER", `O app precisa de pelo menos uma pessoa com o perfil "${key}".`);
+    if (!holder)
+      fail("LAST_HOLDER", `O app precisa de pelo menos uma pessoa com o perfil "${key}".`);
   }
 }
 
@@ -295,18 +304,47 @@ export const setForUserClient = internalMutation({
     userId: v.id("users"),
     grants: v.array(v.object(grantInput)),
   },
-  handler: async (ctx, { actor, auditOrigin, clientId, userId, grants }) => {
+  handler: async (ctx, args) => await setUserClientGrants(ctx, args),
+});
+
+/** Valida e normaliza um conjunto de grants para o client (sem gravar). */
+export async function validateGrantSet(
+  ctx: QueryCtx,
+  client: Doc<"clients">,
+  grants: GrantInput[],
+): Promise<NormalizedGrant[]> {
+  const wanted: NormalizedGrant[] = [];
+  for (const input of grants) {
+    const { grant, schema } = await validateGrantInput(ctx, client, input);
+    const conflict = findGrantConflict(schema.profiles, grant, wanted);
+    if (conflict) fail(conflict, CONFLICT_MESSAGES[conflict]);
+    wanted.push(grant);
+  }
+  return wanted;
+}
+
+export async function setUserClientGrants(
+  ctx: MutationCtx,
+  {
+    actor,
+    auditOrigin,
+    clientId,
+    userId,
+    grants,
+  }: {
+    actor: Actor;
+    auditOrigin?: string;
+    clientId: Id<"clients">;
+    userId: Id<"users">;
+    grants: GrantInput[];
+  },
+): Promise<number> {
+  {
     const client = await ctx.db.get("clients", clientId);
     if (!client) fail("NOT_FOUND", "Client não existe.");
     if (!(await ctx.db.get("users", userId))) fail("NOT_FOUND", "Usuário não existe.");
 
-    const wanted: NormalizedGrant[] = [];
-    for (const input of grants) {
-      const { grant, schema } = await validateGrantInput(ctx, client, input);
-      const conflict = findGrantConflict(schema.profiles, grant, wanted);
-      if (conflict) fail(conflict, CONFLICT_MESSAGES[conflict]);
-      wanted.push(grant);
-    }
+    const wanted = await validateGrantSet(ctx, client, grants);
 
     const existing = await listGrants(ctx, userId, clientId);
     const pending = new Map<string, NormalizedGrant>();
@@ -365,8 +403,8 @@ export const setForUserClient = internalMutation({
       });
     }
     return gv;
-  },
-});
+  }
+}
 
 export const listForUserClient = internalQuery({
   args: { userId: v.id("users"), clientId: v.id("clients") },
