@@ -1,6 +1,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, test } from "vitest";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -30,7 +31,7 @@ async function setup() {
   for (const key of ["regional", "loja"]) {
     await t.mutation(internal.entities.createType, { actor: system, tenantId, key, name: key });
   }
-  const entity = (type: string, name: string, parentId?: typeof sul) =>
+  const entity = (type: string, name: string, parentId?: Id<"entities">) =>
     t.mutation(internal.entities.create, { actor: system, tenantId, type, name, parentId });
   const sul = await entity("regional", "Sul");
   const norte = await entity("regional", "Norte");
