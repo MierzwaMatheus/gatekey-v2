@@ -49,6 +49,7 @@ export function GateKeyProvider({
   jwksResolver,
   fetch: customFetch,
   onNavigate,
+  silentSignIn,
 }: GateKeyProviderProps) {
   const scopesKey = scopes?.join(" ") ?? "";
 
@@ -81,6 +82,11 @@ export function GateKeyProvider({
     customFetch,
     onNavigate,
   ]);
+
+  // Fora das dependências do client: a função pode mudar a cada render sem recriá-lo.
+  useEffect(() => {
+    if (silentSignIn !== undefined) client.setSilentSignIn(silentSignIn);
+  }, [client, silentSignIn]);
 
   useEffect(() => {
     const detach = client.attachWindowListeners();
