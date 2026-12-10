@@ -26,7 +26,6 @@ export async function createMgmtEnv() {
     redirectUris: ["https://a.mmlo.app/cb"],
     managementScopes: [...MANAGEMENT_SCOPES],
   });
-  await setSchema(harness, a.clientDocId);
   for (const key of ["regional", "loja"]) {
     await harness.root.mutation(internal.entities.createType, {
       actor: SYSTEM,
@@ -35,6 +34,7 @@ export async function createMgmtEnv() {
       name: key,
     });
   }
+  await setSchema(harness, a.clientDocId);
   return { harness, app: a as MgmtApp };
 }
 

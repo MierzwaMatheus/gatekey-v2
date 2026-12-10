@@ -106,7 +106,10 @@ describe("Management API: autenticação", () => {
       name: "Sul",
     });
     expect(res.status).toBe(403);
-    expect(res.json).toEqual({ error: "insufficient_scope", message: expect.stringContaining("entities:write") });
+    expect(res.json).toEqual({
+      error: "insufficient_scope",
+      message: expect.stringContaining("entities:write"),
+    });
     expect((await api(harness, app.slug, token, "GET", "/grants")).status).toBe(403);
     expect((await api(harness, app.slug, token, "GET", "/invites")).status).toBe(403);
     expect((await api(harness, app.slug, token, "POST", "/notifications", {})).status).toBe(403);
@@ -135,7 +138,14 @@ describe("Management API: autenticação", () => {
       ["POST", "/access-schema"],
       ["GET", "/access-schema"],
     ] as const) {
-      const res = await api(harness, app.slug, token, method, path, {});
+      const res = await api(
+        harness,
+        app.slug,
+        token,
+        method,
+        path,
+        method === "GET" ? undefined : {},
+      );
       expect(res.status, `${method} ${path}`).toBe(403);
       expect(res.json.error).toBe("forbidden");
     }

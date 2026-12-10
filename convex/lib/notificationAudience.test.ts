@@ -29,8 +29,8 @@ describe("userMatchesAudience", () => {
     expect(
       userMatchesAudience({ kind: "grants", profiles: ["admin"], scopes: ["x"] }, "u1", grants),
     ).toBe(false);
-    expect(
-      userMatchesAudience({ kind: "grants", profiles: ["admin"], scopes: [] }, "u1", []),
-    ).toBe(false);
+    expect(userMatchesAudience({ kind: "grants", profiles: ["admin"], scopes: [] }, "u1", [])).toBe(
+      false,
+    );
   });
 });
