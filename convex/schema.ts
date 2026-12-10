@@ -9,6 +9,7 @@ import { notificationsTables } from "./schema/notifications";
 import { oidcTables } from "./schema/oidc";
 import { rateLimitTables } from "./schema/rateLimit";
 import { tenantsTables } from "./schema/tenants";
+import { userPrefsTables } from "./schema/userPrefs";
 import { userProfilesTables } from "./schema/userProfiles";
 
 export default defineSchema({
@@ -23,4 +24,5 @@ export default defineSchema({
   ...rateLimitTables,
   ...mfaTables,
   ...notificationsTables,
+  ...userPrefsTables,
 });

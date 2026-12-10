@@ -92,6 +92,7 @@ import type * as schema_notifications from "../schema/notifications.js";
 import type * as schema_oidc from "../schema/oidc.js";
 import type * as schema_rateLimit from "../schema/rateLimit.js";
 import type * as schema_tenants from "../schema/tenants.js";
+import type * as schema_userPrefs from "../schema/userPrefs.js";
 import type * as schema_userProfiles from "../schema/userProfiles.js";
 import type * as tenants from "../tenants.js";
 import type * as userProfiles from "../userProfiles.js";
@@ -188,6 +189,7 @@ declare const fullApi: ApiFromModules<{
   "schema/oidc": typeof schema_oidc;
   "schema/rateLimit": typeof schema_rateLimit;
   "schema/tenants": typeof schema_tenants;
+  "schema/userPrefs": typeof schema_userPrefs;
   "schema/userProfiles": typeof schema_userProfiles;
   tenants: typeof tenants;
   userProfiles: typeof userProfiles;
