@@ -1,0 +1,450 @@
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  HudPanel,
+  Input,
+  Label,
+  SectionTitle,
+} from "@gatekey/ui";
+import { useAction, useMutation } from "convex/react";
+import { Copy, KeyRound, Pencil, Plus } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { api } from "../../lib/convexApi";
+import { useAdminContext } from "./AdminContext";
+import { useTenantClients } from "./ClientSelector";
+import { formatError, splitLinesOrCommas } from "./adminUtils";
+
+type ClientType = "public" | "confidential";
+type SignupMode = "invite" | "open";
+type UserPrefsMode = "shared" | "own" | "off";
+
+export function ClientsSection() {
+  const { selectedTenantId, notify } = useAdminContext();
+  const { clients } = useTenantClients();
+  const createClient = useAction(api.admin.clients.create);
+  const updateClient = useMutation(api.admin.clients.update);
+  const rotateSecret = useAction(api.admin.clients.rotateSecret);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<(typeof clients)[number] | null>(null);
+  const [revealedSecret, setRevealedSecret] = useState<{
+    clientId: string;
+    secret: string;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Create form state
+  const [name, setName] = useState("");
+  const [type, setType] = useState<ClientType>("public");
+  const [redirectUris, setRedirectUris] = useState("");
+  const [postLogoutUris, setPostLogoutUris] = useState("");
+  const [signupMode, setSignupMode] = useState<SignupMode>("invite");
+  const [defaultProfile, setDefaultProfile] = useState("");
+  const [userPrefsMode, setUserPrefsMode] = useState<UserPrefsMode>("shared");
+  const [accessTtl, setAccessTtl] = useState("");
+  const [refreshIdle, setRefreshIdle] = useState("");
+  const [refreshMax, setRefreshMax] = useState("");
+
+  // Edit form state
+  const [editDisabled, setEditDisabled] = useState(false);
+
+  function resetForm() {
+    setName("");
+    setType("public");
+    setRedirectUris("");
+    setPostLogoutUris("");
+    setSignupMode("invite");
+    setDefaultProfile("");
+    setUserPrefsMode("shared");
+    setAccessTtl("");
+    setRefreshIdle("");
+    setRefreshMax("");
+    setError(null);
+  }
+
+  function buildSessionPatch() {
+    const patch: {
+      accessTokenTtlSec?: number;
+      refreshIdleSec?: number;
+      refreshMaxSec?: number;
+    } = {};
+    if (accessTtl.trim()) patch.accessTokenTtlSec = Number(accessTtl);
+    if (refreshIdle.trim()) patch.refreshIdleSec = Number(refreshIdle);
+    if (refreshMax.trim()) patch.refreshMaxSec = Number(refreshMax);
+    return Object.keys(patch).length > 0 ? patch : undefined;
+  }
+
+  async function handleCreate(e: FormEvent) {
+    e.preventDefault();
+    if (!selectedTenantId) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await createClient({
+        tenantId: selectedTenantId,
+        name: name.trim(),
+        type,
+        redirectUris: splitLinesOrCommas(redirectUris),
+        postLogoutRedirectUris: splitLinesOrCommas(postLogoutUris),
+        signupMode,
+        defaultProfile:
+          signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : undefined,
+        userPrefsMode,
+        session: buildSessionPatch(),
+      });
+      setCreateOpen(false);
+      resetForm();
+      if (res.secret) {
+        setRevealedSecret({ clientId: res.clientId, secret: res.secret });
+      }
+      notify("Client criado", res.clientId);
+    } catch (err) {
+      setError(formatError(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function openEdit(client: (typeof clients)[number]) {
+    setEditing(client);
+    setName(client.name);
+    setRedirectUris(client.redirectUris.join("\n"));
+    setPostLogoutUris(client.postLogoutRedirectUris.join("\n"));
+    setSignupMode(client.signupMode);
+    setDefaultProfile(client.defaultProfile ?? "");
+    setUserPrefsMode(client.userPrefsMode);
+    setAccessTtl(client.session?.accessTokenTtlSec?.toString() ?? "");
+    setRefreshIdle(client.session?.refreshIdleSec?.toString() ?? "");
+    setRefreshMax(client.session?.refreshMaxSec?.toString() ?? "");
+    setEditDisabled(client.disabled);
+    setError(null);
+  }
+
+  async function handleUpdate(e: FormEvent) {
+    e.preventDefault();
+    if (!editing) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await updateClient({
+        clientId: editing._id,
+        name: name.trim(),
+        redirectUris: splitLinesOrCommas(redirectUris),
+        postLogoutRedirectUris: splitLinesOrCommas(postLogoutUris),
+        signupMode,
+        defaultProfile:
+          signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : null,
+        userPrefsMode,
+        session: buildSessionPatch(),
+        disabled: editDisabled,
+      });
+      setEditing(null);
+      resetForm();
+      notify("Client atualizado");
+    } catch (err) {
+      setError(formatError(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRotateSecret(client: (typeof clients)[number]) {
+    try {
+      const { secret } = await rotateSecret({ clientId: client._id });
+      setRevealedSecret({ clientId: client.clientId, secret });
+      notify("Secret rotacionado");
+    } catch (err) {
+      notify("Erro ao rotacionar secret", formatError(err));
+    }
+  }
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <SectionTitle>Clients</SectionTitle>
+        <Button
+          size="sm"
+          disabled={!selectedTenantId}
+          onClick={() => {
+            resetForm();
+            setCreateOpen(true);
+          }}
+        >
+          <Plus className="mr-1.5 h-4 w-4" />
+          Novo client
+        </Button>
+      </div>
+
+      {clients.length === 0 ? (
+        <HudPanel className="p-6 text-sm text-gk-muted">
+          Nenhum client cadastrado neste tenant.
+        </HudPanel>
+      ) : (
+        <div className="grid gap-3">
+          {clients.map((client) => (
+            <HudPanel
+              key={client._id}
+              className="flex flex-wrap items-center justify-between gap-4 p-4"
+            >
+              <div className="grid gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-gk-fg-strong">{client.name}</span>
+                  <code className="rounded border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-xs text-gk-accent-2">
+                    {client.clientId}
+                  </code>
+                  <span className="rounded border border-white/10 px-2 py-0.5 font-mono text-[11px] text-gk-muted">
+                    {client.type}
+                  </span>
+                  {client.disabled ? (
+                    <span className="rounded border border-red-500/40 bg-red-500/10 px-2 py-0.5 font-mono text-[11px] text-red-300">
+                      desativado
+                    </span>
+                  ) : null}
+                </div>
+                <p className="font-mono text-xs text-gk-muted">
+                  signup: {client.signupMode}
+                  {client.defaultProfile ? ` (${client.defaultProfile})` : ""} · prefs:{" "}
+                  {client.userPrefsMode} · redirects: {client.redirectUris.length}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {client.type === "confidential" ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void handleRotateSecret(client)}
+                  >
+                    <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+                    Rotacionar secret
+                  </Button>
+                ) : null}
+                <Button variant="outline" size="sm" onClick={() => openEdit(client)}>
+                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                  Editar
+                </Button>
+              </div>
+            </HudPanel>
+          ))}
+        </div>
+      )}
+
+      {/* Secret exibido uma única vez */}
+      <Dialog
+        open={revealedSecret !== null}
+        onOpenChange={(open) => !open && setRevealedSecret(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Client secret gerado</DialogTitle>
+            <DialogDescription>
+              Copie o secret agora — ele não será exibido novamente.
+            </DialogDescription>
+          </DialogHeader>
+          {revealedSecret ? (
+            <div className="grid gap-3">
+              <p className="font-mono text-xs text-gk-muted">
+                client_id: <span className="text-gk-fg-strong">{revealedSecret.clientId}</span>
+              </p>
+              <div className="flex items-center gap-2 rounded border border-gk-accent/40 bg-black/40 p-3">
+                <code className="flex-1 break-all font-mono text-xs text-gk-accent-lime">
+                  {revealedSecret.secret}
+                </code>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(revealedSecret.secret);
+                    notify("Secret copiado");
+                  }}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button onClick={() => setRevealedSecret(null)}>Entendi</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Criar / Editar */}
+      <Dialog
+        open={createOpen || editing !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setCreateOpen(false);
+            setEditing(null);
+          }
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editing ? `Editar ${editing.name}` : "Novo client"}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={editing ? handleUpdate : handleCreate} className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="client-name">Nome</Label>
+              <Input
+                id="client-name"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+
+            {!editing ? (
+              <div className="grid gap-1.5">
+                <Label htmlFor="client-type">Tipo</Label>
+                <select
+                  id="client-type"
+                  value={type}
+                  onChange={(e) => setType(e.target.value as ClientType)}
+                  className="h-10 rounded-md border border-white/15 bg-gk-surface px-3 text-sm text-gk-fg-strong"
+                >
+                  <option value="public">Público (SPA / CLI)</option>
+                  <option value="confidential">Confidencial (backend)</option>
+                </select>
+              </div>
+            ) : null}
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="client-redirects">Redirect URIs (uma por linha)</Label>
+              <textarea
+                id="client-redirects"
+                required
+                rows={3}
+                placeholder="https://app.mmlo.app/callback"
+                value={redirectUris}
+                onChange={(e) => setRedirectUris(e.target.value)}
+                className="rounded-md border border-white/15 bg-gk-surface p-2.5 font-mono text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
+              />
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="client-logout-redirects">Post-logout Redirect URIs</Label>
+              <textarea
+                id="client-logout-redirects"
+                rows={2}
+                value={postLogoutUris}
+                onChange={(e) => setPostLogoutUris(e.target.value)}
+                className="rounded-md border border-white/15 bg-gk-surface p-2.5 font-mono text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="client-signup">Modo de acesso</Label>
+                <select
+                  id="client-signup"
+                  value={signupMode}
+                  onChange={(e) => setSignupMode(e.target.value as SignupMode)}
+                  className="h-10 rounded-md border border-white/15 bg-gk-surface px-3 text-sm text-gk-fg-strong"
+                >
+                  <option value="invite">Somente convite (invite)</option>
+                  <option value="open">Aberto (open)</option>
+                </select>
+              </div>
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="client-prefs">User Prefs</Label>
+                <select
+                  id="client-prefs"
+                  value={userPrefsMode}
+                  onChange={(e) => setUserPrefsMode(e.target.value as UserPrefsMode)}
+                  className="h-10 rounded-md border border-white/15 bg-gk-surface px-3 text-sm text-gk-fg-strong"
+                >
+                  <option value="shared">Compartilhado (shared)</option>
+                  <option value="own">Próprio (own)</option>
+                  <option value="off">Desligado (off)</option>
+                </select>
+              </div>
+            </div>
+
+            {signupMode === "open" ? (
+              <div className="grid gap-1.5">
+                <Label htmlFor="client-default-profile">Perfil padrão (opcional)</Label>
+                <Input
+                  id="client-default-profile"
+                  placeholder="viewer"
+                  value={defaultProfile}
+                  onChange={(e) => setDefaultProfile(e.target.value)}
+                />
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="grid gap-1">
+                <Label htmlFor="client-ttl">Access (s)</Label>
+                <Input
+                  id="client-ttl"
+                  type="number"
+                  placeholder="300"
+                  value={accessTtl}
+                  onChange={(e) => setAccessTtl(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label htmlFor="client-idle">Refresh idle (s)</Label>
+                <Input
+                  id="client-idle"
+                  type="number"
+                  placeholder="604800"
+                  value={refreshIdle}
+                  onChange={(e) => setRefreshIdle(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label htmlFor="client-max">Refresh máx (s)</Label>
+                <Input
+                  id="client-max"
+                  type="number"
+                  placeholder="2592000"
+                  value={refreshMax}
+                  onChange={(e) => setRefreshMax(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {editing ? (
+              <label className="flex items-center gap-2 text-sm text-gk-fg">
+                <input
+                  type="checkbox"
+                  checked={editDisabled}
+                  onChange={(e) => setEditDisabled(e.target.checked)}
+                />
+                Client desativado
+              </label>
+            ) : null}
+
+            {error ? <p className="text-xs text-red-400">{error}</p> : null}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setCreateOpen(false);
+                  setEditing(null);
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "Salvando..." : editing ? "Salvar" : "Criar client"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
