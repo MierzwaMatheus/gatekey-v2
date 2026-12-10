@@ -1,3 +1,4 @@
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -223,4 +224,51 @@ export const getVersion = internalQuery({
 export const bumpVersion = internalMutation({
   args: { userId: v.id("users"), clientId: v.id("clients") },
   handler: async (ctx, { userId, clientId }) => await bumpGrantVersion(ctx, userId, clientId),
+});
+
+const MAX_PAGE = 100;
+
+/**
+ * Usuários com ao menos um grant no client, um por linha com os grants dele.
+ * Paginação própria por `userId` (o cursor é o último userId da página), porque a
+ * tabela tem um grant por linha e a página precisa de usuários distintos.
+ */
+export const listUsersByClient = internalQuery({
+  args: { clientId: v.id("clients"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { clientId, paginationOpts }) => {
+    let after: Id<"users"> | null = null;
+    if (paginationOpts.cursor) {
+      after = ctx.db.normalizeId("users", paginationOpts.cursor);
+      if (!after) fail("INVALID_CURSOR", "Cursor inválido.");
+    }
+    const nextUser = async (from: Id<"users"> | null) => {
+      const g = await ctx.db
+        .query("grants")
+        .withIndex("by_client_user", (q) =>
+          from ? q.eq("clientId", clientId).gt("userId", from) : q.eq("clientId", clientId),
+        )
+        .first();
+      return g?.userId ?? null;
+    };
+    const size = Math.max(1, Math.min(paginationOpts.numItems, MAX_PAGE));
+    const page = [];
+    let isDone = false;
+    while (page.length < size) {
+      const userId = await nextUser(after);
+      if (!userId) {
+        isDone = true;
+        break;
+      }
+      const user = await ctx.db.get("users", userId);
+      page.push({
+        userId,
+        email: user?.email ?? null,
+        name: user?.name ?? null,
+        grants: await listGrants(ctx, userId, clientId),
+      });
+      after = userId;
+    }
+    if (!isDone) isDone = (await nextUser(after)) === null;
+    return { page, isDone, continueCursor: after ?? "" };
+  },
 });

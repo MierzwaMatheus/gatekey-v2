@@ -6,7 +6,10 @@ import { setupAccess, system } from "./access.fixtures";
 describe("grants.listUsersByClient", () => {
   test("lista cada usuário com acesso uma vez, com os grants, paginado", async () => {
     const s = await setupAccess();
-    const grant = (userId: Id<"users">, input: object) =>
+    const grant = (
+      userId: Id<"users">,
+      input: { profile: string; dimensions?: { dimension: string; entityId: Id<"entities"> }[] },
+    ) =>
       s.t.mutation(internal.grants.grant, {
         actor: system,
         clientId: s.clientId,

@@ -69,7 +69,7 @@ export const accessTables = {
     dimensions: v.array(dimensionValue),
   })
     .index("by_user_client", ["userId", "clientId"])
-    .index("by_client", ["clientId"])
+    .index("by_client_user", ["clientId", "userId"])
     .index("by_user", ["userId"]),
 
   /** Versão dos grants de um usuário num client: claim `gv` do token. */
