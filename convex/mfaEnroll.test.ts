@@ -70,7 +70,9 @@ describe("cadastro do TOTP", () => {
     });
 
     // Backup codes guardados só como hash.
-    const stored = await test.root.run(async (ctx) => await ctx.db.query("mfaBackupCodes").collect());
+    const stored = await test.root.run(
+      async (ctx) => await ctx.db.query("mfaBackupCodes").collect(),
+    );
     expect(stored).toHaveLength(10);
     for (const c of confirmed.backupCodes) expect(JSON.stringify(stored)).not.toContain(c);
 
@@ -153,9 +155,9 @@ describe("cadastro do TOTP", () => {
     await registerUser(test, "eva@mmlo.app");
     const { as } = await signIn(test.client, "eva@mmlo.app");
 
-    await expect(as.action(api.mfa.confirmTotpEnrollment, { code: "123456" })).rejects.toMatchObject(
-      code("MFA_NO_ENROLLMENT"),
-    );
+    await expect(
+      as.action(api.mfa.confirmTotpEnrollment, { code: "123456" }),
+    ).rejects.toMatchObject(code("MFA_NO_ENROLLMENT"));
 
     const first = await as.action(api.mfa.startTotpEnrollment, {});
     vi.setSystemTime(T0 + 10 * 60_000 + 1);

@@ -2,13 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import { createAuthTest } from "../tests/auth/setup";
 import { RATE_LIMITS } from "./lib/rateLimitConfig";
-import {
-  currentCode,
-  MFA_TEST_KEY,
-  registerUser,
-  signIn,
-  type AuthTest,
-} from "../tests/mfa/setup";
+import { currentCode, MFA_TEST_KEY, registerUser, signIn, type AuthTest } from "../tests/mfa/setup";
 
 const T0 = Date.UTC(2027, 0, 1, 12, 0, 0);
 const STEP = 30_000;
@@ -151,9 +145,9 @@ describe("desafio de MFA no login", () => {
     await as.action(api.mfa.verifyChallenge, { code: await currentCode(secret) });
     const again = await signIn(test.client, "eva@mmlo.app");
     for (let i = 0; i < 4; i++) {
-      await expect(
-        again.as.action(api.mfa.verifyChallenge, { code: wrong }),
-      ).rejects.toMatchObject(code("MFA_INVALID_CODE"));
+      await expect(again.as.action(api.mfa.verifyChallenge, { code: wrong })).rejects.toMatchObject(
+        code("MFA_INVALID_CODE"),
+      );
     }
     failed = await audit(test, "mfa.challenge_failed_repeatedly");
     expect(failed).toHaveLength(1);

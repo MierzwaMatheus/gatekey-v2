@@ -1,13 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { createAuthTest } from "../tests/auth/setup";
-import {
-  currentCode,
-  MFA_TEST_KEY,
-  registerUser,
-  signIn,
-  type AuthTest,
-} from "../tests/mfa/setup";
+import { currentCode, MFA_TEST_KEY, registerUser, signIn, type AuthTest } from "../tests/mfa/setup";
 
 const T0 = Date.UTC(2027, 0, 1, 12, 0, 0);
 const STEP = 30_000;
@@ -134,9 +128,9 @@ describe("regenerar backup codes", () => {
     expect(regen[0]).toMatchObject({ actor: { type: "user", userId }, details: { count: 10 } });
 
     const next = await signIn(test.client, "fabio@mmlo.app");
-    await expect(
-      next.as.action(api.mfa.verifyChallenge, { code: old[1]! }),
-    ).rejects.toMatchObject(code("MFA_INVALID_CODE"));
+    await expect(next.as.action(api.mfa.verifyChallenge, { code: old[1]! })).rejects.toMatchObject(
+      code("MFA_INVALID_CODE"),
+    );
     await next.as.action(api.mfa.verifyChallenge, { code: backupCodes[0]! });
   });
 
