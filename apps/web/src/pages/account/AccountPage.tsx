@@ -15,6 +15,7 @@ import {
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { ProtectedRoute } from "../../components/ProtectedRoute";
+import { formatAuthError } from "../../lib/authErrors";
 import { api } from "../../lib/convexApi";
 import {
   copyToClipboard,
@@ -174,7 +175,7 @@ function PasskeysSection({ enabled }: { enabled: boolean }) {
     try {
       const start = await startPasskeyRegistration({});
       if (!start.success) {
-        setError(`Não foi possível iniciar o cadastro (${start.userError.error}).`);
+        setError(formatAuthError(start.userError));
         return;
       }
       const response = await registerPasskeyWithBrowser(
@@ -185,7 +186,7 @@ function PasskeysSection({ enabled }: { enabled: boolean }) {
         ...(newName.trim() ? { name: newName.trim() } : {}),
       });
       if (!finish.success) {
-        setError(`Não foi possível concluir o cadastro (${finish.userError.error}).`);
+        setError(formatAuthError(finish.userError));
         return;
       }
       setNewName("");
