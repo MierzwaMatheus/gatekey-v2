@@ -1,3 +1,4 @@
+import mmloLockupHorizontalDark from "../../brand/mmlo/mm-lockup-horizontal-dark.svg";
 import { cn } from "../lib/utils";
 import {
   resolveGateKeyLogoSrc,
@@ -37,38 +38,12 @@ export function GateKeyLogo({
 }
 
 export function MmloLogo({ src, alt = "mmlo", className }: LogoProps) {
-  if (src) {
-    return <img src={src} alt={alt} className={cn("h-4 w-auto object-contain", className)} />;
-  }
-
   return (
-    <svg
-      viewBox="0 0 64 20"
-      fill="none"
-      aria-label={alt}
-      role="img"
-      className={cn("h-4 w-auto shrink-0", className)}
-    >
-      <rect x="1" y="3" width="14" height="14" rx="2" stroke="#b670f8" strokeWidth="1.5" />
-      <path
-        d="M5 13V7L8 10L11 7V13"
-        stroke="#bef264"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <text
-        x="21"
-        y="14"
-        fill="currentColor"
-        fontSize="11"
-        fontWeight="700"
-        fontFamily="var(--gk-font-mono, monospace)"
-        letterSpacing="0.08em"
-      >
-        mmlo
-      </text>
-    </svg>
+    <img
+      src={src ?? mmloLockupHorizontalDark}
+      alt={alt}
+      className={cn("h-4 w-auto shrink-0 object-contain", className)}
+    />
   );
 }
 

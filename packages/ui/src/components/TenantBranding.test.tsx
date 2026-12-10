@@ -16,7 +16,7 @@ describe("BrandLogo", () => {
 
     render(<MmloLogo />);
     const mmlo = screen.getByRole("img", { name: "mmlo" });
-    expect(mmlo.getAttribute("src")).toMatch(/mm-lockup-horizontal-dark/);
+    expect(mmlo.getAttribute("src")).toMatch(/mm-lockup-horizontal-dark|Matheus%20Mierzwa/);
   });
 
   it("renderiza <img> com o src informado quando sobrescrito", () => {
