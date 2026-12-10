@@ -173,6 +173,31 @@ export const createAuthRequest = internalMutation({
   },
 });
 
+/** Registra um pedido já negado, para a SPA mostrar a tela /erro com o motivo e o botão de volta. */
+export const createDeniedAuthRequest = internalMutation({
+  args: {
+    requestId: v.string(),
+    tenantId: v.id("tenants"),
+    tenantSlug: v.string(),
+    clientDocId: v.id("clients"),
+    clientId: v.string(),
+    redirectUri: v.string(),
+    scope: v.string(),
+    state: v.optional(v.string()),
+    deniedReason: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    await ctx.db.insert("oidcAuthRequests", {
+      ...args,
+      status: "denied",
+      createdAt: now,
+      expiresAt: now + AUTH_REQUEST_TTL_MS,
+    });
+    return args.requestId;
+  },
+});
+
 /**
  * Valida o cookie de SSO (`tokenHash`) para um pedido de `/authorize`.
  * Retorna `null` se expirado (idle ou max), revogado, bloqueado, sessão Convex Auth morta

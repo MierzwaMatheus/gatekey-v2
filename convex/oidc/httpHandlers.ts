@@ -3,6 +3,12 @@ import type { ActionCtx } from "../_generated/server";
 import { buildDiscoveryDocument, getSpaBaseUrl } from "./config";
 import { handleManagementRequest } from "../management/router";
 import { buildStrictCorsHeaders } from "./cors";
+import {
+  appDisplayName,
+  buildDeniedReturnUrl,
+  CONSENT_REQUIRED_DESCRIPTION,
+  LOGIN_REQUIRED_DESCRIPTION,
+} from "./denial";
 import { matchRedirectUri } from "./redirect";
 import { parseScopes } from "./store";
 import {
@@ -151,7 +157,13 @@ export async function handleAuthorize(
   if (!resolved) {
     return oauthErrorResponse("invalid_request", `Tenant "${slug}" não encontrado.`, 404);
   }
-  if (!resolved.client || resolved.client.disabled || !resolved.session) {
+  if (resolved.client?.disabled) {
+    // Navegador da pessoa: tela do GateKey em vez de JSON cru.
+    return redirectResponse(
+      `${getSpaBaseUrl()}/erro?code=client_invalido&tenant=${encodeURIComponent(slug)}`,
+    );
+  }
+  if (!resolved.client || !resolved.session) {
     return oauthErrorResponse("invalid_request", "Client inválido ou desativado.", 400);
   }
 
@@ -235,14 +247,37 @@ export async function handleAuthorize(
           );
         }
         if (issued.status === "denied") {
-          return redirectWithParams(redirectUri, {
-            error: "access_denied",
+          const appName = appDisplayName(client);
+          if (prompt === "none") {
+            // Checagem silenciosa do app: devolve o erro para ele tratar.
+            return redirectResponse(
+              buildDeniedReturnUrl(redirectUri, state, issued.reason, appName),
+            );
+          }
+          // Login interativo: mostra a tela do GateKey com o motivo e o botão de voltar ao app.
+          const deniedId = generateOpaqueToken(24);
+          await ctx.runMutation(internal.oidc.store.createDeniedAuthRequest, {
+            requestId: deniedId,
+            tenantId: tenant._id,
+            tenantSlug: tenant.slug,
+            clientDocId: client._id,
+            clientId: client.clientId,
+            redirectUri,
+            scope,
             state,
+            deniedReason: issued.reason,
           });
+          return redirectResponse(
+            `${getSpaBaseUrl()}/erro?auth_request=${encodeURIComponent(deniedId)}&tenant=${encodeURIComponent(tenant.slug)}`,
+          );
         }
       } else {
         if (prompt === "none") {
-          return redirectWithParams(redirectUri, { error: "consent_required", state });
+          return redirectWithParams(redirectUri, {
+            error: "consent_required",
+            error_description: CONSENT_REQUIRED_DESCRIPTION,
+            state,
+          });
         }
         const requestId = generateOpaqueToken(24);
         await ctx.runMutation(internal.oidc.store.createAuthRequest, {
@@ -266,7 +301,11 @@ export async function handleAuthorize(
   }
 
   if (prompt === "none") {
-    return redirectWithParams(redirectUri, { error: "login_required", state });
+    return redirectWithParams(redirectUri, {
+      error: "login_required",
+      error_description: LOGIN_REQUIRED_DESCRIPTION,
+      state,
+    });
   }
 
   const requestId = generateOpaqueToken(24);

@@ -1,15 +1,8 @@
-import { ConvexError } from "convex/values";
+import { friendlyError } from "../../lib/friendlyErrors";
 
+/** Texto de erro para toasts e formulários do painel (mapa central em pt-BR). */
 export function formatError(err: unknown): string {
-  if (err instanceof ConvexError) {
-    const data = err.data as { code?: string; message?: string };
-    if (data?.message) return data.message;
-    if (data?.code) return `Erro: ${data.code}`;
-  }
-  if (err instanceof Error && err.message) {
-    return err.message;
-  }
-  return "Ocorreu um erro inesperado.";
+  return friendlyError(err, { fallback: "Ocorreu um erro inesperado." }).message;
 }
 
 export function formatTimestamp(ts?: number): string {

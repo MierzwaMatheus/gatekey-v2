@@ -177,7 +177,7 @@ describe("GateKeyClient", () => {
 
     await expect(
       client.handleCallback(`${REDIRECT_URI}?code=abc&state=state_invalido`),
-    ).rejects.toThrow(/state/i);
+    ).rejects.toMatchObject({ code: "state_mismatch" });
 
     client.dispose();
   });

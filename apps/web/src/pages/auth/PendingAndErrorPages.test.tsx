@@ -76,4 +76,44 @@ describe("ErrorPage", () => {
     );
     expect(screen.getByText(/acesso negado/i)).toBeInTheDocument();
   });
+
+  it("acesso negado por pedido: mostra a frase com o nome do app, botão de volta e o código discreto", () => {
+    queryResolver = (name) => {
+      if (name === "oidc/authorize:getDeniedAuthRequest") {
+        return {
+          appName: "MY·SHORT",
+          reason: "USER_BLOCKED",
+          tenantSlug: "tucano",
+          returnUrl: "https://app.mmlo.app/callback?error=access_denied&state=s",
+        };
+      }
+      return undefined;
+    };
+    render(
+      <MemoryRouter initialEntries={["/erro?auth_request=abc&tenant=tucano"]}>
+        <ErrorPage />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getByText("Seu acesso ao MY·SHORT está suspenso. Fale com quem administra o app."),
+    ).toBeInTheDocument();
+    const back = screen.getByRole("link", { name: /voltar ao aplicativo/i });
+    expect(back).toHaveAttribute(
+      "href",
+      "https://app.mmlo.app/callback?error=access_denied&state=s",
+    );
+    expect(screen.getByText(/código: USER_BLOCKED/)).toBeInTheDocument();
+  });
+
+  it("não despeja a descrição técnica do servidor na tela", () => {
+    render(
+      <MemoryRouter
+        initialEntries={["/erro?code=access_denied&error_description=technical%20blob"]}
+      >
+        <ErrorPage />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText(/technical blob/)).not.toBeInTheDocument();
+    expect(screen.getByText(/código: access_denied/)).toBeInTheDocument();
+  });
 });

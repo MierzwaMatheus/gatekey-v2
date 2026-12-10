@@ -171,7 +171,7 @@ describe("OIDC access control (resolveAccess integration)", () => {
     expect(tokenRes.status).toBe(400);
     expect((await tokenRes.json()).error).toBe("invalid_grant");
 
-    // Direct SSO /authorize must also deny with error=access_denied
+    // Direct SSO /authorize must also deny: tela /erro do GateKey, com o botão de volta ao app
     const challenge = await computeS256Challenge(VERIFIER);
     const ssoRes = await harness.root.fetch(
       `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
@@ -181,8 +181,14 @@ describe("OIDC access control (resolveAccess integration)", () => {
     );
     expect(ssoRes.status).toBe(302);
     const loc = new URL(ssoRes.headers.get("location")!);
-    expect(loc.searchParams.get("error")).toBe("access_denied");
-    expect(loc.searchParams.get("state")).toBe("st-rev");
+    expect(loc.pathname).toBe("/erro");
     expect(loc.searchParams.get("code")).toBeNull();
+    const denied = await harness.root.query(api.oidc.authorize.getDeniedAuthRequest, {
+      requestId: loc.searchParams.get("auth_request")!,
+    });
+    const back = new URL(denied!.returnUrl);
+    expect(back.searchParams.get("error")).toBe("access_denied");
+    expect(back.searchParams.get("state")).toBe("st-rev");
+    expect(back.searchParams.get("code")).toBeNull();
   });
 });

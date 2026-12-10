@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { formatAuthError } from "../../lib/authErrors";
 import { api } from "../../lib/convexApi";
+import { friendlyError } from "../../lib/friendlyErrors";
 import {
   clearPendingAuthRequest,
   readPendingAuthRequest,
@@ -115,7 +116,12 @@ export function LoginPage() {
         }
         if (res.status === "denied") {
           clearPendingAuthRequest();
-          window.location.assign(res.redirectUrl);
+          navigate(
+            `/erro?auth_request=${encodeURIComponent(authRequestId)}&tenant=${encodeURIComponent(
+              authRequest.tenantSlug,
+            )}`,
+            { replace: true },
+          );
           return;
         }
         if (res.status === "complete") {
@@ -126,9 +132,10 @@ export function LoginPage() {
       .catch((err) => {
         completingOidcRef.current = false;
         setOidcError(
-          err instanceof Error
-            ? err.message
-            : "Não foi possível concluir a autorização deste aplicativo.",
+          friendlyError(err, {
+            appName: authRequest.clientName,
+            fallback: "Não foi possível concluir a autorização deste aplicativo.",
+          }).message,
         );
       });
   }, [
@@ -183,7 +190,9 @@ export function LoginPage() {
 
       await setSession(finished.tokens);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível autenticar com a passkey.");
+      setError(
+        friendlyError(err, { fallback: "Não foi possível autenticar com a passkey." }).message,
+      );
     } finally {
       setPasskeyPending(false);
     }
