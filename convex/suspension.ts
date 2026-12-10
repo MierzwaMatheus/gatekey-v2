@@ -10,6 +10,7 @@ import {
 } from "./_generated/server";
 import { getAccessSchema } from "./accessSchema";
 import { recordAudit, withAuditOrigin } from "./audit";
+import { scheduleBackchannelLogout } from "./backchannel";
 import { bumpGrantVersion } from "./grants";
 import { fail } from "./lib/errors";
 import { actor } from "./lib/validators";
@@ -84,13 +85,14 @@ export const suspend = internalMutation({
       reason: reason ?? "suspended",
       blockedAt: Date.now(),
     });
-    await bumpGrantVersion(ctx, userId, clientId);
+    const gv = await bumpGrantVersion(ctx, userId, clientId);
     await revokeUserClientRefreshTokens(ctx, {
       userId,
       tenantId: client.tenantId,
       clientId,
       reason: "user_suspended",
     });
+    await scheduleBackchannelLogout(ctx, { userId, clientId, gv });
     await recordAudit(ctx, {
       actor,
       action: "user.suspended",

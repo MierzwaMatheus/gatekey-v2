@@ -9,6 +9,7 @@ import {
 } from "./_generated/server";
 import { getAccessSchema } from "./accessSchema";
 import { recordAudit, withAuditOrigin } from "./audit";
+import { scheduleBackchannelLogout } from "./backchannel";
 import { markAccessApproved } from "./clientAccess";
 import { isSelfOrDescendant } from "./entities";
 import { CONFLICT_MESSAGES, findGrantConflict, type GrantConflict } from "./lib/accessSchemaRules";
@@ -219,6 +220,7 @@ export const revoke = internalMutation({
         clientId: g.clientId,
         reason: "last_grant_revoked",
       });
+      await scheduleBackchannelLogout(ctx, { userId: g.userId, clientId: g.clientId, gv });
     }
     await recordAudit(ctx, {
       actor,
@@ -359,6 +361,7 @@ export async function setUserClientGrants(
         clientId,
         reason: "last_grant_revoked",
       });
+      await scheduleBackchannelLogout(ctx, { userId, clientId, gv });
     }
     for (const g of toDelete) {
       const { profile, scopes, modifiers, dimensions } = g;

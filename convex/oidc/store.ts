@@ -10,6 +10,8 @@ import {
 import { resolveUserClientAccess } from "../access";
 import { identityForClient } from "../userPrefs";
 import { recordAudit } from "../audit";
+import { scheduleBackchannelLogout } from "../backchannel";
+import { bumpGrantVersion } from "../lib/grantVersion";
 import { resolveSession } from "../lib/session";
 import { getPrimaryEmail } from "../lib/userEmails";
 import type { TokenUserContext } from "./claims";
@@ -743,6 +745,20 @@ export const blockUser = internalMutation({
       reason ?? "user_blocked",
       clientId,
     );
+    // O bloqueio corta o acesso nos apps afetados: sobe o gv de cada um e avisa o app na hora.
+    const versions = await ctx.db
+      .query("grantVersions")
+      .withIndex("by_user_client", (q) => q.eq("userId", userId))
+      .collect();
+    for (const row of versions) {
+      if (clientId && row.clientId !== clientId) continue;
+      if (!clientId && tenantId) {
+        const client = await ctx.db.get("clients", row.clientId);
+        if (client?.tenantId !== tenantId) continue;
+      }
+      const gv = await bumpGrantVersion(ctx, userId, row.clientId);
+      await scheduleBackchannelLogout(ctx, { userId, clientId: row.clientId, gv });
+    }
     await recordAudit(ctx, {
       actor: { type: "system" },
       action: "oidc.user_blocked",
