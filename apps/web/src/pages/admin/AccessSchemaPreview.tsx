@@ -39,7 +39,7 @@ function EntityTypeCollector({
   const rows = useQuery(api.admin.entities.listByType, { tenantId, type: entityType });
 
   useEffect(() => {
-    if (rows === undefined) return;
+    if (!rows) return;
     if (rows.length > 0) {
       onData(
         entityType,

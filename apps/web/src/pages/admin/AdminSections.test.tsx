@@ -167,7 +167,11 @@ describe("Painel /admin — seções", () => {
     };
     mockMutationFn.mockResolvedValueOnce(1);
 
-    render(<AccessSchemaSection />);
+    render(
+      <MemoryRouter>
+        <AccessSchemaSection />
+      </MemoryRouter>,
+    );
 
     expect(screen.getByRole("heading", { name: /regras de acesso/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^perfil$/i }));
