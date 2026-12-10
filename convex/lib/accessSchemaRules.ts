@@ -2,7 +2,7 @@ import { fail } from "./errors";
 import { assertKey } from "./keys";
 
 export type AccessSchemaInput = {
-  profiles: { key: string; dimensions: string[] }[];
+  profiles: { key: string; dimensions: string[]; modifiers?: string[] }[];
   scopes: { key: string }[];
   modifiers: { key: string }[];
   dimensions: { key: string; entityType: string; dependsOn?: string }[];
@@ -90,6 +90,13 @@ export function validateAccessSchema(s: AccessSchemaInput) {
       if (visited.has(next)) fail("DEPENDENCY_CYCLE", `Ciclo de dependsOn a partir de "${d.key}".`);
       visited.add(next);
       next = dims.get(next)?.dependsOn;
+    }
+  }
+
+  const modifierKeys = new Set(s.modifiers.map((m) => m.key));
+  for (const p of s.profiles) {
+    for (const mk of p.modifiers ?? []) {
+      if (!modifierKeys.has(mk)) fail("UNKNOWN_MODIFIER", `Perfil "${p.key}" usa modificador "${mk}".`);
     }
   }
 

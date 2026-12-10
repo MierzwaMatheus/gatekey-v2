@@ -87,6 +87,9 @@ export async function validateGrantInput(
   const modifierKeys = new Set(schema.modifiers.map((m) => m.key));
   for (const m of modifiers) {
     if (!modifierKeys.has(m)) fail("UNKNOWN_MODIFIER", `Modificador "${m}" não existe.`);
+    if (profile.modifiers && !profile.modifiers.includes(m)) {
+      fail("MODIFIER_NOT_IN_PROFILE", `O perfil "${profile.key}" não usa o modificador "${m}".`);
+    }
   }
 
   // Dimensões: exatamente as do perfil, uma entidade cada, do tipo e tenant certos.

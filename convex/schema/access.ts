@@ -41,6 +41,8 @@ export const accessTables = {
         description: v.optional(v.string()),
         /** Dimensões exigidas no grant. Vazio = perfil exclusivo. */
         dimensions: v.array(v.string()),
+        /** Modificadores que este perfil aceita. Ausente = todos os do client. */
+        modifiers: v.optional(v.array(v.string())),
       }),
     ),
     scopes: v.array(v.object({ key: v.string(), description: v.optional(v.string()) })),

@@ -23,6 +23,8 @@ export const set = mutation({
         name: v.optional(v.string()),
         description: v.optional(v.string()),
         dimensions: v.array(v.string()),
+        /** Modificadores que este perfil aceita. Ausente = todos os do client. */
+        modifiers: v.optional(v.array(v.string())),
       }),
     ),
     scopes: v.array(keyed),

@@ -26,6 +26,8 @@ export const set = internalMutation({
         name: v.optional(v.string()),
         description: v.optional(v.string()),
         dimensions: v.array(v.string()),
+        /** Modificadores que este perfil aceita. Ausente = todos os do client. */
+        modifiers: v.optional(v.array(v.string())),
       }),
     ),
     scopes: v.array(keyed),
@@ -96,7 +98,7 @@ async function assertGrantsStillFit(
   ctx: QueryCtx,
   clientId: Id<"clients">,
   input: {
-    profiles: { key: string; dimensions: string[] }[];
+    profiles: { key: string; dimensions: string[]; modifiers?: string[] }[];
     scopes: { key: string }[];
     modifiers: { key: string }[];
   },
@@ -117,7 +119,7 @@ async function assertGrantsStillFit(
     if (
       !sameDims ||
       g.scopes.some((s) => !scopes.has(s)) ||
-      g.modifiers.some((m) => !modifiers.has(m))
+      g.modifiers.some((m) => !modifiers.has(m) || (p.modifiers && !p.modifiers.includes(m)))
     ) {
       fail("SCHEMA_IN_USE", `O grant ${g._id} usa algo que o novo schema remove ou muda.`);
     }
