@@ -37,6 +37,12 @@ async function readBody(request: Request): Promise<Json> {
   return parsed as Json;
 }
 
+/** Corpo opcional: vazio vale `{}`; se veio, tem de ser um objeto JSON. */
+async function readOptionalBody(request: Request): Promise<Json> {
+  const text = await request.clone().text();
+  return text.trim() === "" ? {} : await readBody(request);
+}
+
 function str(body: Json, key: string, required: true): string;
 function str(body: Json, key: string, required?: false): string | undefined;
 function str(body: Json, key: string, required = false): string | undefined {
@@ -467,6 +473,48 @@ const routes: Route[] = [
         grantId: grant._id,
       });
       return apiJson({ data: { id: grant._id, deleted: true } });
+    },
+  },
+
+  // Suspensão por client (só de quem tem ou teve acesso neste client)
+  {
+    method: "POST",
+    pattern: new RegExp(`^users/${ID}/suspend$`),
+    scope: "grants:write",
+    handle: async ({ ctx, auth, request, params }) => {
+      const userId = await ctx.runQuery(internal.management.store.getClientUser, {
+        clientId: auth.client._id,
+        id: params[0]!,
+      });
+      if (!userId) return notFound("Usuário");
+      const body = await readOptionalBody(request);
+      await ctx.runMutation(internal.suspension.suspend, {
+        actor: actorOf(auth),
+        auditOrigin: ORIGIN,
+        clientId: auth.client._id,
+        userId,
+        reason: str(body, "reason"),
+      });
+      return apiJson({ data: { userId, suspended: true } });
+    },
+  },
+  {
+    method: "POST",
+    pattern: new RegExp(`^users/${ID}/reactivate$`),
+    scope: "grants:write",
+    handle: async ({ ctx, auth, params }) => {
+      const userId = await ctx.runQuery(internal.management.store.getClientUser, {
+        clientId: auth.client._id,
+        id: params[0]!,
+      });
+      if (!userId) return notFound("Usuário");
+      await ctx.runMutation(internal.suspension.reactivate, {
+        actor: actorOf(auth),
+        auditOrigin: ORIGIN,
+        clientId: auth.client._id,
+        userId,
+      });
+      return apiJson({ data: { userId, suspended: false } });
     },
   },
 
