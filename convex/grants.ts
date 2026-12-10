@@ -78,7 +78,8 @@ export async function validateGrantInput(
   const profile = schema.profiles.find((p) => p.key === input.profile);
   if (!profile) fail("UNKNOWN_PROFILE", `Perfil "${input.profile}" não existe.`);
 
-  const scopes = normalize(input.scopes);
+  // Sem permissões no grant, valem as que o perfil traz.
+  const scopes = normalize(input.scopes ?? profile.defaultScopes);
   const scopeKeys = new Set(schema.scopes.map((s) => s.key));
   for (const s of scopes) {
     if (!scopeKeys.has(s)) fail("UNKNOWN_SCOPE", `Escopo "${s}" não existe.`);

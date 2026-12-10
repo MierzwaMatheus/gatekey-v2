@@ -36,6 +36,8 @@ export const accessProfile = v.object({
   atLeastOne: v.optional(v.boolean()),
   /** Quem tem este perfil gerencia as pessoas deste app (painel, MCP e API). */
   managesUsers: v.optional(v.boolean()),
+  /** Permissões que o grant recebe quando não informa as próprias (cadastro, convite, painel). */
+  defaultScopes: v.optional(v.array(v.string())),
 });
 
 /** Dimensão: escolha de entidade do tenant (ex.: empresa, departamento). */

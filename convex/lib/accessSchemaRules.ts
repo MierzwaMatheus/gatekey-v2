@@ -24,6 +24,7 @@ export type ProfileRule = {
   modifiers?: string[];
   exclusive?: boolean;
   atLeastOne?: boolean;
+  defaultScopes?: string[];
 };
 
 /**
@@ -115,10 +116,16 @@ export function validateAccessSchema(s: AccessSchemaInput) {
   for (const p of s.profiles) {
     for (const dk of p.multiple ?? []) {
       if (!p.dimensions.includes(dk)) {
-        fail("INVALID_MULTIPLE", `Perfil "${p.key}": "${dk}" em multiple precisa estar nas dimensões.`);
+        fail(
+          "INVALID_MULTIPLE",
+          `Perfil "${p.key}": "${dk}" em multiple precisa estar nas dimensões.`,
+        );
       }
       if (s.dimensions.some((d) => d.dependsOn === dk && p.dimensions.includes(d.key))) {
-        fail("INVALID_MULTIPLE", `Perfil "${p.key}": "${dk}" tem dimensão dependente e não pode ser múltipla.`);
+        fail(
+          "INVALID_MULTIPLE",
+          `Perfil "${p.key}": "${dk}" tem dimensão dependente e não pode ser múltipla.`,
+        );
       }
     }
   }
@@ -126,6 +133,13 @@ export function validateAccessSchema(s: AccessSchemaInput) {
     for (const mk of p.modifiers ?? []) {
       if (!modifierKeys.has(mk))
         fail("UNKNOWN_MODIFIER", `Perfil "${p.key}" usa modificador "${mk}".`);
+    }
+  }
+  const scopeKeySet = new Set(s.scopes.map((sc) => sc.key));
+  for (const p of s.profiles) {
+    for (const sk of p.defaultScopes ?? []) {
+      if (!scopeKeySet.has(sk))
+        fail("UNKNOWN_SCOPE", `Perfil "${p.key}" traz a permissão "${sk}", que o app não tem.`);
     }
   }
 
