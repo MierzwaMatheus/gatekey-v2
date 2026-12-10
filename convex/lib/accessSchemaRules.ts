@@ -22,6 +22,48 @@ export function isExclusiveProfile(profile: { dimensions: string[] }) {
   return profile.dimensions.length === 0;
 }
 
+export type GrantShape = {
+  profile: string;
+  dimensions: { dimension: string; entityId: string }[];
+};
+export type GrantConflict = "DUPLICATE_GRANT" | "EXCLUSIVE_CONFLICT";
+
+export const CONFLICT_MESSAGES: Record<GrantConflict, string> = {
+  DUPLICATE_GRANT: "O usuário já tem este grant.",
+  EXCLUSIVE_CONFLICT: "Perfil exclusivo não convive com outro grant no client.",
+};
+
+function sameDimensions(a: GrantShape["dimensions"], b: GrantShape["dimensions"]) {
+  if (a.length !== b.length) return false;
+  return a.every((x) => b.some((y) => y.dimension === x.dimension && y.entityId === x.entityId));
+}
+
+/**
+ * Único lugar da regra de convivência de grants de um usuário num client (#7).
+ * Hoje: grant repetido é recusado e perfil exclusivo não convive com nenhum outro grant.
+ * Convites, aceite, aprovação e cadastro aberto passam todos por aqui.
+ */
+export function findGrantConflict(
+  profiles: { key: string; dimensions: string[] }[],
+  candidate: GrantShape,
+  existing: GrantShape[],
+): GrantConflict | null {
+  const isExclusive = (key: string) => {
+    const p = profiles.find((x) => x.key === key);
+    return p ? isExclusiveProfile(p) : false;
+  };
+  const candidateExclusive = isExclusive(candidate.profile);
+  for (const g of existing) {
+    if (g.profile === candidate.profile && sameDimensions(g.dimensions, candidate.dimensions)) {
+      return "DUPLICATE_GRANT";
+    }
+  }
+  if (existing.length > 0 && (candidateExclusive || existing.some((g) => isExclusive(g.profile)))) {
+    return "EXCLUSIVE_CONFLICT";
+  }
+  return null;
+}
+
 /**
  * Regras que não dependem do banco. `entityType` existente é checado à parte,
  * porque depende do tenant.

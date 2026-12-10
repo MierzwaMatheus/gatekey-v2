@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Id } from "./_generated/dataModel";
 import {
   internalMutation,
   internalQuery,
@@ -9,7 +9,7 @@ import {
 import { getAccessSchema } from "./accessSchema";
 import { recordAudit } from "./audit";
 import { isSelfOrDescendant } from "./entities";
-import { isExclusiveProfile } from "./lib/accessSchemaRules";
+import { CONFLICT_MESSAGES, findGrantConflict } from "./lib/accessSchemaRules";
 import { fail } from "./lib/errors";
 import { actor } from "./lib/validators";
 import { dimensionValue } from "./schema/access";
@@ -45,11 +45,6 @@ async function listGrants(ctx: QueryCtx, userId: Id<"users">, clientId: Id<"clie
 }
 
 const normalize = (xs: string[] | undefined) => [...new Set(xs ?? [])].sort();
-
-function sameDimensions(a: Doc<"grants">["dimensions"], b: Doc<"grants">["dimensions"]) {
-  if (a.length !== b.length) return false;
-  return a.every((x) => b.some((y) => y.dimension === x.dimension && y.entityId === x.entityId));
-}
 
 export const grant = internalMutation({
   args: {
@@ -118,17 +113,12 @@ export const grant = internalMutation({
 
     // Exclusividade e duplicata contra os grants que o usuário já tem.
     const existing = await listGrants(ctx, args.userId, args.clientId);
-    const exclusive = isExclusiveProfile(profile);
-    for (const g of existing) {
-      const otherProfile = schema.profiles.find((p) => p.key === g.profile);
-      const otherExclusive = otherProfile ? isExclusiveProfile(otherProfile) : false;
-      if (g.profile === args.profile && sameDimensions(g.dimensions, dimensions)) {
-        fail("DUPLICATE_GRANT", "O usuário já tem este grant.");
-      }
-      if (exclusive || otherExclusive) {
-        fail("EXCLUSIVE_CONFLICT", "Perfil exclusivo não convive com outro grant no client.");
-      }
-    }
+    const conflict = findGrantConflict(
+      schema.profiles,
+      { profile: args.profile, dimensions },
+      existing,
+    );
+    if (conflict) fail(conflict, CONFLICT_MESSAGES[conflict]);
 
     const grantId = await ctx.db.insert("grants", {
       tenantId: client.tenantId,
