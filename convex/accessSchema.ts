@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { accessSchemaFields } from "./schema/access";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { recordAudit, withAuditOrigin } from "./audit";
@@ -14,32 +15,11 @@ export async function getAccessSchema(ctx: QueryCtx, clientId: Id<"clients">) {
     .unique();
 }
 
-const keyed = v.object({ key: v.string(), description: v.optional(v.string()) });
-
 export const set = internalMutation({
   args: {
     actor,
     clientId: v.id("clients"),
-    profiles: v.array(
-      v.object({
-        key: v.string(),
-        name: v.optional(v.string()),
-        description: v.optional(v.string()),
-        dimensions: v.array(v.string()),
-        /** Modificadores que este perfil aceita. Ausente = todos os do client. */
-        modifiers: v.optional(v.array(v.string())),
-      }),
-    ),
-    scopes: v.array(keyed),
-    modifiers: v.array(keyed),
-    dimensions: v.array(
-      v.object({
-        key: v.string(),
-        name: v.optional(v.string()),
-        entityType: v.string(),
-        dependsOn: v.optional(v.string()),
-      }),
-    ),
+    ...accessSchemaFields,
     auditOrigin: v.optional(v.string()),
   },
   handler: async (ctx, { actor, auditOrigin, clientId, ...input }) => {

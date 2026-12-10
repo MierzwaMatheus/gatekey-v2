@@ -1,6 +1,7 @@
 import { McpServer, tool } from "@convex-dev/mcp";
 import type { ActionCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
+import { accessSchemaFields } from "./schema/access";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { SITE_URL } from "./auth";
@@ -19,8 +20,6 @@ import {
   signupMode,
   userPrefsMode,
 } from "./lib/validators";
-
-const keyed = v.object({ key: v.string(), description: v.optional(v.string()) });
 
 function requireConfirm(confirm: boolean, actionLabel: string): void {
   if (confirm !== true) {
@@ -255,26 +254,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         "Define ou atualiza o accessSchema de um client (perfis, escopos, modificadores e dimensões) e retorna a nova versão.",
       args: {
         clientId: v.id("clients"),
-        profiles: v.array(
-          v.object({
-            key: v.string(),
-            name: v.optional(v.string()),
-            description: v.optional(v.string()),
-            dimensions: v.array(v.string()),
-            /** Modificadores que este perfil aceita. Ausente = todos os do client. */
-            modifiers: v.optional(v.array(v.string())),
-          }),
-        ),
-        scopes: v.array(keyed),
-        modifiers: v.array(keyed),
-        dimensions: v.array(
-          v.object({
-            key: v.string(),
-            name: v.optional(v.string()),
-            entityType: v.string(),
-            dependsOn: v.optional(v.string()),
-          }),
-        ),
+        ...accessSchemaFields,
       },
       scope: "admin:write",
       handler: async (ctx, args, user) => ({

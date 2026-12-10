@@ -1,5 +1,6 @@
 import { paginationOptsValidator, type PaginationResult } from "convex/server";
 import { v } from "convex/values";
+import { accessSchemaFields } from "./schema/access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
@@ -31,8 +32,6 @@ import {
   signupMode,
   userPrefsMode,
 } from "./lib/validators";
-
-const keyed = v.object({ key: v.string(), description: v.optional(v.string()) });
 
 // ---- Autorização para actions do MCP ----------------------------------------
 
@@ -169,26 +168,7 @@ export const accessSchemaSet = internalMutation({
   args: {
     userId: v.id("users"),
     clientId: v.id("clients"),
-    profiles: v.array(
-      v.object({
-        key: v.string(),
-        name: v.optional(v.string()),
-        description: v.optional(v.string()),
-        dimensions: v.array(v.string()),
-        /** Modificadores que este perfil aceita. Ausente = todos os do client. */
-        modifiers: v.optional(v.array(v.string())),
-      }),
-    ),
-    scopes: v.array(keyed),
-    modifiers: v.array(keyed),
-    dimensions: v.array(
-      v.object({
-        key: v.string(),
-        name: v.optional(v.string()),
-        entityType: v.string(),
-        dependsOn: v.optional(v.string()),
-      }),
-    ),
+    ...accessSchemaFields,
   },
   handler: async (ctx, { userId, ...args }): Promise<number> => {
     await assertUserIsClientAdmin(ctx, userId, args.clientId);

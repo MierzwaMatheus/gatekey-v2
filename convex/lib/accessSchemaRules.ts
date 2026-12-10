@@ -96,7 +96,8 @@ export function validateAccessSchema(s: AccessSchemaInput) {
   const modifierKeys = new Set(s.modifiers.map((m) => m.key));
   for (const p of s.profiles) {
     for (const mk of p.modifiers ?? []) {
-      if (!modifierKeys.has(mk)) fail("UNKNOWN_MODIFIER", `Perfil "${p.key}" usa modificador "${mk}".`);
+      if (!modifierKeys.has(mk))
+        fail("UNKNOWN_MODIFIER", `Perfil "${p.key}" usa modificador "${mk}".`);
     }
   }
 

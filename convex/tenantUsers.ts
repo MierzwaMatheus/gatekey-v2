@@ -158,7 +158,11 @@ export async function userAccessOverview(
   }
   apps.sort((a, b) => a.client.name.localeCompare(b.client.name));
   return {
-    user: { userId, email: await getPrimaryEmail(ctx, userId), name: await displayName(ctx, userId) },
+    user: {
+      userId,
+      email: await getPrimaryEmail(ctx, userId),
+      name: await displayName(ctx, userId),
+    },
     apps,
   };
 }

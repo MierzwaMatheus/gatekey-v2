@@ -8,6 +8,53 @@ export const dimensionValue = v.object({
   entityId: v.id("entities"),
 });
 
+/** Item com chave e descrição (escopo). */
+export const accessKeyed = v.object({ key: v.string(), description: v.optional(v.string()) });
+
+/** Modificador do app (ex.: "Pode homologar?"). */
+export const accessModifier = v.object({
+  key: v.string(),
+  description: v.optional(v.string()),
+  /** Só pode ser marcado junto com este outro modificador (ex.: edição exige homologação). */
+  requires: v.optional(v.string()),
+});
+
+/** Perfil (nível de acesso) do app. */
+export const accessProfile = v.object({
+  key: v.string(),
+  name: v.optional(v.string()),
+  description: v.optional(v.string()),
+  /** Dimensões exigidas no grant. Perfil sem dimensão vale para o app inteiro. */
+  dimensions: v.array(v.string()),
+  /** Dimensões que aceitam várias entidades num mesmo grant (ex.: vários departamentos). */
+  multiple: v.optional(v.array(v.string())),
+  /** Modificadores que este perfil aceita. Ausente = todos os do client. */
+  modifiers: v.optional(v.array(v.string())),
+  /** Não convive com outro grant no app. Ausente = exclusivo só se não tiver dimensão. */
+  exclusive: v.optional(v.boolean()),
+  /** O app nunca pode ficar sem ninguém neste perfil (ex.: root). */
+  atLeastOne: v.optional(v.boolean()),
+  /** Quem tem este perfil gerencia as pessoas deste app (painel, MCP e API). */
+  managesUsers: v.optional(v.boolean()),
+});
+
+/** Dimensão: escolha de entidade do tenant (ex.: empresa, departamento). */
+export const accessDimension = v.object({
+  key: v.string(),
+  name: v.optional(v.string()),
+  entityType: v.string(),
+  /** A entidade desta dimensão tem de descender da entidade da dimensão citada. */
+  dependsOn: v.optional(v.string()),
+});
+
+/** O JSON de acesso de um app (#7, #8, #26). */
+export const accessSchemaFields = {
+  profiles: v.array(accessProfile),
+  scopes: v.array(accessKeyed),
+  modifiers: v.array(accessModifier),
+  dimensions: v.array(accessDimension),
+};
+
 export const accessTables = {
   /** Tipos de entidade declarados pelo tenant (ex.: regional, loja). */
   entityTypes: defineTable({
@@ -34,28 +81,7 @@ export const accessTables = {
   accessSchemas: defineTable({
     tenantId: v.id("tenants"),
     clientId: v.id("clients"),
-    profiles: v.array(
-      v.object({
-        key: v.string(),
-        name: v.optional(v.string()),
-        description: v.optional(v.string()),
-        /** Dimensões exigidas no grant. Vazio = perfil exclusivo. */
-        dimensions: v.array(v.string()),
-        /** Modificadores que este perfil aceita. Ausente = todos os do client. */
-        modifiers: v.optional(v.array(v.string())),
-      }),
-    ),
-    scopes: v.array(v.object({ key: v.string(), description: v.optional(v.string()) })),
-    modifiers: v.array(v.object({ key: v.string(), description: v.optional(v.string()) })),
-    dimensions: v.array(
-      v.object({
-        key: v.string(),
-        name: v.optional(v.string()),
-        entityType: v.string(),
-        /** A entidade desta dimensão tem de descender da entidade da dimensão citada. */
-        dependsOn: v.optional(v.string()),
-      }),
-    ),
+    ...accessSchemaFields,
     /** Sobe a cada alteração. */
     version: v.number(),
   }).index("by_client", ["clientId"]),

@@ -80,7 +80,9 @@ export const create = internalMutation({
     }
 
     const clientId =
-      args.publicId !== undefined ? await claimPublicId(ctx, args.publicId) : await newClientId(ctx);
+      args.publicId !== undefined
+        ? await claimPublicId(ctx, args.publicId)
+        : await newClientId(ctx);
     const id = await ctx.db.insert("clients", {
       tenantId: args.tenantId,
       clientId,

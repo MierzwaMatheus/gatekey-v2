@@ -403,8 +403,11 @@ describe("modificadores por perfil", () => {
 });
 
 describe("grants.setForUserClient", () => {
-  const list = (t: Awaited<ReturnType<typeof setup>>["t"], userId: Id<"users">, clientId: Id<"clients">) =>
-    t.query(internal.grants.listForUserClient, { userId, clientId });
+  const list = (
+    t: Awaited<ReturnType<typeof setup>>["t"],
+    userId: Id<"users">,
+    clientId: Id<"clients">,
+  ) => t.query(internal.grants.listForUserClient, { userId, clientId });
 
   test("troca perfil exclusivo por outro numa só operação e sobe o gv uma vez", async () => {
     const { t, clientId, userId, sul } = await setup();
@@ -447,7 +450,12 @@ describe("grants.setForUserClient", () => {
   test("lista vazia revoga tudo", async () => {
     const { t, clientId, userId } = await setup();
     await t.mutation(internal.grants.grant, { actor: system, clientId, userId, profile: "admin" });
-    await t.mutation(internal.grants.setForUserClient, { actor: system, clientId, userId, grants: [] });
+    await t.mutation(internal.grants.setForUserClient, {
+      actor: system,
+      clientId,
+      userId,
+      grants: [],
+    });
     expect(await list(t, userId, clientId)).toHaveLength(0);
   });
 
