@@ -25,7 +25,7 @@ afterEach(() => vi.unstubAllGlobals());
 /** Cada teste usa uma URL de JWKS própria, porque o SDK guarda o JWKS em cache por URL. */
 function stubJwks(keys = jwks) {
   const url = `https://auth.mmlo.app/t/mmlo/jwks?case=${urlCounter++}`;
-  const fetchMock = vi.fn(async (_url: string) => Response.json(keys));
+  const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () => Response.json(keys));
   vi.stubGlobal("fetch", fetchMock);
   return { url, fetchMock };
 }
