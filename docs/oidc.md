@@ -73,3 +73,7 @@ grant_type=client_credentials&scope=entities:write%20notifications:write
 ```
 
 Retorna apenas `access_token` JWT (sem `refresh_token` nem `id_token`), com `iss` do tenant e `aud = client_id`.
+
+## Management API
+
+O `client_credentials` emite o token da Management API (`/t/<slug>/api/v1/`). Escopos, endpoints e exemplos em `docs/management-api.md`.
