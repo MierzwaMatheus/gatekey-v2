@@ -63,6 +63,27 @@ describe("OIDC redirect_uri validation (RFC 8252)", () => {
     const allowed = ["https://app.mmlo.app/callback"];
     expect(matchRedirectUri("http://127.0.0.1:49152/callback", allowed)).toBe(false);
   });
+
+  test("supports Keycloak-style trailing path wildcard and blocks host escape, http, and fragments", () => {
+    const allowed = ["https://app.mmlo.app/*", "https://portal.mmlo.app/auth/*"];
+    // Trailing wildcard matches paths under same scheme, host, and port
+    expect(matchRedirectUri("https://app.mmlo.app/callback", allowed)).toBe(true);
+    expect(matchRedirectUri("https://app.mmlo.app/deep/nested/cb?foo=1", allowed)).toBe(true);
+    expect(matchRedirectUri("https://portal.mmlo.app/auth/callback", allowed)).toBe(true);
+    expect(matchRedirectUri("https://portal.mmlo.app/other", allowed)).toBe(false);
+    expect(matchRedirectUri("https://portal.mmlo.app/auth-evil/cb", allowed)).toBe(false);
+    // Different host or subdomain escape attempt
+    expect(matchRedirectUri("https://other.mmlo.app/callback", allowed)).toBe(false);
+    expect(matchRedirectUri("https://app.mmlo.app.evil.com/callback", allowed)).toBe(false);
+    // Different port
+    expect(matchRedirectUri("https://app.mmlo.app:8443/callback", allowed)).toBe(false);
+    // HTTP outside loopback
+    expect(matchRedirectUri("http://app.mmlo.app/callback", allowed)).toBe(false);
+    // Fragment rejected
+    expect(matchRedirectUri("https://app.mmlo.app/callback#token=1", allowed)).toBe(false);
+    // Wildcard in host is never honored even if somehow stored
+    expect(matchRedirectUri("https://sub.mmlo.app/cb", ["https://*.mmlo.app/cb"])).toBe(false);
+  });
 });
 
 describe("PKCE S256 (RFC 7636)", () => {
