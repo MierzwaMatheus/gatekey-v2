@@ -10,6 +10,7 @@ import { acceptInvite, pendingInvitesFor } from "./invites";
 import { fail } from "./lib/errors";
 import { getNormalizedVerifiedEmails, getPrimaryEmail } from "./lib/userEmails";
 import { actor, type Actor } from "./lib/validators";
+import { revokeUserClientRefreshTokens } from "./oidc/store";
 
 export type DeniedReason =
   "CLIENT_DISABLED" | "NOT_INVITED" | "REJECTED" | "REVOKED" | "NO_ACCESS_SCHEMA";
@@ -90,7 +91,15 @@ export const resolveAccess = internalMutation({
     if (invited) return invited;
 
     const row = await getClientAccess(ctx, userId, clientId);
-    if (row?.status === "approved") return { status: "denied", reason: "REVOKED" };
+    if (row?.status === "approved") {
+      await revokeUserClientRefreshTokens(ctx, {
+        userId,
+        tenantId: client.tenantId,
+        clientId,
+        reason: "access_revoked",
+      });
+      return { status: "denied", reason: "REVOKED" };
+    }
     if (row?.status === "rejected") return { status: "denied", reason: "REJECTED" };
     if (row?.status === "pending") return { status: "pending" };
 

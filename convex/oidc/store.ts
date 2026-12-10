@@ -672,6 +672,38 @@ export const blockUser = internalMutation({
   },
 });
 
+/**
+ * Revoga imediatamente refresh tokens ativos do usuário no client e grava no audit log
+ * apenas quando havia tokens ativos (usado ao revogar último grant ou acesso).
+ */
+export async function revokeUserClientRefreshTokens(
+  ctx: MutationCtx,
+  args: {
+    userId: Id<"users">;
+    tenantId: Id<"tenants">;
+    clientId: Id<"clients">;
+    reason: string;
+  },
+): Promise<number> {
+  const revokedTokens = await revokeUserRefreshTokens(
+    ctx,
+    args.userId,
+    args.reason,
+    args.clientId,
+  );
+  if (revokedTokens > 0) {
+    await recordAudit(ctx, {
+      actor: { type: "system" },
+      action: "oidc.token_revoked",
+      target: { type: "user", id: args.userId },
+      tenantId: args.tenantId,
+      clientId: args.clientId,
+      details: { reason: args.reason, revokedTokens },
+    });
+  }
+  return revokedTokens;
+}
+
 /** Revoga imediatamente refresh tokens de um usuário num client (ex.: ao revogar grant). */
 export const revokeUserClientTokens = internalMutation({
   args: {
