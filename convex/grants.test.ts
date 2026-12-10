@@ -347,3 +347,57 @@ describe("accessSchema x grants existentes", () => {
     });
   });
 });
+
+describe("modificadores por perfil", () => {
+  async function setupComModificadores() {
+    const base = await setup();
+    await base.t.mutation(internal.accessSchema.set, {
+      actor: system,
+      clientId: base.clientId,
+      ...accessSchema,
+      profiles: [
+        { key: "admin", dimensions: [] },
+        { key: "gerente", dimensions: ["regional"], modifiers: ["somente_leitura"] },
+        { key: "vendedor", dimensions: ["regional", "loja"], modifiers: [] },
+      ],
+    });
+    return base;
+  }
+
+  test("perfil com lista só aceita os modificadores dela", async () => {
+    const { t, clientId, userId, sul, lojaSul } = await setupComModificadores();
+    await t.mutation(internal.grants.grant, {
+      actor: system,
+      clientId,
+      userId,
+      profile: "gerente",
+      modifiers: ["somente_leitura"],
+      dimensions: [{ dimension: "regional", entityId: sul }],
+    });
+    await expect(
+      t.mutation(internal.grants.grant, {
+        actor: system,
+        clientId,
+        userId,
+        profile: "vendedor",
+        modifiers: ["somente_leitura"],
+        dimensions: [
+          { dimension: "regional", entityId: sul },
+          { dimension: "loja", entityId: lojaSul },
+        ],
+      }),
+    ).rejects.toThrow(/MODIFIER_NOT_IN_PROFILE/);
+  });
+
+  test("schema recusa perfil citando modificador que não existe", async () => {
+    const { t, clientId } = await setup();
+    await expect(
+      t.mutation(internal.accessSchema.set, {
+        actor: system,
+        clientId,
+        ...accessSchema,
+        profiles: [{ key: "admin", dimensions: [], modifiers: ["nao_existe"] }],
+      }),
+    ).rejects.toThrow(/UNKNOWN_MODIFIER/);
+  });
+});
