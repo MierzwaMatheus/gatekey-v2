@@ -64,7 +64,9 @@ describe("describeAudit", () => {
         profile: "leitor",
       },
     };
-    expect(describeAudit(e as never)).toBe("Ana Ribeiro deu acesso a Carla no MY·SHORT (perfil leitor)");
+    expect(describeAudit(e as never)).toBe(
+      "Ana Ribeiro deu acesso a Carla no MY·SHORT (perfil leitor)",
+    );
   });
 
   it("ação desconhecida cai num texto genérico com o código", () => {

@@ -5,6 +5,7 @@ import { api, type Id } from "../../lib/convexApi";
 import { useAdminContext } from "./AdminContext";
 import { useTenantClients } from "./ClientSelector";
 import { formatTimestamp } from "./adminUtils";
+import { AUDIT_ACTION_OPTIONS, actionLabel, describeAudit } from "./auditText";
 
 export function AuditLogSection() {
   const { selectedTenantId } = useAdminContext();
@@ -40,15 +41,22 @@ export function AuditLogSection() {
       <HudPanel className="grid gap-3 p-4 sm:grid-cols-4">
         <div className="grid gap-1">
           <Label htmlFor="audit-action">Ação</Label>
-          <Input
+          <select
             id="audit-action"
-            placeholder="ex: grant.created"
             value={action}
             onChange={(e) => {
               setAction(e.target.value);
               setCursor(null);
             }}
-          />
+            className="h-10 rounded-md border border-white/15 bg-gk-surface px-2 text-sm text-gk-fg-strong"
+          >
+            <option value="">Todas</option>
+            {AUDIT_ACTION_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="grid gap-1">
           <Label htmlFor="audit-client">Client</Label>
@@ -108,22 +116,36 @@ export function AuditLogSection() {
                 className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
               >
                 <div className="grid gap-1">
-                  <div className="flex flex-wrap items-center gap-2 font-mono">
-                    <span className="font-semibold text-gk-accent-2">{entry.action}</span>
-                    <span className="text-gk-muted">
-                      ator: {entry.actor.type}
-                      {"userId" in entry.actor ? `(${entry.actor.userId})` : ""}
-                      {"clientId" in entry.actor ? `(${entry.actor.clientId})` : ""}
-                    </span>
-                    <span className="text-gk-muted">
-                      alvo: {entry.target.type}({entry.target.id})
-                    </span>
-                  </div>
-                  {entry.details ? (
-                    <code className="font-mono text-[11px] text-gk-muted">
-                      {JSON.stringify(entry.details)}
-                    </code>
-                  ) : null}
+                  <p className="text-sm text-gk-fg-strong">{describeAudit(entry)}</p>
+                  <details className="text-gk-muted">
+                    <summary className="cursor-pointer">Ver detalhes</summary>
+                    <div className="mt-1 grid gap-1 font-mono text-[11px]">
+                      <span>
+                        {actionLabel(entry.action)} ({entry.action})
+                      </span>
+                      <span>
+                        ator: {entry.actor.type}
+                        {"userId" in entry.actor ? `(${entry.actor.userId})` : ""}
+                        {"clientId" in entry.actor ? `(${entry.actor.clientId})` : ""}
+                        {entry.labels.actor.email ? ` · ${entry.labels.actor.email}` : ""}
+                      </span>
+                      <span>
+                        alvo: {entry.target.type}({entry.target.id})
+                        {entry.labels.target?.email ? ` · ${entry.labels.target.email}` : ""}
+                      </span>
+                      {entry.labels.client ? (
+                        <span>
+                          app: {entry.labels.client.name} ({entry.labels.client.publicId})
+                        </span>
+                      ) : null}
+                      {entry.labels.tenant ? (
+                        <span>
+                          tenant: {entry.labels.tenant.name} ({entry.labels.tenant.slug})
+                        </span>
+                      ) : null}
+                      {entry.details ? <code>{JSON.stringify(entry.details)}</code> : null}
+                    </div>
+                  </details>
                 </div>
                 <span className="font-mono text-gk-muted">{formatTimestamp(entry.at)}</span>
               </HudPanel>
