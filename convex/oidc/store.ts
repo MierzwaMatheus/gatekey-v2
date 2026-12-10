@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { components } from "../_generated/api";
+import { components, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import {
   internalMutation,
@@ -728,5 +728,51 @@ export const revokeUserClientTokens = internalMutation({
       details: { reason: reason ?? "grant_revoked", revokedTokens },
     });
     return revokedTokens;
+  },
+});
+
+const OIDC_PURGE_BATCH = 500;
+
+/**
+ * Apaga em lotes `oidcAuthRequests`, `oidcAuthCodes` e `oidcRefreshTokens` vencidos.
+ * Se algum lote encher, reagenda a si mesma para drenar o restante.
+ */
+export const purgeExpired = internalMutation({
+  args: { batchSize: v.optional(v.number()) },
+  handler: async (ctx, { batchSize }) => {
+    const size = batchSize ?? OIDC_PURGE_BATCH;
+    const now = Date.now();
+
+    const expiredRequests = await ctx.db
+      .query("oidcAuthRequests")
+      .withIndex("by_expiresAt", (q) => q.lt("expiresAt", now))
+      .take(size);
+    for (const row of expiredRequests) await ctx.db.delete("oidcAuthRequests", row._id);
+
+    const expiredCodes = await ctx.db
+      .query("oidcAuthCodes")
+      .withIndex("by_expiresAt", (q) => q.lt("expiresAt", now))
+      .take(size);
+    for (const row of expiredCodes) await ctx.db.delete("oidcAuthCodes", row._id);
+
+    const expiredTokens = await ctx.db
+      .query("oidcRefreshTokens")
+      .withIndex("by_absoluteExpiresAt", (q) => q.lt("absoluteExpiresAt", now))
+      .take(size);
+    for (const row of expiredTokens) await ctx.db.delete("oidcRefreshTokens", row._id);
+
+    if (
+      expiredRequests.length === size ||
+      expiredCodes.length === size ||
+      expiredTokens.length === size
+    ) {
+      await ctx.scheduler.runAfter(0, internal.oidc.store.purgeExpired, { batchSize });
+    }
+
+    return {
+      authRequests: expiredRequests.length,
+      authCodes: expiredCodes.length,
+      refreshTokens: expiredTokens.length,
+    };
   },
 });
