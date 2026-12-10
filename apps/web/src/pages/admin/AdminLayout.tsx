@@ -92,7 +92,7 @@ export function AdminLayout() {
     },
     {
       id: "access-schema",
-      label: "Access Schema",
+      label: "Regras de acesso",
       href: "/admin/access-schema",
       icon: <ShieldCheck className="h-4 w-4" />,
       active: location.pathname === "/admin/access-schema",

@@ -395,7 +395,7 @@ export function AccessSchemaSection() {
 
   return (
     <div className="grid gap-6">
-      <SectionTitle>Access Schema</SectionTitle>
+      <SectionTitle>Regras de acesso</SectionTitle>
 
       <ClientSelector
         clients={clients}
