@@ -3,7 +3,7 @@ import { internalMutation, internalQuery, type QueryCtx } from "./_generated/ser
 import { getAccessSchema } from "./accessSchema";
 import { recordAudit, withAuditOrigin } from "./audit";
 import { isExclusiveProfile } from "./lib/accessSchemaRules";
-import { generateClientId } from "./lib/clientIds";
+import { assertPublicClientId, generateClientId } from "./lib/clientIds";
 import { fail } from "./lib/errors";
 import { assertMappers } from "./lib/mappers";
 import { assertManagementScopes } from "./lib/managementScopes";
@@ -26,8 +26,10 @@ export const create = internalMutation({
   args: {
     actor,
     tenantId: v.id("tenants"),
-    /** Só rótulo; o clientId é gerado. */
+    /** Só rótulo. */
     name: v.string(),
+    /** ID público legível (#25). Sem ele, gera um aleatório. */
+    publicId: v.optional(v.string()),
     type: clientType,
     /** Hash gerado por `hashClientSecret` numa action; o secret em claro não entra aqui. */
     secretHash: v.optional(v.string()),
@@ -77,7 +79,8 @@ export const create = internalMutation({
       fail("MANAGEMENT_SCOPES_NOT_ALLOWED", "Só client confidencial usa a Management API.");
     }
 
-    const clientId = await newClientId(ctx);
+    const clientId =
+      args.publicId !== undefined ? await claimPublicId(ctx, args.publicId) : await newClientId(ctx);
     const id = await ctx.db.insert("clients", {
       tenantId: args.tenantId,
       clientId,
@@ -107,6 +110,17 @@ export const create = internalMutation({
     return id;
   },
 });
+
+/** Valida o ID público e confere que ninguém no GateKey usa (vai no `aud` e na URL). */
+async function claimPublicId(ctx: QueryCtx, publicId: string): Promise<string> {
+  assertPublicClientId(publicId);
+  const taken = await ctx.db
+    .query("clients")
+    .withIndex("by_clientId", (q) => q.eq("clientId", publicId))
+    .unique();
+  if (taken) fail("CLIENT_ID_TAKEN", `O ID "${publicId}" já é de outro app.`);
+  return publicId;
+}
 
 async function newClientId(ctx: QueryCtx): Promise<string> {
   for (let i = 0; i < CLIENT_ID_ATTEMPTS; i++) {
@@ -148,6 +162,8 @@ export const update = internalMutation({
     actor,
     clientId: v.id("clients"),
     name: v.optional(v.string()),
+    /** Troca o ID público (#25). Apps que usam o ID antigo param de logar. */
+    publicId: v.optional(v.string()),
     redirectUris: v.optional(v.array(v.string())),
     postLogoutRedirectUris: v.optional(v.array(v.string())),
     signupMode: v.optional(signupMode),
@@ -168,6 +184,9 @@ export const update = internalMutation({
 
     const patch: Partial<typeof client> = {};
     if (args.name !== undefined) patch.name = args.name;
+    if (args.publicId !== undefined && args.publicId !== client.clientId) {
+      patch.clientId = await claimPublicId(ctx, args.publicId);
+    }
     if (args.redirectUris !== undefined) {
       assertRedirectUris(args.redirectUris, { required: true });
       patch.redirectUris = args.redirectUris;
@@ -239,6 +258,7 @@ export const update = internalMutation({
       details: withAuditOrigin(
         {
           clientId: client.clientId,
+          ...(patch.clientId ? { newClientId: patch.clientId } : {}),
           ...(patch.managementScopes ? { managementScopes: patch.managementScopes } : {}),
         },
         args.auditOrigin,

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CLIENT_ID_FORMAT, generateClientId } from "./clientIds";
+import { assertPublicClientId, CLIENT_ID_FORMAT, generateClientId } from "./clientIds";
 
 describe("generateClientId", () => {
   test("prefixo gk_ + 20 caracteres base62", () => {
@@ -12,8 +12,6 @@ describe("generateClientId", () => {
     expect(generateClientId(() => 0.9999)).toBe("gk_" + "z".repeat(20));
   });
 });
-
-import { assertPublicClientId } from "./clientIds";
 
 describe("assertPublicClientId", () => {
   it("aceita id legível em minúsculas, números e hífen", () => {
