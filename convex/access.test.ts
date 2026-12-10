@@ -132,7 +132,7 @@ describe("resolveAccess com signupMode open e defaultProfile", () => {
     const userId = await s.newUser("ana@x.com");
     await resolve(s, userId);
     const [g] = await grantsOf(s, userId);
-    await s.t.mutation(internal.grants.revoke, { actor: system, grantId: g._id });
+    await s.t.mutation(internal.grants.revoke, { actor: system, grantId: g!._id });
     expect(await resolve(s, userId)).toEqual({ status: "denied", reason: "REVOKED" });
     expect(await grantsOf(s, userId)).toHaveLength(0);
   });
@@ -262,7 +262,7 @@ describe("resolveAccess com signupMode open sem defaultProfile", () => {
       ids.push(u);
       await resolve(s, u);
     }
-    const row = await accessRow(s, ids[2]);
+    const row = await accessRow(s, ids[2]!);
     await s.t.mutation(internal.access.reject, { actor: system, accessId: row!._id });
 
     const first = await s.t.query(internal.access.listPendingByClient, {
