@@ -21,7 +21,14 @@ import type { PublicInvite } from "./invites";
 import { notificationAudience } from "./schema/notifications";
 import { fail } from "./lib/errors";
 import { grantInput } from "./lib/grantInput";
-import { listTenantUsers, userAccessOverview } from "./tenantUsers";
+import {
+  assertUserInTenant,
+  inviteAccessOverview,
+  listInviteRows,
+  listTenantUsers,
+  userAccessOverview,
+} from "./tenantUsers";
+import { getPrimaryEmail } from "./lib/userEmails";
 import {
   actor as actorValidator,
   branding,
@@ -588,5 +595,64 @@ export const usersReactivate = internalMutation({
       ...args,
     });
     return null;
+  },
+});
+
+export const usersListInvites = internalQuery({
+  args: { userId: v.id("users"), tenantId: v.id("tenants") },
+  handler: async (ctx, { userId, tenantId }) => {
+    await assertUserIsTenantAdmin(ctx, userId, tenantId);
+    return await listInviteRows(ctx, tenantId);
+  },
+});
+
+export const usersInviteOverview = internalQuery({
+  args: { userId: v.id("users"), inviteId: v.id("tenantInvites") },
+  handler: async (ctx, { userId, inviteId }) => {
+    const view = await inviteAccessOverview(ctx, inviteId);
+    await assertUserIsTenantAdmin(ctx, userId, view.invite.tenantId);
+    return view;
+  },
+});
+
+export const usersSetInviteAccess = internalMutation({
+  args: {
+    actorUserId: v.id("users"),
+    inviteId: v.id("tenantInvites"),
+    clientId: v.id("clients"),
+    grants: v.array(v.object(grantInput)),
+  },
+  handler: async (ctx, { actorUserId, ...args }): Promise<null> => {
+    await assertUserIsClientAdmin(ctx, actorUserId, args.clientId);
+    await ctx.runMutation(internal.tenantInvites.setPendingAccess, {
+      actor: userActor(actorUserId),
+      auditOrigin: "mcp",
+      ...args,
+    });
+    return null;
+  },
+});
+
+export const usersRevokeInvite = internalMutation({
+  args: { actorUserId: v.id("users"), inviteId: v.id("tenantInvites") },
+  handler: async (ctx, { actorUserId, inviteId }): Promise<null> => {
+    const invite = await ctx.db.get("tenantInvites", inviteId);
+    if (!invite) fail("NOT_FOUND", "Convite não existe.");
+    await assertUserIsTenantAdmin(ctx, actorUserId, invite.tenantId);
+    await ctx.runMutation(internal.tenantInvites.revoke, {
+      actor: userActor(actorUserId),
+      auditOrigin: "mcp",
+      inviteId,
+    });
+    return null;
+  },
+});
+
+export const usersEmailForReset = internalQuery({
+  args: { actorUserId: v.id("users"), tenantId: v.id("tenants"), userId: v.id("users") },
+  handler: async (ctx, { actorUserId, tenantId, userId }) => {
+    await assertUserIsTenantAdmin(ctx, actorUserId, tenantId);
+    await assertUserInTenant(ctx, tenantId, userId);
+    return await getPrimaryEmail(ctx, userId);
   },
 });

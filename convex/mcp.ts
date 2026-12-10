@@ -2,7 +2,7 @@ import { McpServer, tool } from "@convex-dev/mcp";
 import type { ActionCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { accessSchemaFields } from "./schema/access";
-import { components, internal } from "./_generated/api";
+import { api, components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { SITE_URL } from "./auth";
 import { userActor } from "./admin/auth";
@@ -426,6 +426,98 @@ export const mcp: McpServer = new McpServer(components.mcp, {
           ...args,
         });
         return { suspended: false };
+      },
+    }),
+
+    users_invite: tool({
+      description:
+        "Convida uma pessoa para o tenant pelo e-mail (manda o e-mail com o link). Depois configure os acessos dela em cada app com users_set_invite_access: tudo vale quando ela aceitar.",
+      args: { tenantId: v.id("tenants"), email: v.string(), name: v.optional(v.string()) },
+      scope: "admin:write",
+      handler: async (ctx, args, user) => {
+        const userId = user.userId as Id<"users">;
+        await ctx.runQuery(internal.mcpOps.assertTenantAdmin, { userId, tenantId: args.tenantId });
+        const { inviteId, link, emailSent } = await ctx.runAction(internal.tenantInvites.send, {
+          actor: userActor(userId),
+          auditOrigin: "mcp",
+          invitedBy: userId,
+          ...args,
+        });
+        return { inviteId, link, emailSent };
+      },
+    }),
+
+    users_list_invites: tool({
+      description:
+        "Lista os convites pendentes do tenant e quantos apps cada convidado já tem configurados.",
+      args: { tenantId: v.id("tenants") },
+      annotations: { readOnlyHint: true },
+      scope: "admin:read",
+      handler: async (ctx, args, user) =>
+        await ctx.runQuery(internal.mcpOps.usersListInvites, {
+          userId: user.userId as Id<"users">,
+          tenantId: args.tenantId,
+        }),
+    }),
+
+    users_get_invite_access: tool({
+      description: "Mostra os acessos configurados para um convidado em cada app do tenant.",
+      args: { inviteId: v.id("tenantInvites") },
+      annotations: { readOnlyHint: true },
+      scope: "admin:read",
+      handler: async (ctx, args, user) =>
+        await ctx.runQuery(internal.mcpOps.usersInviteOverview, {
+          userId: user.userId as Id<"users">,
+          inviteId: args.inviteId,
+        }),
+    }),
+
+    users_set_invite_access: tool({
+      description:
+        "Define os grants que o convidado recebe num app quando aceitar o convite (substitui os configurados; lista vazia = nenhum acesso nesse app).",
+      args: {
+        inviteId: v.id("tenantInvites"),
+        clientId: v.id("clients"),
+        grants: v.array(v.object(grantInput)),
+      },
+      scope: "admin:write",
+      handler: async (ctx, args, user) => {
+        await ctx.runMutation(internal.mcpOps.usersSetInviteAccess, {
+          actorUserId: user.userId as Id<"users">,
+          ...args,
+        });
+        return { ok: true };
+      },
+    }),
+
+    users_revoke_invite: tool({
+      description: "Cancela um convite pendente (o link deixa de valer). Exige confirm: true.",
+      args: { inviteId: v.id("tenantInvites"), confirm: v.boolean() },
+      annotations: { destructiveHint: true },
+      scope: "admin:write",
+      handler: async (ctx, { confirm, inviteId }, user) => {
+        requireConfirm(confirm, "cancelar o convite");
+        await ctx.runMutation(internal.mcpOps.usersRevokeInvite, {
+          actorUserId: user.userId as Id<"users">,
+          inviteId,
+        });
+        return { revoked: true };
+      },
+    }),
+
+    users_send_password_reset: tool({
+      description:
+        "Manda para a pessoa o e-mail de redefinir senha. Ninguém além dela vê ou define a senha.",
+      args: { tenantId: v.id("tenants"), userId: v.id("users") },
+      scope: "admin:write",
+      handler: async (ctx, args, user) => {
+        const email = await ctx.runQuery(internal.mcpOps.usersEmailForReset, {
+          actorUserId: user.userId as Id<"users">,
+          ...args,
+        });
+        if (!email) return { sent: false };
+        await ctx.runMutation(api.auth.startPasswordRecovery, { email });
+        return { sent: true };
       },
     }),
 
