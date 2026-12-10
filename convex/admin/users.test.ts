@@ -203,6 +203,17 @@ describe("admin/users", () => {
     const after = await sentEmails(root);
     expect(after.length).toBe(before + 1);
     expect(after.at(-1)!.to).toContain("ana@mmlo.app");
+    // O link sozinho basta: leva a chave que normalmente fica no navegador que pediu.
+    const mail = after.at(-1)!;
+    const body = mail.text ?? mail.html ?? "";
+    const secret = /#s=([^\s"'<&]+)/.exec(body)?.[1];
+    expect(secret).toBeTruthy();
+    const done = await t.mutation(api.auth.completePasswordRecovery, {
+      emailCode: extractEmailCode(mail),
+      browserSecret: decodeURIComponent(secret!),
+      newPassword: "outra-senha-bem-comprida-123!",
+    });
+    expect(done.status).toBe("complete");
     await expect(
       asAdmin.action(api.admin.users.sendPasswordReset, { tenantId, userId: estranho.userId }),
     ).rejects.toThrow();
