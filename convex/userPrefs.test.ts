@@ -189,3 +189,17 @@ describe("identityForClient (nome e foto do token)", () => {
     expect(after.picture).toMatch(/^https?:\/\//);
   });
 });
+
+describe("emissão do token lê as preferências", () => {
+  test("getUserTokenContext traz nome e foto das prefs do client", async () => {
+    const { harness, app, user } = await env();
+    await harness.root.run(async (ctx) => {
+      await updatePrefs(ctx, user, null, { name: "Ana Prefs" });
+    });
+    const tokenCtx = await harness.root.query(internal.oidc.store.getUserTokenContext, {
+      userId: user,
+      clientDocId: app.clientDocId,
+    });
+    expect(tokenCtx.prefs).toEqual({ name: "Ana Prefs" });
+  });
+});
