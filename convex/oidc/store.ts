@@ -11,6 +11,7 @@ import { resolveUserClientAccess } from "../access";
 import { recordAudit } from "../audit";
 import { resolveSession } from "../lib/session";
 import { getPrimaryEmail } from "../lib/userEmails";
+import type { TokenUserContext } from "./claims";
 import { isOriginAllowed, resolveClientWebOrigins } from "./cors";
 
 export const AUTH_REQUEST_TTL_MS = 10 * 60 * 1000; // 10 min
@@ -641,56 +642,64 @@ export const logoutSession = internalMutation({
 });
 
 /** Carrega dados do usuário, grants resolvidos, gv e perfil para emissão do access/id token. */
+/** Contexto do usuário no client para montar as claims (`oidc/claims.ts`). */
+async function loadUserTokenContext(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  clientDocId: Id<"clients">,
+): Promise<TokenUserContext> {
+  const email = await getPrimaryEmail(ctx, userId);
+  const profileRow = await ctx.db
+    .query("userProfiles")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .unique();
+  const gvRow = await ctx.db
+    .query("grantVersions")
+    .withIndex("by_user_client", (q) => q.eq("userId", userId).eq("clientId", clientDocId))
+    .unique();
+  const rawGrants = await ctx.db
+    .query("grants")
+    .withIndex("by_user_client", (q) => q.eq("userId", userId).eq("clientId", clientDocId))
+    .collect();
+
+  const grants = await Promise.all(
+    rawGrants.map(async (g) => {
+      const dimensions = await Promise.all(
+        g.dimensions.map(async (d) => {
+          const entity = await ctx.db.get("entities", d.entityId);
+          return {
+            dimension: d.dimension,
+            entityId: d.entityId as string,
+            externalId: entity?.externalId,
+            entityType: entity?.type,
+            name: entity?.name,
+          };
+        }),
+      );
+      return {
+        profile: g.profile,
+        scopes: g.scopes,
+        modifiers: g.modifiers,
+        dimensions,
+      };
+    }),
+  );
+
+  return {
+    email,
+    metadata: (profileRow?.metadata as Record<string, unknown> | undefined) ?? null,
+    gv: gvRow?.gv ?? 0,
+    grants,
+  };
+}
+
 export const getUserTokenContext = internalQuery({
   args: { userId: v.id("users"), clientDocId: v.id("clients") },
-  handler: async (ctx, { userId, clientDocId }) => {
-    const email = await getPrimaryEmail(ctx, userId);
-    const profileRow = await ctx.db
-      .query("userProfiles")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .unique();
-    const gvRow = await ctx.db
-      .query("grantVersions")
-      .withIndex("by_user_client", (q) => q.eq("userId", userId).eq("clientId", clientDocId))
-      .unique();
-    const rawGrants = await ctx.db
-      .query("grants")
-      .withIndex("by_user_client", (q) => q.eq("userId", userId).eq("clientId", clientDocId))
-      .collect();
-
-    const grants = await Promise.all(
-      rawGrants.map(async (g) => {
-        const dimensions = await Promise.all(
-          g.dimensions.map(async (d) => {
-            const entity = await ctx.db.get("entities", d.entityId);
-            return {
-              dimension: d.dimension,
-              entityId: d.entityId as string,
-              externalId: entity?.externalId,
-              entityType: entity?.type,
-              name: entity?.name,
-            };
-          }),
-        );
-        return {
-          profile: g.profile,
-          scopes: g.scopes,
-          modifiers: g.modifiers,
-          dimensions,
-        };
-      }),
-    );
-
-    return {
-      email,
-      metadata: (profileRow?.metadata as Record<string, unknown> | undefined) ?? null,
-      gv: gvRow?.gv ?? 0,
-      grants,
-    };
-  },
+  handler: async (ctx, { userId, clientDocId }) =>
+    await loadUserTokenContext(ctx, userId, clientDocId),
 });
 
-/** Dados para `/userinfo`. */
+/** Dados para `/userinfo`: `null` se o usuário não existe ou está bloqueado. */
 export const getUserInfoContext = internalQuery({
   args: {
     userId: v.id("users"),
@@ -701,16 +710,9 @@ export const getUserInfoContext = internalQuery({
     if (await isUserBlocked(ctx, userId, tenantId, clientDocId)) return null;
     const user = await ctx.db.get("users", userId);
     if (!user) return null;
-    const email = await getPrimaryEmail(ctx, userId);
-    const profileRow = await ctx.db
-      .query("userProfiles")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .unique();
     return {
       sub: userId as string,
-      email,
-      email_verified: email !== null,
-      profile: (profileRow?.metadata as Record<string, unknown> | undefined) ?? {},
+      user: await loadUserTokenContext(ctx, userId, clientDocId),
     };
   },
 });
