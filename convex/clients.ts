@@ -93,10 +93,7 @@ export const create = internalMutation({
       target: { type: "client", id },
       tenantId: args.tenantId,
       clientId: id,
-      details: withAuditOrigin(
-        { clientId, name: args.name, type: args.type },
-        args.auditOrigin,
-      ),
+      details: withAuditOrigin({ clientId, name: args.name, type: args.type }, args.auditOrigin),
     });
     return id;
   },

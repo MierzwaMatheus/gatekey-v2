@@ -181,10 +181,7 @@ export const approve = internalMutation({
       target: { type: "clientAccess", id: accessId },
       tenantId: row.tenantId,
       clientId: row.clientId,
-      details: withAuditOrigin(
-        { userId: row.userId, grantId, previous: row.status },
-        auditOrigin,
-      ),
+      details: withAuditOrigin({ userId: row.userId, grantId, previous: row.status }, auditOrigin),
     });
     return grantId;
   },

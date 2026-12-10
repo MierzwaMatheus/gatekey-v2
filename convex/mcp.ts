@@ -23,9 +23,7 @@ const keyed = v.object({ key: v.string(), description: v.optional(v.string()) })
 
 function requireConfirm(confirm: boolean, actionLabel: string): void {
   if (confirm !== true) {
-    throw new ConvexError(
-      `Confirmação obrigatória: informe confirm: true para ${actionLabel}.`,
-    );
+    throw new ConvexError(`Confirmação obrigatória: informe confirm: true para ${actionLabel}.`);
   }
 }
 
@@ -64,8 +62,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
     }),
 
     tenants_list: tool({
-      description:
-        "Lista os tenants que o usuário administra (super admin vê todos os tenants).",
+      description: "Lista os tenants que o usuário administra (super admin vê todos os tenants).",
       args: {},
       annotations: { readOnlyHint: true },
       scope: "admin:read",
@@ -76,8 +73,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
     }),
 
     tenants_create: tool({
-      description:
-        "Cria um novo tenant no GateKey (restrito a super admin). Grava no audit log.",
+      description: "Cria um novo tenant no GateKey (restrito a super admin). Grava no audit log.",
       args: {
         slug: v.string(),
         name: v.string(),
@@ -115,8 +111,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 
     // ---- Clients ------------------------------------------------------------
     clients_list: tool({
-      description:
-        "Lista os clients de um tenant sem expor secretHash (informa apenas hasSecret).",
+      description: "Lista os clients de um tenant sem expor secretHash (informa apenas hasSecret).",
       args: { tenantId: v.id("tenants") },
       annotations: { readOnlyHint: true },
       scope: "admin:read",
@@ -570,16 +565,11 @@ export const mcp: McpServer = new McpServer(components.mcp, {
   },
 });
 
-export const {
-  getAuthRequest,
-  authorize,
-  listConnections,
-  revokeConnection,
-  createApiKey,
-} = mcp.api({
-  getUserId: async (ctx) => {
-    const runQuery = (ctx as { runQuery?: ActionCtx["runQuery"] }).runQuery;
-    if (!runQuery) return null;
-    return await runQuery(internal.authSession.getVerifiedUserId, {});
-  },
-});
+export const { getAuthRequest, authorize, listConnections, revokeConnection, createApiKey } =
+  mcp.api({
+    getUserId: async (ctx) => {
+      const runQuery = (ctx as { runQuery?: ActionCtx["runQuery"] }).runQuery;
+      if (!runQuery) return null;
+      return await runQuery(internal.authSession.getVerifiedUserId, {});
+    },
+  });

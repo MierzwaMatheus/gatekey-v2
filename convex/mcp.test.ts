@@ -157,7 +157,7 @@ describe("Servidor MCP do root", () => {
       role: "admin",
     });
 
-    const { as: asSuper, tokens: superTokens } = await signIn(client, "super@mmlo.app");
+    const { as: asSuper } = await signIn(client, "super@mmlo.app");
     const { as: asAdminA } = await signIn(client, "admin-a@mmlo.app");
     const { as: asAdminB } = await signIn(client, "admin-b@mmlo.app");
     const { as: asMember } = await signIn(client, "member@mmlo.app");
@@ -169,7 +169,6 @@ describe("Servidor MCP do root", () => {
         sessionId: superSession.sessionId,
       });
     }
-    void superTokens;
 
     const superKey = (await asSuper.action(api.mcp.createApiKey, { name: "super" })).apiKey;
     const adminAKey = (await asAdminA.action(api.mcp.createApiKey, { name: "admin-a" })).apiKey;
@@ -259,7 +258,12 @@ describe("Servidor MCP do root", () => {
     expect(createdClient.secret).toBeTruthy();
 
     const clientsList = parseToolJson(
-      await rpc(root, "tools/call", { name: "clients_list", arguments: { tenantId: tenantA } }, adminAKey),
+      await rpc(
+        root,
+        "tools/call",
+        { name: "clients_list", arguments: { tenantId: tenantA } },
+        adminAKey,
+      ),
     ) as Array<Record<string, unknown>>;
     expect(clientsList).toHaveLength(1);
     expect(clientsList[0]?.hasSecret).toBe(true);
@@ -269,7 +273,10 @@ describe("Servidor MCP do root", () => {
       await rpc(
         root,
         "tools/call",
-        { name: "clients_rotate_secret", arguments: { clientId: createdClient.id, confirm: false } },
+        {
+          name: "clients_rotate_secret",
+          arguments: { clientId: createdClient.id, confirm: false },
+        },
         adminAKey,
       ),
     );
@@ -437,7 +444,9 @@ describe("Servidor MCP do root", () => {
         { name: "audit_search", arguments: { tenantId: tenantA, action: "client.created" } },
         adminAKey,
       ),
-    ) as { page: Array<{ actor: { type: string; userId?: string }; details?: { origin?: string } }> };
+    ) as {
+      page: Array<{ actor: { type: string; userId?: string }; details?: { origin?: string } }>;
+    };
     expect(auditPage.page).toHaveLength(1);
     expect(auditPage.page[0]?.actor).toEqual({ type: "user", userId: adminAId });
     expect(auditPage.page[0]?.details?.origin).toBe("mcp");
