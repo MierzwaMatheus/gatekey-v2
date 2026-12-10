@@ -4,6 +4,7 @@ import type { Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../_generated/server";
 import { verifyJwt } from "../keyring/actions";
 import { verifyClientSecret } from "../lib/clientSecret";
+import { buildUserInfoClaims } from "./claims";
 import { getSpaBaseUrl, tenantIssuer } from "./config";
 import { buildStrictCorsHeaders, isOriginAllowed, resolveClientWebOrigins } from "./cors";
 import {
@@ -109,14 +110,13 @@ export async function handleUserInfo(
   const scopes = parseScopes(
     typeof verified.payload.scope === "string" ? verified.payload.scope : "openid",
   );
-  const body: Record<string, unknown> = { sub: info.sub };
-  if (scopes.includes("email") && info.email) {
-    body.email = info.email;
-    body.email_verified = info.email_verified;
-  }
-  if (scopes.includes("profile")) {
-    body.profile = info.profile;
-  }
+  const body: Record<string, unknown> = {
+    sub: info.sub,
+    ...buildUserInfoClaims(
+      { user: info.user, clientId: resolved.client.clientId, mappers: resolved.client.mappers },
+      scopes,
+    ),
+  };
 
   return jsonResponse(body, 200, {
     ...corsHeaders,

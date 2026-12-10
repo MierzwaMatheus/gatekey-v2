@@ -53,7 +53,7 @@ Defina `ISSUER_BASE_URL=https://auth.mmlo.app` e `SITE_URL=https://auth.mmlo.app
    ```text
    grant_type=authorization_code&client_id=<client_id>&redirect_uri=...&code=...&code_verifier=<code_verifier>
    ```
-5. Resposta: `access_token` (JWT RS256, 5 min, `typ: at+jwt`, com `iss`, `aud`, `sub`, `jti`, `gv`, `access`, `roles`, `grants`, `profile`), `id_token` (JWT RS256 com `nonce`) e `refresh_token` (opaco, rotativo de uso único).
+5. Resposta: `access_token` (JWT RS256, 5 min, `typ: at+jwt`, com `iss`, `aud`, `sub`, `jti`, `gv`, `access`, `roles`, `grants`, `profile` e as claims dos mappers do client), `id_token` (JWT RS256 com `nonce`) e `refresh_token` (opaco, rotativo de uso único). Formato exato, mappers e limite de 8 KB: [`token.md`](token.md).
 6. Para renovar, envie `grant_type=refresh_token&client_id=<client_id>&refresh_token=<token>` em `POST /t/<slug>/token`. Reuso de um refresh já rotacionado revoga a família inteira.
 7. Para sair: redirecione para `/t/<slug>/logout?client_id=<client_id>&post_logout_redirect_uri=<uri>&state=<state>`.
 

@@ -72,6 +72,7 @@ import type * as oidc_claims from "../oidc/claims.js";
 import type * as oidc_config from "../oidc/config.js";
 import type * as oidc_cors from "../oidc/cors.js";
 import type * as oidc_httpHandlers from "../oidc/httpHandlers.js";
+import type * as oidc_issueTokens from "../oidc/issueTokens.js";
 import type * as oidc_pkce from "../oidc/pkce.js";
 import type * as oidc_redirect from "../oidc/redirect.js";
 import type * as oidc_sessionHandlers from "../oidc/sessionHandlers.js";
@@ -165,6 +166,7 @@ declare const fullApi: ApiFromModules<{
   "oidc/config": typeof oidc_config;
   "oidc/cors": typeof oidc_cors;
   "oidc/httpHandlers": typeof oidc_httpHandlers;
+  "oidc/issueTokens": typeof oidc_issueTokens;
   "oidc/pkce": typeof oidc_pkce;
   "oidc/redirect": typeof oidc_redirect;
   "oidc/sessionHandlers": typeof oidc_sessionHandlers;

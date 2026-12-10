@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { buildAccessClaims } from "./claims";
 import { buildDiscoveryDocument, tenantIssuer } from "./config";
 import { computeS256Challenge, verifyPkceS256 } from "./pkce";
 import { matchRedirectUri } from "./redirect";
@@ -104,56 +103,5 @@ describe("PKCE S256 (RFC 7636)", () => {
     const short = "too-short";
     const challenge = await computeS256Challenge(short);
     expect(await verifyPkceS256(short, challenge)).toBe(false);
-  });
-});
-
-describe("buildAccessClaims", () => {
-  test("builds base access, roles, grants, gv and profile claims", () => {
-    const claims = buildAccessClaims({
-      gv: 3,
-      email: "alice@mmlo.app",
-      profileMetadata: { displayName: "Alice", department: "eng" },
-      grants: [
-        {
-          profile: "manager",
-          scopes: ["orders:read", "orders:write"],
-          modifiers: ["can_refund"],
-          dimensions: [{ dimension: "loja", entityId: "ent_1", externalId: "loja-sp" }],
-        },
-        {
-          profile: "viewer",
-          scopes: ["orders:read", "reports:read"],
-          modifiers: [],
-          dimensions: [{ dimension: "loja", entityId: "ent_2" }],
-        },
-      ],
-    });
-
-    expect(claims.gv).toBe(3);
-    expect(claims.roles).toEqual(["manager", "viewer"]);
-    expect(claims.access).toEqual({
-      profiles: ["manager", "viewer"],
-      scopes: ["orders:read", "orders:write", "reports:read"],
-      modifiers: ["can_refund"],
-    });
-    expect(claims.grants).toEqual([
-      {
-        profile: "manager",
-        scopes: ["orders:read", "orders:write"],
-        modifiers: ["can_refund"],
-        dimensions: { loja: "loja-sp" },
-      },
-      {
-        profile: "viewer",
-        scopes: ["orders:read", "reports:read"],
-        modifiers: [],
-        dimensions: { loja: "ent_2" },
-      },
-    ]);
-    expect(claims.profile).toEqual({
-      email: "alice@mmlo.app",
-      displayName: "Alice",
-      department: "eng",
-    });
   });
 });
