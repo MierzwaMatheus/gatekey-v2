@@ -96,6 +96,7 @@ import type * as schema_access from "../schema/access.js";
 import type * as schema_audit from "../schema/audit.js";
 import type * as schema_auth from "../schema/auth.js";
 import type * as schema_clients from "../schema/clients.js";
+import type * as schema_emails from "../schema/emails.js";
 import type * as schema_keys from "../schema/keys.js";
 import type * as schema_mfa from "../schema/mfa.js";
 import type * as schema_migrations from "../schema/migrations.js";
@@ -211,6 +212,7 @@ declare const fullApi: ApiFromModules<{
   "schema/audit": typeof schema_audit;
   "schema/auth": typeof schema_auth;
   "schema/clients": typeof schema_clients;
+  "schema/emails": typeof schema_emails;
   "schema/keys": typeof schema_keys;
   "schema/mfa": typeof schema_mfa;
   "schema/migrations": typeof schema_migrations;

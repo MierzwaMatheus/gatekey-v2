@@ -9,6 +9,8 @@ import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import { formatAuthError } from "../../lib/authErrors";
 import { api } from "../../lib/convexApi";
 import { readPendingAuthRequest } from "../../lib/oidcFlow";
+import { convexUrl } from "../../lib/convexUrl";
+import { adoptLinkSecret } from "../../lib/linkSecret";
 
 function RequestPasswordReset() {
   const location = useLocation();
@@ -211,6 +213,14 @@ function CompletePasswordReset({ emailCode }: { emailCode: string }) {
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
   const emailCode = searchParams.get("code")?.trim() ?? "";
+
+  // Link enviado pelo painel: a chave vem no próprio link. Guarda e tira da barra de endereço.
+  useState(() => {
+    if (adoptLinkSecret(window.location.hash, convexUrl, window.localStorage)) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    return true;
+  });
 
   if (!emailCode) {
     return <RequestPasswordReset />;

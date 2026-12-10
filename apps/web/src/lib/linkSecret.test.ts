@@ -12,9 +12,15 @@ function memory() {
 describe("chave do link de redefinição (#s=)", () => {
   test("guarda a chave onde o Convex Auth procura e avisa que adotou", () => {
     const storage = memory();
-    const adopted = adoptLinkSecret("#s=abc%2B123", "https://combative-horse-907.convex.cloud", storage);
+    const adopted = adoptLinkSecret(
+      "#s=abc%2B123",
+      "https://combative-horse-907.convex.cloud",
+      storage,
+    );
     expect(adopted).toBe(true);
-    expect(storage.data.get(`${RECOVERY_SECRET_KEY}_httpscombativehorse907convexcloud`)).toBe("abc+123");
+    expect(storage.data.get(`${RECOVERY_SECRET_KEY}_httpscombativehorse907convexcloud`)).toBe(
+      "abc+123",
+    );
   });
 
   test("sem chave no link, não mexe em nada", () => {

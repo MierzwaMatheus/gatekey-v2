@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { sendAdminPasswordReset } from "../lib/passwordReset";
 import { internal } from "../_generated/api";
 import { action, internalQuery, mutation, query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
@@ -12,7 +13,6 @@ import {
   userAccessOverview,
 } from "../tenantUsers";
 import { requireClientAdmin, requireTenantAdmin, userActor } from "./auth";
-import { api } from "../_generated/api";
 
 /** Usuários do tenant (tela central de usuários, #26). */
 export const listByTenant = query({
@@ -150,7 +150,6 @@ export const sendPasswordReset = action({
   handler: async (ctx, args): Promise<{ sent: boolean }> => {
     const email = await ctx.runQuery(internal.admin.users.emailOfTenantUser, args);
     if (!email) return { sent: false };
-    const result = await ctx.runMutation(api.auth.startPasswordRecovery, { email });
-    return { sent: (result as { success?: boolean }).success !== false };
+    return { sent: await sendAdminPasswordReset(ctx, email) };
   },
 });

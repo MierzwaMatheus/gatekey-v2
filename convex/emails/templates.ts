@@ -164,8 +164,10 @@ function validityPt(text: string): string | null {
 export function authEmailInPortuguese(subject: string, text: string): EmailWithSubject {
   const link = URL_RE.exec(text)?.[0];
   const validity = validityPt(text);
+  // Link com a chave junto (#s=, pedido pelo painel) abre em qualquer navegador.
+  const anywhere = link?.includes("#s=") ?? false;
   const linkNote = validity
-    ? `O link vale por ${validity} e só funciona no navegador onde você pediu. Se não foi você, ignore este e-mail.`
+    ? `O link vale por ${validity}${anywhere ? "" : " e só funciona no navegador onde você pediu"}. Se não foi você, ignore este e-mail.`
     : "Se não foi você, ignore este e-mail.";
 
   switch (subject) {

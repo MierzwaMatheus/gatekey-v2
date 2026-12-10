@@ -2,12 +2,13 @@ import { McpServer, tool } from "@convex-dev/mcp";
 import type { ActionCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { accessSchemaFields } from "./schema/access";
-import { api, components, internal } from "./_generated/api";
+import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { SITE_URL } from "./auth";
 import { userActor } from "./admin/auth";
 import { generateClientSecret, hashClientSecret } from "./lib/clientSecret";
 import { grantInput } from "./lib/grantInput";
+import { sendAdminPasswordReset } from "./lib/passwordReset";
 import { notificationAudience } from "./schema/notifications";
 import {
   actor as actorValidator,
@@ -520,8 +521,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
           ...args,
         });
         if (!email) return { sent: false };
-        await ctx.runMutation(api.auth.startPasswordRecovery, { email });
-        return { sent: true };
+        return { sent: await sendAdminPasswordReset(ctx, email) };
       },
     }),
 
