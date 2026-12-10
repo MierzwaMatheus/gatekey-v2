@@ -13,6 +13,7 @@ import { markAccessApproved } from "./clientAccess";
 import { isSelfOrDescendant } from "./entities";
 import { CONFLICT_MESSAGES, findGrantConflict, type GrantConflict } from "./lib/accessSchemaRules";
 import { fail } from "./lib/errors";
+import { getPrimaryEmail } from "./lib/userEmails";
 import { actor, type Actor } from "./lib/validators";
 import { dimensionValue } from "./schema/access";
 
@@ -259,11 +260,9 @@ export const listUsersByClient = internalQuery({
         isDone = true;
         break;
       }
-      const user = await ctx.db.get("users", userId);
       page.push({
         userId,
-        email: user?.email ?? null,
-        name: user?.name ?? null,
+        email: await getPrimaryEmail(ctx, userId),
         grants: await listGrants(ctx, userId, clientId),
       });
       after = userId;

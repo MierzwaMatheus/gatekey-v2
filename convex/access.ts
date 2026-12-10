@@ -8,6 +8,7 @@ import { getClientAccess } from "./clientAccess";
 import { checkGrantConflict, createGrant, grantInput, validateGrantInput } from "./grants";
 import { acceptInvite, pendingInvitesFor } from "./invites";
 import { fail } from "./lib/errors";
+import { getNormalizedVerifiedEmails, getPrimaryEmail } from "./lib/userEmails";
 import { actor, type Actor } from "./lib/validators";
 
 export type DeniedReason =
@@ -42,24 +43,25 @@ async function allowed(
 /**
  * Converte em grant os convites pendentes do e-mail do usuário. Convite que não cabe
  * mais (schema mudou, conflito com grant) fica pendente para o admin resolver.
+ * Vale qualquer e-mail verificado da conta.
  */
 async function acceptPendingInvites(
   ctx: MutationCtx,
   client: Doc<"clients">,
-  user: Doc<"users">,
+  userId: Id<"users">,
   by: Actor,
 ) {
-  if (!user.email) return;
-  const invites = await pendingInvitesFor(ctx, client._id, user.email.trim().toLowerCase());
-  for (const invite of invites) {
-    try {
-      // Só leitura: pode falhar sem deixar escrita pela metade.
-      const { grant, schema } = await validateGrantInput(ctx, client, invite);
-      if (await checkGrantConflict(ctx, schema, user._id, grant)) continue;
-    } catch {
-      continue;
+  for (const email of await getNormalizedVerifiedEmails(ctx, userId)) {
+    for (const invite of await pendingInvitesFor(ctx, client._id, email)) {
+      try {
+        // Só leitura: pode falhar sem deixar escrita pela metade.
+        const { grant, schema } = await validateGrantInput(ctx, client, invite);
+        if (await checkGrantConflict(ctx, schema, userId, grant)) continue;
+      } catch {
+        continue;
+      }
+      await acceptInvite(ctx, invite, userId, by);
     }
-    await acceptInvite(ctx, invite, user._id, by);
   }
 }
 
@@ -76,15 +78,14 @@ export const resolveAccess = internalMutation({
   handler: async (ctx, { userId, clientId }): Promise<AccessResult> => {
     const client = await ctx.db.get("clients", clientId);
     if (!client) fail("NOT_FOUND", "Client não existe.");
-    const user = await ctx.db.get("users", userId);
-    if (!user) fail("NOT_FOUND", "Usuário não existe.");
+    if (!(await ctx.db.get("users", userId))) fail("NOT_FOUND", "Usuário não existe.");
     if (client.disabled) return { status: "denied", reason: "CLIENT_DISABLED" };
     const by: Actor = { type: "user", userId };
 
     const current = await allowed(ctx, userId, clientId);
     if (current) return current;
 
-    await acceptPendingInvites(ctx, client, user, by);
+    await acceptPendingInvites(ctx, client, userId, by);
     const invited = await allowed(ctx, userId, clientId);
     if (invited) return invited;
 
@@ -185,7 +186,7 @@ export const reject = internalMutation({
   },
 });
 
-/** Acessos pendentes de aprovação no client, com e-mail e nome do usuário. */
+/** Acessos pendentes de aprovação no client, com o e-mail principal do usuário. */
 export const listPendingByClient = internalQuery({
   args: { clientId: v.id("clients"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { clientId, paginationOpts }) => {
@@ -195,8 +196,7 @@ export const listPendingByClient = internalQuery({
       .paginate(paginationOpts);
     const page = await Promise.all(
       result.page.map(async (row) => {
-        const user = await ctx.db.get("users", row.userId);
-        return { ...row, user: { email: user?.email ?? null, name: user?.name ?? null } };
+        return { ...row, user: { email: await getPrimaryEmail(ctx, row.userId) } };
       }),
     );
     return { ...result, page };

@@ -38,6 +38,7 @@ import type * as lib_mappers from "../lib/mappers.js";
 import type * as lib_rateLimitConfig from "../lib/rateLimitConfig.js";
 import type * as lib_redirectUris from "../lib/redirectUris.js";
 import type * as lib_session from "../lib/session.js";
+import type * as lib_userEmails from "../lib/userEmails.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as rateLimit from "../rateLimit.js";
 import type * as schema_access from "../schema/access.js";
@@ -89,6 +90,7 @@ declare const fullApi: ApiFromModules<{
   "lib/rateLimitConfig": typeof lib_rateLimitConfig;
   "lib/redirectUris": typeof lib_redirectUris;
   "lib/session": typeof lib_session;
+  "lib/userEmails": typeof lib_userEmails;
   "lib/validators": typeof lib_validators;
   rateLimit: typeof rateLimit;
   "schema/access": typeof schema_access;

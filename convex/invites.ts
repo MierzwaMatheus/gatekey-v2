@@ -10,11 +10,12 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { recordAudit } from "./audit";
-import { checkGrantConflict, createGrant, grantInput, validateGrantInput } from "./grants";
-import { CONFLICT_MESSAGES, findGrantConflict } from "./lib/accessSchemaRules";
+import { createGrant, grantInput, validateGrantInput } from "./grants";
+import { findGrantConflict } from "./lib/accessSchemaRules";
 import { normalizeEmail } from "./lib/emails";
 import { fail } from "./lib/errors";
 import { getInviteMailer } from "./lib/inviteMailer";
+import { getNormalizedVerifiedEmails } from "./lib/userEmails";
 import { generateInviteToken, hashInviteToken } from "./lib/inviteTokens";
 import { actor, type Actor } from "./lib/validators";
 
@@ -30,13 +31,6 @@ function toPublic(invite: Doc<"invites">): PublicInvite {
   const copy: Partial<Doc<"invites">> = { ...invite };
   delete copy.tokenHash;
   return copy as PublicInvite;
-}
-
-export async function findUserByEmail(ctx: QueryCtx, email: string) {
-  return await ctx.db
-    .query("users")
-    .withIndex("email", (q) => q.eq("email", email))
-    .first();
 }
 
 /** Convites pendentes e no prazo de um e-mail num client. */
@@ -128,13 +122,6 @@ export const create = internalMutation({
       fail("DUPLICATE_INVITE", "Já existe um convite pendente igual para este e-mail.");
     }
 
-    // Conta já existente: o que não vai caber no aceite é recusado já aqui.
-    const user = await findUserByEmail(ctx, email);
-    if (user) {
-      const conflict = await checkGrantConflict(ctx, schema, user._id, grant);
-      if (conflict) fail(conflict, CONFLICT_MESSAGES[conflict]);
-    }
-
     const expiresAt = Date.now() + ttl * 1000;
     const inviteId = await ctx.db.insert("invites", {
       tenantId: client.tenantId,
@@ -152,7 +139,7 @@ export const create = internalMutation({
       target: { type: "invite", id: inviteId },
       tenantId: client.tenantId,
       clientId: client._id,
-      details: { email, ...grant, expiresAt, existingUser: user?._id ?? null },
+      details: { email, ...grant, expiresAt },
     });
     return {
       inviteId,
@@ -217,10 +204,10 @@ export const accept = internalMutation({
     if (invite.status !== "pending") fail("INVITE_NOT_PENDING", "Convite já usado ou revogado.");
     if (invite.expiresAt <= Date.now()) fail("INVITE_EXPIRED", "Convite vencido.");
 
-    const user = await ctx.db.get("users", userId);
-    if (!user) fail("NOT_FOUND", "Usuário não existe.");
-    const userEmail = user.email ? user.email.trim().toLowerCase() : undefined;
-    if (userEmail !== invite.email) {
+    if (!(await ctx.db.get("users", userId))) fail("NOT_FOUND", "Usuário não existe.");
+    // Vale qualquer e-mail verificado da conta (o componente só guarda verificados).
+    const emails = await getNormalizedVerifiedEmails(ctx, userId);
+    if (!emails.includes(invite.email)) {
       fail("INVITE_EMAIL_MISMATCH", "Este convite é para outro e-mail.");
     }
     const grantId = await acceptInvite(ctx, invite, userId, { type: "user", userId });
