@@ -356,6 +356,32 @@ export function CallbackPage() {
 }
 ```
 
+- **Quando o login falha**: `useGateKey().error` é um `GateKeyError` com `message` já em pt-BR e
+  amigável (ex.: "Seu acesso ao MY·SHORT está suspenso. Fale com quem administra o app.") e `code`
+  com o código técnico (`access_denied`, `login_required`, `state_mismatch`, `network_error`...).
+  Mostre a `message` à pessoa e o `code` num detalhe discreto, para o suporte. Se quiser o nome do
+  app na frase de "sem acesso" ou tratar qualquer erro (inclusive de rede), use
+  `describeGateKeyError(error, { appName })`, que devolve `{ message, code }` e nunca vaza texto
+  técnico. Suspenso, sem convite e app desativado chegam como `access_denied` com a frase certa;
+  `login_required` vira "Sua sessão expirou. Entre de novo.".
+
+```tsx
+import { describeGateKeyError, useGateKey } from "@gatekey/react";
+
+const { error } = useGateKey();
+if (error) {
+  const { message, code } = describeGateKeyError(error, { appName: "MY·SHORT" });
+  return (
+    <p role="alert">
+      {message} <small>código: {code}</small>
+    </p>
+  );
+}
+```
+
+  Na tela do GateKey, quem está suspenso ou sem acesso vê a mesma frase com o botão "Voltar ao
+  aplicativo", que leva ao `/callback` com `?error=access_denied`.
+
 - **Sair**: `useGateKey().logout()` (encerra a sessão no GateKey e volta ao
   `postLogoutRedirectUri`).
 
