@@ -174,7 +174,8 @@ export const consumeProof = internalMutation({
     ip: v.union(v.string(), v.null()),
     onSuccess: v.union(
       v.object({ kind: v.literal("verifySession"), sessionId: v.string() }),
-      v.object({ kind: v.literal("none") }),
+      /** Desativa o TOTP e apaga os backup codes. */
+      v.object({ kind: v.literal("disableTotp") }),
     ),
   },
   returns: v.union(
@@ -229,12 +230,45 @@ export const consumeProof = internalMutation({
       return { ok: false as const };
     }
 
-    await ctx.db.patch("mfaTotp", totp._id, { failedAttempts: 0 });
-    if (onSuccess.kind === "verifySession") await markSessionVerified(ctx, onSuccess.sessionId);
+    const method = proof.kind === "totp" ? ("totp" as const) : ("backup_code" as const);
+    if (onSuccess.kind === "disableTotp") {
+      await ctx.db.delete("mfaTotp", totp._id);
+      await replaceBackupCodes(ctx, userId, []);
+      await recordAudit(ctx, {
+        actor,
+        action: "mfa.totp_disabled",
+        target,
+        details: { method, ip },
+      });
+    } else {
+      await ctx.db.patch("mfaTotp", totp._id, { failedAttempts: 0 });
+      await markSessionVerified(ctx, onSuccess.sessionId);
+    }
     return {
       ok: true as const,
-      method: proof.kind === "totp" ? ("totp" as const) : ("backup_code" as const),
+      method,
       backupCodesRemaining: await remainingBackupCodes(ctx, userId),
     };
+  },
+});
+
+/** Troca todos os backup codes (os antigos deixam de valer). Exige TOTP ativo. */
+export const regenerateBackupCodes = internalMutation({
+  args: { userId: v.id("users"), backupCodeHashes: v.array(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { userId, backupCodeHashes }) => {
+    const totp = await ctx.db
+      .query("mfaTotp")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique();
+    if (totp?.status !== "active") fail("MFA_NOT_ENABLED", "O MFA não está ativo.");
+    await replaceBackupCodes(ctx, userId, backupCodeHashes);
+    await recordAudit(ctx, {
+      actor: { type: "user", userId },
+      action: "mfa.backup_codes_regenerated",
+      target: { type: "user", id: userId },
+      details: { count: backupCodeHashes.length },
+    });
+    return null;
   },
 });

@@ -108,7 +108,7 @@ export const confirmTotpEnrollment = action({
 
 const vMethod = v.union(v.literal("totp"), v.literal("backup_code"));
 type ProofResult = { method: "totp" | "backup_code"; backupCodesRemaining: number };
-type OnSuccess = { kind: "verifySession"; sessionId: string } | { kind: "none" };
+type OnSuccess = { kind: "verifySession"; sessionId: string } | { kind: "disableTotp" };
 
 /**
  * Confere um código (TOTP de 6 dígitos ou backup code) do usuário, com rate limit
@@ -128,9 +128,8 @@ async function proveMfa(
   if (totp?.status !== "active") fail("MFA_NOT_ENABLED", "O MFA não está ativo.");
 
   let proof:
-    | { kind: "totp"; step: number }
-    | { kind: "backup_code"; codeHash: string }
-    | { kind: "none" } = { kind: "none" };
+    { kind: "totp"; step: number } | { kind: "backup_code"; codeHash: string } | { kind: "none" } =
+    { kind: "none" };
   if (looksLikeBackupCode(code)) {
     proof = { kind: "backup_code", codeHash: await hashBackupCode(session.userId, code) };
   } else {
@@ -161,6 +160,44 @@ export const verifyChallenge = action({
       kind: "verifySession",
       sessionId: session.sessionId,
     });
+  },
+});
+
+/** Gerenciar o MFA pede sessão completa: nem desafio pendente nem cadastro obrigatório. */
+async function requireFullSession(ctx: ActionCtx): Promise<SessionContext> {
+  const session = await requireSession(ctx);
+  if (session.mfaStatus === "pending" || session.mfaStatus === "enroll_required") {
+    fail("MFA_PENDING", "Conclua a verificação em duas etapas antes.");
+  }
+  return session;
+}
+
+/** Desativa o TOTP; exige um código TOTP ou backup code válido. */
+export const disableTotp = action({
+  args: { code: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { code }): Promise<null> => {
+    const session = await requireFullSession(ctx);
+    await proveMfa(ctx, session, code, { kind: "disableTotp" });
+    return null;
+  },
+});
+
+/** Gera 10 backup codes novos (mostrados uma vez) e invalida os antigos. */
+export const regenerateBackupCodes = action({
+  args: {},
+  returns: v.object({ backupCodes: v.array(v.string()) }),
+  handler: async (ctx): Promise<{ backupCodes: string[] }> => {
+    const session = await requireFullSession(ctx);
+    const backupCodes = generateBackupCodes();
+    const backupCodeHashes = await Promise.all(
+      backupCodes.map((c) => hashBackupCode(session.userId, c)),
+    );
+    await ctx.runMutation(internal.mfaStore.regenerateBackupCodes, {
+      userId: session.userId,
+      backupCodeHashes,
+    });
+    return { backupCodes };
   },
 });
 
