@@ -7,7 +7,7 @@ import { assertPublicClientId, generateClientId } from "./lib/clientIds";
 import { fail } from "./lib/errors";
 import { assertMappers } from "./lib/mappers";
 import { assertManagementScopes } from "./lib/managementScopes";
-import { assertRedirectUris, assertWebOrigins } from "./lib/redirectUris";
+import { assertBackchannelLogoutUri, assertRedirectUris, assertWebOrigins } from "./lib/redirectUris";
 import { resolveSession } from "./lib/session";
 import {
   actor,
@@ -36,6 +36,7 @@ export const create = internalMutation({
     redirectUris: v.array(v.string()),
     postLogoutRedirectUris: v.optional(v.array(v.string())),
     webOrigins: v.optional(v.array(v.string())),
+    backchannelLogoutUri: v.optional(v.string()),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.string()),
     userPrefsMode: v.optional(userPrefsMode),
@@ -61,6 +62,9 @@ export const create = internalMutation({
     assertRedirectUris(postLogoutRedirectUris, { required: false });
     const webOrigins = args.webOrigins ?? [];
     assertWebOrigins(webOrigins);
+    if (args.backchannelLogoutUri !== undefined) {
+      assertBackchannelLogoutUri(args.backchannelLogoutUri);
+    }
 
     const mode = args.signupMode ?? "invite";
     if (args.defaultProfile !== undefined && mode !== "open") {
@@ -92,6 +96,7 @@ export const create = internalMutation({
       redirectUris: args.redirectUris,
       postLogoutRedirectUris,
       webOrigins,
+      backchannelLogoutUri: args.backchannelLogoutUri,
       signupMode: mode,
       defaultProfile: args.defaultProfile,
       userPrefsMode: args.userPrefsMode ?? "shared",
@@ -169,6 +174,8 @@ export const update = internalMutation({
     redirectUris: v.optional(v.array(v.string())),
     postLogoutRedirectUris: v.optional(v.array(v.string())),
     webOrigins: v.optional(v.array(v.string())),
+    /** `null` remove. */
+    backchannelLogoutUri: v.optional(v.union(v.string(), v.null())),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.union(v.string(), v.null())),
     userPrefsMode: v.optional(userPrefsMode),
@@ -201,6 +208,14 @@ export const update = internalMutation({
     if (args.webOrigins !== undefined) {
       assertWebOrigins(args.webOrigins);
       patch.webOrigins = args.webOrigins;
+    }
+    if (args.backchannelLogoutUri !== undefined) {
+      if (args.backchannelLogoutUri === null) {
+        patch.backchannelLogoutUri = undefined;
+      } else {
+        assertBackchannelLogoutUri(args.backchannelLogoutUri);
+        patch.backchannelLogoutUri = args.backchannelLogoutUri;
+      }
     }
     const nextSignupMode = args.signupMode ?? client.signupMode;
     if (args.signupMode !== undefined) {

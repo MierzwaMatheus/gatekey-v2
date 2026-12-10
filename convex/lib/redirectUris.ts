@@ -64,3 +64,29 @@ export function assertWebOrigins(origins: string[]) {
     if (!ok) fail("INVALID_WEB_ORIGIN", `Web origin não permitido: ${origin}`);
   }
 }
+
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/**
+ * Valida o endpoint de back-channel logout do app: https em qualquer host; http só em
+ * 127.0.0.1, localhost ou [::1] (desenvolvimento). Sem fragmento nem credenciais na URL.
+ */
+export function assertBackchannelLogoutUri(uri: string) {
+  let u: URL;
+  try {
+    u = new URL(uri);
+  } catch {
+    fail("INVALID_BACKCHANNEL_LOGOUT_URI", `URL de logout inválida: ${uri}`);
+  }
+  const ok =
+    !uri.includes("#") &&
+    !u.username &&
+    !u.password &&
+    (u.protocol === "https:" || (u.protocol === "http:" && LOCAL_HOSTS.has(u.hostname)));
+  if (!ok) {
+    fail(
+      "INVALID_BACKCHANNEL_LOGOUT_URI",
+      "A URL de logout precisa ser https (http só em 127.0.0.1 ou localhost), sem credenciais nem fragmento.",
+    );
+  }
+}
