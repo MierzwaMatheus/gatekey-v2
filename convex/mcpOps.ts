@@ -153,6 +153,7 @@ export const clientsUpdate = internalMutation({
     redirectUris: v.optional(v.array(v.string())),
     postLogoutRedirectUris: v.optional(v.array(v.string())),
     webOrigins: v.optional(v.array(v.string())),
+    backchannelLogoutUri: v.optional(v.union(v.string(), v.null())),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.union(v.string(), v.null())),
     userPrefsMode: v.optional(userPrefsMode),

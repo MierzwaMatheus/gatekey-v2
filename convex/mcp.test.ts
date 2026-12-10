@@ -270,6 +270,7 @@ describe("Servidor MCP do root", () => {
             type: "confidential",
             redirectUris: ["https://app.mmlo.app/cb"],
             signupMode: "open",
+            backchannelLogoutUri: "https://app.mmlo.app/gatekey/logout",
           },
         },
         adminAKey,
@@ -288,6 +289,26 @@ describe("Servidor MCP do root", () => {
     expect(clientsList).toHaveLength(1);
     expect(clientsList[0]?.hasSecret).toBe(true);
     expect(clientsList[0]?.secretHash).toBeUndefined();
+    expect(clientsList[0]?.backchannelLogoutUri).toBe("https://app.mmlo.app/gatekey/logout");
+
+    await rpc(
+      root,
+      "tools/call",
+      {
+        name: "clients_update",
+        arguments: { clientId: createdClient.id, backchannelLogoutUri: null },
+      },
+      adminAKey,
+    );
+    const afterClear = parseToolJson(
+      await rpc(
+        root,
+        "tools/call",
+        { name: "clients_list", arguments: { tenantId: tenantA } },
+        adminAKey,
+      ),
+    ) as Array<Record<string, unknown>>;
+    expect(afterClear[0]?.backchannelLogoutUri).toBeUndefined();
 
     const rotateNoConfirm = parseToolError(
       await rpc(
