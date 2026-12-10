@@ -12,6 +12,7 @@ import {
   type SidebarNavItem,
 } from "@gatekey/ui";
 import {
+  Bot,
   Building2,
   ClipboardList,
   GitBranch,
@@ -112,6 +113,13 @@ export function AdminLayout() {
       href: "/admin/novidades",
       icon: <Megaphone className="h-4 w-4" />,
       active: location.pathname === "/admin/novidades",
+    },
+    {
+      id: "mcp",
+      label: "Agentes (MCP)",
+      href: "/admin/mcp",
+      icon: <Bot className="h-4 w-4" />,
+      active: location.pathname === "/admin/mcp",
     },
     {
       id: "audit",

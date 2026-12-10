@@ -9,6 +9,7 @@ import { ClientsSection } from "./pages/admin/ClientsSection";
 import { EntitiesSection } from "./pages/admin/EntitiesSection";
 import { InvitesSection } from "./pages/admin/InvitesSection";
 import { KeysSection } from "./pages/admin/KeysSection";
+import { McpSection } from "./pages/admin/McpSection";
 import { PendingAccessSection } from "./pages/admin/PendingAccessSection";
 import { TenantsSection } from "./pages/admin/TenantsSection";
 import { UsersGrantsSection } from "./pages/admin/UsersGrantsSection";
@@ -50,6 +51,7 @@ export function App() {
           <Route path="invites" element={<InvitesSection />} />
           <Route path="pending" element={<PendingAccessSection />} />
           <Route path="novidades" element={<AnnouncementsSection />} />
+          <Route path="mcp" element={<McpSection />} />
           <Route path="audit" element={<AuditLogSection />} />
           <Route path="keys" element={<KeysSection />} />
         </Route>

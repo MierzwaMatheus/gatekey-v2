@@ -1,6 +1,4 @@
 import { ConvexReactClient } from "convex/react";
-
-const convexUrl =
-  import.meta.env.VITE_CONVEX_URL ?? import.meta.env.CONVEX_URL ?? "http://127.0.0.1:3210";
+import { convexUrl } from "./convexUrl";
 
 export const convex = new ConvexReactClient(convexUrl);

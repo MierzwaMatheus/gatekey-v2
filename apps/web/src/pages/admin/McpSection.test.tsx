@@ -38,7 +38,7 @@ describe("McpSection (Agentes MCP)", () => {
       {
         id: "g1",
         kind: "oauth",
-        name: "Claude Code",
+        name: "Agente do notebook",
         clientId: "c1",
         scopes: ["admin:read", "admin:write"],
         createdAt: 1,
@@ -46,7 +46,7 @@ describe("McpSection (Agentes MCP)", () => {
       },
     ];
     render(<McpSection mcpUrl={MCP_URL} />);
-    expect(screen.getByText("Claude Code")).toBeInTheDocument();
+    expect(screen.getByText("Agente do notebook")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /desconectar/i }));
     await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith({ id: "g1" }));
   });
