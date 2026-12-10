@@ -19,7 +19,8 @@ work.
 ## GateKey v2 — regras do projeto
 
 - Escopo: `docs/escopo-decisoes.md`. Plano e ondas: `docs/plano-execucao.md`.
-- TDD obrigatório (Vitest + `convex-test`): teste falhando antes do código. Microcommits em Conventional Commits.
+- TDD obrigatório (Vitest + `convex-test`): teste falhando antes do código.
+- Microcommits no projeto inteiro (agentes e principal): um commit por passo pequeno e coerente (teste vermelho, código verde, refatoração), em Conventional Commits. Nada de commit único no fim da tarefa. Integração na `main` preserva os commits (sem squash).
 - Cada área declara suas tabelas em `convex/schema/<area>.ts` (exporta um objeto de tabelas) e só adiciona uma linha de spread em `convex/schema.ts`. Não reescreva tabelas de outra área.
 - Convex: só `npx convex codegen` é permitido aos agentes (com o `.env.local` copiado da raiz do repo principal). Proibido `convex dev`, `deploy`, `run`, `import`, login ou trocar de conta.
 - Agentes não publicam, não mergeiam, não mexem na Vercel nem no GitHub remoto.

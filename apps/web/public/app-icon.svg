@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img"><title>GateKey</title>
+  <rect width="256" height="256" rx="56" fill="#0a0a0a"/>
+  <path fill="#a855f7" fill-rule="evenodd" d="M66.8 80.4 L128 46.4 L189.2 80.4 L189.2 107.6 L128 73.6 L66.8 107.6 Z M66.8 117.8 L94 102.5 L94 209.6 L77 209.6 L66.8 199.4 Z M102.5 139.9 L128 180.7 L153.5 139.9 L153.5 209.6 L138.2 209.6 L138.2 190.9 L128 206.2 L117.8 190.9 L117.8 209.6 L102.5 209.6 Z"/>
+  <path fill="#bef263" fill-rule="evenodd" d="M189.2 199.4 L179 209.6 L162 209.6 L162 102.5 L189.2 117.8 Z M102.5 97.4 L128 139.9 L153.5 97.4 L153.5 126.3 L128 167.1 L102.5 126.3 Z"/>
+</svg>
