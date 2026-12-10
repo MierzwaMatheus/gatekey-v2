@@ -7,6 +7,7 @@ import { getAccessSchema } from "./accessSchema";
 import { fail } from "./lib/errors";
 import { getPrimaryEmail } from "./lib/userEmails";
 import { isSuspendedIn } from "./suspension";
+import { getEffectivePrefs } from "./userPrefs";
 import { pendingAccessOf, pendingTenantInvites } from "./tenantInvites";
 
 /** Teto de linhas lidas por tenant no MVP (poucos usuários por tenant). */
@@ -23,7 +24,10 @@ export type TenantUserRow = {
   pending: number;
 };
 
+/** Nome escolhido em Minha conta; sem ele, o do cadastro. */
 async function displayName(ctx: QueryCtx, userId: Id<"users">): Promise<string | null> {
+  const prefs = await getEffectivePrefs(ctx, userId, null);
+  if (prefs.name?.trim()) return prefs.name.trim();
   const profile = await ctx.db
     .query("userProfiles")
     .withIndex("by_user", (q) => q.eq("userId", userId))
