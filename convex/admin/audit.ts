@@ -1,8 +1,8 @@
 import { paginationOptsValidator, type PaginationResult } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
-import type { Doc } from "../_generated/dataModel";
 import { mutation, query } from "../_generated/server";
+import type { AuditEntryLabeled } from "../lib/auditLabels";
 import { actor as actorValidator } from "../lib/validators";
 import { requireSuperAdmin, requireTenantAdmin, userActor } from "./auth";
 
@@ -16,9 +16,9 @@ export const search = query({
     from: v.optional(v.number()),
     to: v.optional(v.number()),
   },
-  handler: async (ctx, args): Promise<PaginationResult<Doc<"auditLog">>> => {
+  handler: async (ctx, args): Promise<PaginationResult<AuditEntryLabeled>> => {
     await requireTenantAdmin(ctx, args.tenantId);
-    return await ctx.runQuery(internal.audit.search, args);
+    return await ctx.runQuery(internal.audit.searchLabeled, args);
   },
 });
 

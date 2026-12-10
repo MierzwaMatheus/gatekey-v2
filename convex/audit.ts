@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { v, type ObjectType } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import {
@@ -9,6 +9,7 @@ import {
 } from "./_generated/server";
 import { paginationOptsValidator } from "convex/server";
 import { AUDIT_PURGE_BATCH, AUDIT_RETENTION_DEFAULT_DAYS, DAY_MS } from "./lib/auditRetention";
+import { labelAuditEntries } from "./lib/auditLabels";
 import { fail } from "./lib/errors";
 import { actor as actorValidator, type Actor } from "./lib/validators";
 
@@ -70,39 +71,56 @@ export const listByClient = internalQuery({
  * Consulta paginada por tenant (painel e MCP), mais recentes primeiro.
  * Filtros opcionais: ação exata, ator, client e intervalo de datas (`from`/`to`, ms, inclusivos).
  */
+const searchArgs = {
+  tenantId: v.id("tenants"),
+  paginationOpts: paginationOptsValidator,
+  action: v.optional(v.string()),
+  actor: v.optional(actorValidator),
+  clientId: v.optional(v.id("clients")),
+  from: v.optional(v.number()),
+  to: v.optional(v.number()),
+};
+
+async function searchEntries(
+  ctx: QueryCtx,
+  { tenantId, paginationOpts, action, actor, clientId, from, to }: ObjectType<typeof searchArgs>,
+) {
+  return await ctx.db
+    .query("auditLog")
+    .withIndex("by_tenant_at", (q) => {
+      const base = q.eq("tenantId", tenantId);
+      if (from !== undefined && to !== undefined) return base.gte("at", from).lte("at", to);
+      if (from !== undefined) return base.gte("at", from);
+      if (to !== undefined) return base.lte("at", to);
+      return base;
+    })
+    .order("desc")
+    .filter((q) => {
+      const conds = [];
+      if (action !== undefined) conds.push(q.eq(q.field("action"), action));
+      if (clientId !== undefined) conds.push(q.eq(q.field("clientId"), clientId));
+      if (actor) {
+        conds.push(q.eq(q.field("actor.type"), actor.type));
+        if (actor.type === "user") conds.push(q.eq(q.field("actor.userId"), actor.userId));
+        if (actor.type === "client") conds.push(q.eq(q.field("actor.clientId"), actor.clientId));
+      }
+      return conds.length ? q.and(...conds) : true;
+    })
+    .paginate(paginationOpts);
+}
+
 export const search = internalQuery({
-  args: {
-    tenantId: v.id("tenants"),
-    paginationOpts: paginationOptsValidator,
-    action: v.optional(v.string()),
-    actor: v.optional(actorValidator),
-    clientId: v.optional(v.id("clients")),
-    from: v.optional(v.number()),
-    to: v.optional(v.number()),
+  args: searchArgs,
+  handler: async (ctx, args) => await searchEntries(ctx, args),
+});
+
+/** Como `search`, mas cada evento vem com `labels`: nomes legíveis de pessoas, app e tenant. */
+export const searchLabeled = internalQuery({
+  args: searchArgs,
+  handler: async (ctx, args) => {
+    const res = await searchEntries(ctx, args);
+    return { ...res, page: await labelAuditEntries(ctx, res.page) };
   },
-  handler: async (ctx, { tenantId, paginationOpts, action, actor, clientId, from, to }) =>
-    await ctx.db
-      .query("auditLog")
-      .withIndex("by_tenant_at", (q) => {
-        const base = q.eq("tenantId", tenantId);
-        if (from !== undefined && to !== undefined) return base.gte("at", from).lte("at", to);
-        if (from !== undefined) return base.gte("at", from);
-        if (to !== undefined) return base.lte("at", to);
-        return base;
-      })
-      .order("desc")
-      .filter((q) => {
-        const conds = [];
-        if (action !== undefined) conds.push(q.eq(q.field("action"), action));
-        if (clientId !== undefined) conds.push(q.eq(q.field("clientId"), clientId));
-        if (actor) {
-          conds.push(q.eq(q.field("actor.type"), actor.type));
-          if (actor.type === "user") conds.push(q.eq(q.field("actor.userId"), actor.userId));
-          if (actor.type === "client") conds.push(q.eq(q.field("actor.clientId"), actor.clientId));
-        }
-        return conds.length ? q.and(...conds) : true;
-      })
-      .paginate(paginationOpts),
 });
 
 async function readRetentionDays(ctx: Pick<QueryCtx, "db">) {
