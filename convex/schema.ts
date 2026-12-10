@@ -4,6 +4,7 @@ import { auditTables } from "./schema/audit";
 import { authTables } from "./schema/auth";
 import { clientsTables } from "./schema/clients";
 import { keysTables } from "./schema/keys";
+import { oidcTables } from "./schema/oidc";
 import { rateLimitTables } from "./schema/rateLimit";
 import { tenantsTables } from "./schema/tenants";
 import { userProfilesTables } from "./schema/userProfiles";
@@ -16,5 +17,6 @@ export default defineSchema({
   ...userProfilesTables,
   ...auditTables,
   ...keysTables,
+  ...oidcTables,
   ...rateLimitTables,
 });
