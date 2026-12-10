@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  GateKeyLogo,
   HudPanel,
   Input,
   Label,
@@ -213,6 +214,37 @@ export function DevUiPage() {
                       }}
                     />
                   </CardContent>
+                </HudPanel>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-4">
+                <HudPanel
+                  tone="neutral"
+                  className="flex flex-col items-center justify-center gap-2 p-4"
+                >
+                  <GateKeyLogo variant="lockup-horizontal" tone="color" className="h-7" />
+                  <span className="font-mono text-[11px] text-gk-muted">lockup-horizontal</span>
+                </HudPanel>
+                <HudPanel
+                  tone="neutral"
+                  className="flex flex-col items-center justify-center gap-2 p-4"
+                >
+                  <GateKeyLogo variant="lockup-stacked" tone="color" className="h-14" />
+                  <span className="font-mono text-[11px] text-gk-muted">lockup-stacked</span>
+                </HudPanel>
+                <HudPanel
+                  tone="neutral"
+                  className="flex flex-col items-center justify-center gap-2 p-4"
+                >
+                  <GateKeyLogo variant="symbol" tone="color" className="h-10" />
+                  <span className="font-mono text-[11px] text-gk-muted">symbol</span>
+                </HudPanel>
+                <HudPanel
+                  tone="neutral"
+                  className="flex flex-col items-center justify-center gap-2 p-4"
+                >
+                  <GateKeyLogo variant="symbol-small" className="h-5" />
+                  <span className="font-mono text-[11px] text-gk-muted">symbol-small</span>
                 </HudPanel>
               </div>
 
