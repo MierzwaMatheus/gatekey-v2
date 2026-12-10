@@ -229,43 +229,31 @@ describe("back-channel logout: entrega", () => {
   });
 });
 
+function gvOf(call: Call): number {
+  return JSON.parse(atob(formToken(call).split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))).gv;
+}
+
 describe("back-channel logout: quando dispara", () => {
-  test("revogar o último grant avisa; revogar um de vários não", async () => {
-    const { t, clientDocId, newUser, grant, sul, norte } = await setup();
+  test("revogar o último grant avisa com o gv novo", async () => {
+    const { t, clientDocId, newUser, grant, sul } = await setup();
     const bia = await newUser();
     await grant(bia, "gerente", sul);
-    await grant(bia, "gerente", norte);
-    const grants = await t.query(internal.grants.listForUserClient, {
+    await flush(t);
+    calls = [];
+    const [only] = await t.query(internal.grants.listForUserClient, {
       userId: bia,
       clientId: clientDocId,
     });
-    expect(grants).toHaveLength(2);
-    await t.mutation(internal.grants.revoke, { actor: system, grantId: grants[0]!._id });
-    await flush(t);
-    expect(calls).toHaveLength(0);
 
-    const gv = await t.mutation(internal.grants.revoke, { actor: system, grantId: grants[1]!._id });
+    const gv = await t.mutation(internal.grants.revoke, { actor: system, grantId: only!._id });
     await flush(t);
     expect(calls).toHaveLength(1);
-    const payload = JSON.parse(
-      atob(formToken(calls[0]!).split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/")),
-    );
-    expect(payload.gv).toBe(gv);
-    expect(payload.sub).toBe(bia);
+    expect(gvOf(calls[0]!)).toBe(gv);
   });
 
-  test("setForUserClient: esvaziar avisa; trocar perfil não", async () => {
-    const { t, clientDocId, ana, sul } = await setup();
-    await t.mutation(internal.grants.setForUserClient, {
-      actor: system,
-      clientId: clientDocId,
-      userId: ana,
-      grants: [{ profile: "gerente", dimensions: [{ dimension: "regional", entityId: sul }] }],
-    });
-    await flush(t);
-    expect(calls).toHaveLength(0);
-
-    await t.mutation(internal.grants.setForUserClient, {
+  test("setForUserClient: esvaziar avisa uma vez", async () => {
+    const { t, clientDocId, ana } = await setup();
+    const gv = await t.mutation(internal.grants.setForUserClient, {
       actor: system,
       clientId: clientDocId,
       userId: ana,
@@ -273,6 +261,7 @@ describe("back-channel logout: quando dispara", () => {
     });
     await flush(t);
     expect(calls).toHaveLength(1);
+    expect(gvOf(calls[0]!)).toBe(gv);
   });
 
   test("setForUserClient com a pessoa que já não tinha acesso não avisa", async () => {
@@ -333,6 +322,72 @@ describe("back-channel logout: quando dispara", () => {
     await t.mutation(internal.oidc.store.blockUser, { userId: ana, clientId: clientDocId });
     await flush(t);
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe("back-channel: troca de grants que mantém o acesso", () => {
+  test("conceder outro grant a quem já tem acesso avisa com o gv novo", async () => {
+    const { t, clientDocId, newUser, grant, sul, norte } = await setup();
+    const bia = await newUser();
+    await grant(bia, "gerente", sul);
+    await flush(t);
+    expect(calls).toHaveLength(0); // primeira concessão: ninguém tem token ainda
+
+    await grant(bia, "gerente", norte);
+    await flush(t);
+    expect(calls).toHaveLength(1);
+    const gv = await t.query(internal.grants.getVersion, { userId: bia, clientId: clientDocId });
+    expect(gvOf(calls[0]!)).toBe(gv);
+    expect(JSON.parse(atob(formToken(calls[0]!).split(".")[1]!)).sub).toBe(bia);
+  });
+
+  test("revogar um de vários grants avisa com o gv novo", async () => {
+    const { t, clientDocId, newUser, grant, sul, norte } = await setup();
+    const bia = await newUser();
+    await grant(bia, "gerente", sul);
+    await grant(bia, "gerente", norte);
+    await flush(t);
+    calls = [];
+    const grants = await t.query(internal.grants.listForUserClient, {
+      userId: bia,
+      clientId: clientDocId,
+    });
+    const gv = await t.mutation(internal.grants.revoke, { actor: system, grantId: grants[0]!._id });
+    await flush(t);
+    expect(calls).toHaveLength(1);
+    expect(gvOf(calls[0]!)).toBe(gv);
+  });
+
+  test("setForUserClient trocando o perfil manda um único aviso com o gv novo", async () => {
+    const { t, clientDocId, ana, sul, norte } = await setup();
+    await flush(t);
+    calls = [];
+    const gv = await t.mutation(internal.grants.setForUserClient, {
+      actor: system,
+      clientId: clientDocId,
+      userId: ana,
+      grants: [
+        { profile: "gerente", dimensions: [{ dimension: "regional", entityId: sul }] },
+        { profile: "gerente", dimensions: [{ dimension: "regional", entityId: norte }] },
+      ],
+    });
+    await flush(t);
+    expect(calls).toHaveLength(1);
+    expect(gvOf(calls[0]!)).toBe(gv);
+  });
+
+  test("setForUserClient sem mudança real não avisa", async () => {
+    const { t, clientDocId, ana } = await setup();
+    await flush(t);
+    calls = [];
+    await t.mutation(internal.grants.setForUserClient, {
+      actor: system,
+      clientId: clientDocId,
+      userId: ana,
+      grants: [{ profile: "member" }],
+    });
+    await flush(t);
+    expect(calls).toHaveLength(0);
   });
 });
 
