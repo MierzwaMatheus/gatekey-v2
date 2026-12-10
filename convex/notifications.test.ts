@@ -143,6 +143,9 @@ describe("notifications.create", () => {
     await expect(call({ body: "" })).rejects.toThrow(/INVALID_NOTIFICATION/);
     await expect(call({ body: "x".repeat(2001) })).rejects.toThrow(/INVALID_NOTIFICATION/);
     await expect(call({ link: "javascript:alert(1)" })).rejects.toThrow(/INVALID_NOTIFICATION/);
+    await expect(call({ link: "/\\evil.com" })).rejects.toThrow(/INVALID_NOTIFICATION/);
+    await expect(call({ link: "//evil.com" })).rejects.toThrow(/INVALID_NOTIFICATION/);
+    await expect(call({ link: "/foo\\bar" })).rejects.toThrow(/INVALID_NOTIFICATION/);
     await expect(call({ link: "/pedidos/1" })).resolves.toBeTruthy();
   });
 
