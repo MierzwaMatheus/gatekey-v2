@@ -388,4 +388,36 @@ describe("passkey (WebAuthn) registration and sign-in", () => {
     });
     expect(finishBad.success).toBe(false);
   });
+
+  test("sessão sem linha em authSessionStates falha fechada como mfaStatus=pending", async () => {
+    const { root, client: t } = createAuthTest();
+    const signUp = await t.mutation(api.auth.signUpWithEmailPassword, {
+      email: "failclosed@mmlo.app",
+      password: STRONG_PASSWORD,
+    });
+    if (!signUp.success) throw new Error("signUp failed");
+    const [verificationEmail] = await sentEmails(root);
+    const verified = await t.mutation(api.auth.completeSignUpWithEmailPassword, {
+      emailCode: extractEmailCode(verificationEmail!),
+      browserSecret: signUp.browserSecret,
+    });
+    if (verified.status !== "complete") throw new Error("verify failed");
+
+    const identity = sessionIdentity(verified.tokens);
+    const asUser = t.withIdentity(identity);
+
+    // Remove o registro de authSessionStates para simular estado ausente
+    await root.run(async (ctx) => {
+      const row = await ctx.db
+        .query("authSessionStates")
+        .withIndex("by_sessionId", (q) => q.eq("sessionId", identity.subject))
+        .unique();
+      if (row) await ctx.db.delete("authSessionStates", row._id);
+    });
+
+    const session = await asUser.query(api.auth.getCurrentSession, {});
+    expect(session?.mfaStatus).toBe("pending");
+    expect(session?.mfaPending).toBe(true);
+    expect(await asUser.query(api.auth.isFullyAuthenticated, {})).toBe(false);
+  });
 });
