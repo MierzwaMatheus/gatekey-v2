@@ -21,6 +21,13 @@ export type AuditEntry = {
   details?: unknown;
 };
 
+export function withAuditOrigin<T extends Record<string, unknown>>(
+  details: T,
+  origin?: string,
+): T & { origin?: string } {
+  return origin !== undefined ? { ...details, origin } : details;
+}
+
 /** Grava no audit log dentro da mesma transação da ação. */
 export async function recordAudit(ctx: MutationCtx, entry: AuditEntry) {
   return await ctx.db.insert("auditLog", { ...entry, at: Date.now() });
@@ -109,8 +116,8 @@ export const getRetentionDays = internalQuery({
 });
 
 export const setRetentionDays = internalMutation({
-  args: { actor: actorValidator, days: v.number() },
-  handler: async (ctx, { actor, days }) => {
+  args: { actor: actorValidator, auditOrigin: v.optional(v.string()), days: v.number() },
+  handler: async (ctx, { actor, auditOrigin, days }) => {
     if (!Number.isInteger(days) || days < 1) {
       fail(
         "INVALID_RETENTION",
@@ -125,7 +132,7 @@ export const setRetentionDays = internalMutation({
       actor,
       action: "audit.retention_changed",
       target: { type: "audit", id: "retention" },
-      details: { before, after: days },
+      details: withAuditOrigin({ before, after: days }, auditOrigin),
     });
   },
 });

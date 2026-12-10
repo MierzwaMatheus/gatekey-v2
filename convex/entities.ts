@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
-import { recordAudit } from "./audit";
+import { recordAudit, withAuditOrigin } from "./audit";
 import { fail } from "./lib/errors";
 import { assertKey } from "./lib/keys";
 import { actor } from "./lib/validators";
@@ -32,7 +32,13 @@ export async function isSelfOrDescendant(
 }
 
 export const createType = internalMutation({
-  args: { actor, tenantId: v.id("tenants"), key: v.string(), name: v.string() },
+  args: {
+    actor,
+    auditOrigin: v.optional(v.string()),
+    tenantId: v.id("tenants"),
+    key: v.string(),
+    name: v.string(),
+  },
   handler: async (ctx, args) => {
     assertKey(args.key, "Tipo de entidade");
     if (!(await ctx.db.get("tenants", args.tenantId))) fail("NOT_FOUND", "Tenant não existe.");
@@ -49,7 +55,7 @@ export const createType = internalMutation({
       action: "entity_type.created",
       target: { type: "entity_type", id },
       tenantId: args.tenantId,
-      details: { key: args.key },
+      details: withAuditOrigin({ key: args.key }, args.auditOrigin),
     });
     return id;
   },
@@ -67,6 +73,7 @@ export const listTypes = internalQuery({
 export const create = internalMutation({
   args: {
     actor,
+    auditOrigin: v.optional(v.string()),
     tenantId: v.id("tenants"),
     type: v.string(),
     name: v.string(),
@@ -104,7 +111,7 @@ export const create = internalMutation({
       action: "entity.created",
       target: { type: "entity", id },
       tenantId: args.tenantId,
-      details: { type: args.type, name: args.name },
+      details: withAuditOrigin({ type: args.type, name: args.name }, args.auditOrigin),
     });
     return id;
   },

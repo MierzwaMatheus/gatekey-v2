@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
-import { recordAudit } from "./audit";
+import { recordAudit, withAuditOrigin } from "./audit";
 import { getEntityType } from "./entities";
 import { isExclusiveProfile, validateAccessSchema } from "./lib/accessSchemaRules";
 import { fail } from "./lib/errors";
@@ -38,8 +38,9 @@ export const set = internalMutation({
         dependsOn: v.optional(v.string()),
       }),
     ),
+    auditOrigin: v.optional(v.string()),
   },
-  handler: async (ctx, { actor, clientId, ...input }) => {
+  handler: async (ctx, { actor, auditOrigin, clientId, ...input }) => {
     const client = await ctx.db.get("clients", clientId);
     if (!client) fail("NOT_FOUND", "Client não existe.");
 
@@ -81,7 +82,7 @@ export const set = internalMutation({
       target: { type: "client", id: clientId },
       tenantId: client.tenantId,
       clientId,
-      details: { version },
+      details: withAuditOrigin({ version }, auditOrigin),
     });
     return version;
   },

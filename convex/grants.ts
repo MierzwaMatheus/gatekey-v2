@@ -8,7 +8,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { getAccessSchema } from "./accessSchema";
-import { recordAudit } from "./audit";
+import { recordAudit, withAuditOrigin } from "./audit";
 import { markAccessApproved } from "./clientAccess";
 import { isSelfOrDescendant } from "./entities";
 import { CONFLICT_MESSAGES, findGrantConflict, type GrantConflict } from "./lib/accessSchemaRules";
@@ -144,6 +144,7 @@ export async function createGrant(
     input: GrantInput;
     /** Origem, só para o audit log (ex.: "invite", "signup_open"). */
     source?: string;
+    auditOrigin?: string;
   },
 ): Promise<Id<"grants">> {
   const { client, userId } = args;
@@ -166,23 +167,32 @@ export async function createGrant(
     target: { type: "grant", id: grantId },
     tenantId: client.tenantId,
     clientId: client._id,
-    details: { userId, ...grant, gv, ...(args.source ? { source: args.source } : {}) },
+    details: withAuditOrigin(
+      { userId, ...grant, gv, ...(args.source ? { source: args.source } : {}) },
+      args.auditOrigin,
+    ),
   });
   return grantId;
 }
 
 export const grant = internalMutation({
-  args: { actor, clientId: v.id("clients"), userId: v.id("users"), ...grantInput },
-  handler: async (ctx, { actor, clientId, userId, ...input }) => {
+  args: {
+    actor,
+    auditOrigin: v.optional(v.string()),
+    clientId: v.id("clients"),
+    userId: v.id("users"),
+    ...grantInput,
+  },
+  handler: async (ctx, { actor, auditOrigin, clientId, userId, ...input }) => {
     const client = await ctx.db.get("clients", clientId);
     if (!client) fail("NOT_FOUND", "Client não existe.");
-    return await createGrant(ctx, { actor, client, userId, input });
+    return await createGrant(ctx, { actor, auditOrigin, client, userId, input });
   },
 });
 
 export const revoke = internalMutation({
-  args: { actor, grantId: v.id("grants") },
-  handler: async (ctx, { actor, grantId }) => {
+  args: { actor, auditOrigin: v.optional(v.string()), grantId: v.id("grants") },
+  handler: async (ctx, { actor, auditOrigin, grantId }) => {
     const g = await ctx.db.get("grants", grantId);
     if (!g) fail("NOT_FOUND", "Grant não existe.");
     await ctx.db.delete("grants", grantId);
@@ -202,14 +212,17 @@ export const revoke = internalMutation({
       target: { type: "grant", id: grantId },
       tenantId: g.tenantId,
       clientId: g.clientId,
-      details: {
-        userId: g.userId,
-        profile: g.profile,
-        scopes: g.scopes,
-        modifiers: g.modifiers,
-        dimensions: g.dimensions,
-        gv,
-      },
+      details: withAuditOrigin(
+        {
+          userId: g.userId,
+          profile: g.profile,
+          scopes: g.scopes,
+          modifiers: g.modifiers,
+          dimensions: g.dimensions,
+          gv,
+        },
+        auditOrigin,
+      ),
     });
     return gv;
   },
