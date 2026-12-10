@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { exportJWK, generateKeyPair, SignJWT, type JWK, type KeyLike } from "jose";
+import { exportJWK, generateKeyPair, SignJWT, type JWK } from "jose";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { GateKeyLogoutTokenError, isTokenRevoked, verifyLogoutToken } from "./server";
 
@@ -7,8 +7,8 @@ const ISSUER = "https://auth.mmlo.app/t/mmlo";
 const CLIENT_ID = "tucano";
 const EVENT = "http://schemas.openid.net/event/backchannel-logout";
 
-let privateKey: KeyLike;
-let otherPrivateKey: KeyLike;
+let privateKey: CryptoKey;
+let otherPrivateKey: CryptoKey;
 let jwks: { keys: JWK[] };
 let urlCounter = 0;
 
@@ -25,13 +25,13 @@ afterEach(() => vi.unstubAllGlobals());
 /** Cada teste usa uma URL de JWKS própria, porque o SDK guarda o JWKS em cache por URL. */
 function stubJwks(keys = jwks) {
   const url = `https://auth.mmlo.app/t/mmlo/jwks?case=${urlCounter++}`;
-  const fetchMock = vi.fn(async () => Response.json(keys));
+  const fetchMock = vi.fn(async (_url: string) => Response.json(keys));
   vi.stubGlobal("fetch", fetchMock);
   return { url, fetchMock };
 }
 
 type Over = {
-  key?: KeyLike;
+  key?: CryptoKey;
   kid?: string;
   typ?: string;
   alg?: string;
