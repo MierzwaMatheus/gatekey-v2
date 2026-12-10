@@ -54,6 +54,7 @@ export function LoginPage() {
   const [oidcError, setOidcError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const completingOidcRef = useRef(false);
+  const [completingOidc, setCompletingOidc] = useState(false);
 
   const target = getRedirectTarget(location, "/admin");
   const fullPath = `${location.pathname}${location.search}`;
@@ -102,6 +103,7 @@ export function LoginPage() {
     }
 
     completingOidcRef.current = true;
+    setCompletingOidc(true);
     const browserBinding = createHandoffBrowserBinding();
     void completeAuthorization({
       requestId: authRequestId,
@@ -142,6 +144,7 @@ export function LoginPage() {
       })
       .catch((err) => {
         completingOidcRef.current = false;
+        setCompletingOidc(false);
         setOidcError(
           friendlyError(err, {
             appName: authRequest.clientName,
@@ -161,7 +164,10 @@ export function LoginPage() {
     fullPath,
   ]);
 
-  if (authRequestId && authRequest === null) {
+  // Enquanto a autorização está em curso, o próprio servidor encerra o pedido (concluído ou
+  // recusado) e a consulta reativa vira null antes da resposta chegar: quem decide o destino é a
+  // resposta, que traz o motivo. Sem isso, a conta sem acesso via "pedido expirado".
+  if (authRequestId && authRequest === null && !completingOidc) {
     return (
       <Navigate
         to={`/erro?code=invalid_request${
