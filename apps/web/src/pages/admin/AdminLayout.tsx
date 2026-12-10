@@ -1,7 +1,6 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import {
   Button,
-  HudPanel,
   Sidebar,
   Toast,
   ToastClose,
@@ -21,16 +20,18 @@ import {
   MailPlus,
   ShieldCheck,
   UserCheck,
+  UserCog,
   Users,
 } from "lucide-react";
 import { useState } from "react";
-import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
+import { Outlet, useLocation, useNavigate } from "react-router";
 import { useConvexAuth, useQuery } from "convex/react";
+import { ProtectedRoute } from "../../components/ProtectedRoute";
 import { api, type Id } from "../../lib/convexApi";
 import type { AdminOutletContext } from "./AdminContext";
 
 export function AdminLayout() {
-  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { isAuthenticated } = useConvexAuth();
   const { signOut } = useAuthActions();
   const location = useLocation();
   const navigate = useNavigate();
@@ -52,34 +53,6 @@ export function AdminLayout() {
   const effectiveTenantId = tenants?.some((t) => t._id === selectedTenantId)
     ? selectedTenantId
     : (tenants?.[0]?._id ?? null);
-
-  if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-gk-bg text-sm text-gk-muted">
-        Carregando sessão...
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/admin/entrar" replace />;
-  }
-
-  if (session?.mfaPending) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-gk-bg p-6">
-        <HudPanel className="max-w-md space-y-4 p-6">
-          <h1 className="text-lg font-bold text-gk-fg-strong">Verificação MFA pendente</h1>
-          <p className="text-sm text-gk-muted">
-            Conclua a verificação de dois fatores antes de acessar o painel administrativo.
-          </p>
-          <Button variant="outline" onClick={() => void signOut()}>
-            Sair
-          </Button>
-        </HudPanel>
-      </div>
-    );
-  }
 
   const navItems: SidebarNavItem[] = [
     {
@@ -168,8 +141,9 @@ export function AdminLayout() {
   };
 
   return (
-    <ToastProvider>
-      <div className="flex min-h-screen flex-col bg-gk-bg text-gk-fg lg:flex-row">
+    <ProtectedRoute>
+      <ToastProvider>
+        <div className="flex min-h-screen flex-col bg-gk-bg text-gk-fg lg:flex-row">
         <Sidebar
           navItems={navItems}
           user={{
@@ -209,6 +183,15 @@ export function AdminLayout() {
                 variant="ghost"
                 size="sm"
                 className="justify-start gap-2 text-gk-muted hover:text-gk-fg-strong"
+                onClick={() => navigate("/conta")}
+              >
+                <UserCog className="h-3.5 w-3.5" />
+                Minha conta
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="justify-start gap-2 text-gk-muted hover:text-gk-fg-strong"
                 onClick={() => void signOut()}
               >
                 <LogOut className="h-3.5 w-3.5" />
@@ -233,6 +216,7 @@ export function AdminLayout() {
         </Toast>
       ) : null}
       <ToastViewport />
-    </ToastProvider>
+      </ToastProvider>
+    </ProtectedRoute>
   );
 }

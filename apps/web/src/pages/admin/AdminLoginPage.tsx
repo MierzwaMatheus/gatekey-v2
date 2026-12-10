@@ -2,10 +2,12 @@ import { useSignInWithEmailPassword } from "@convex-dev/auth/methods/email-passw
 import { AuthShell, Button, Input, Label } from "@gatekey/ui";
 import { useConvexAuth } from "convex/react";
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { api } from "../../lib/convexApi";
+import { getRedirectTarget } from "../../lib/redirect";
 
 export function AdminLoginPage() {
+  const location = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { signIn, pending } = useSignInWithEmailPassword(api.auth);
@@ -14,18 +16,20 @@ export function AdminLoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const target = getRedirectTarget(location, "/admin");
+
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      navigate("/admin", { replace: true });
+      navigate(target, { replace: true });
     }
-  }, [isAuthenticated, isLoading, navigate]);
+  }, [isAuthenticated, isLoading, navigate, target]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     const result = await signIn({ email: email.trim(), password });
     if (result.status === "complete") {
-      navigate("/admin", { replace: true });
+      navigate(target, { replace: true });
       return;
     }
 
