@@ -76,7 +76,7 @@ describe("ConsentPage", () => {
     mockCompleteAuthorization.mockResolvedValueOnce({
       status: "complete",
       redirectUrl: "https://myshort.mmlo.app/callback?code=c1&state=s1",
-      ssoToken: "sso-tok-consent",
+      handoffCode: "handoff-consent-1",
     });
 
     render(
@@ -103,11 +103,7 @@ describe("ConsentPage", () => {
         requestId: "req-1",
         approveConsent: true,
       });
-      expect(mockSubmitSsoSessionForm).toHaveBeenCalledWith(
-        "tucano",
-        "sso-tok-consent",
-        "https://myshort.mmlo.app/callback?code=c1&state=s1",
-      );
+      expect(mockSubmitSsoSessionForm).toHaveBeenCalledWith("tucano", "handoff-consent-1");
     });
   });
 

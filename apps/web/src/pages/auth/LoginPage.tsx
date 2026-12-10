@@ -120,7 +120,7 @@ export function LoginPage() {
         }
         if (res.status === "complete") {
           clearPendingAuthRequest();
-          submitSsoSessionForm(authRequest.tenantSlug, res.ssoToken, res.redirectUrl);
+          submitSsoSessionForm(authRequest.tenantSlug, res.handoffCode);
         }
       })
       .catch((err) => {

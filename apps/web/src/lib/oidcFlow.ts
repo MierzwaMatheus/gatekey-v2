@@ -88,31 +88,21 @@ export function describeScopes(scopes: readonly string[]): ScopeDescription[] {
 }
 
 /**
- * Submete um formulário HTML POST para `/t/<slug>/session` para gravar o cookie HttpOnly `gk_sso`
- * e redirecionar (303) o navegador para o `redirectUrl` validado.
+ * Submete um formulário HTML POST para `/t/<slug>/session` apenas com o `handoffCode`
+ * de uso único para que o servidor grave o cookie HttpOnly `gk_sso` e redirecione (303).
  */
-export function submitSsoSessionForm(
-  tenantSlug: string,
-  ssoToken: string,
-  redirectUrl: string,
-): void {
+export function submitSsoSessionForm(tenantSlug: string, handoffCode: string): void {
   const form = document.createElement("form");
   form.method = "POST";
   form.action = `/t/${encodeURIComponent(tenantSlug)}/session`;
   form.style.display = "none";
 
-  const tokenInput = document.createElement("input");
-  tokenInput.type = "hidden";
-  tokenInput.name = "ssoToken";
-  tokenInput.value = ssoToken;
+  const codeInput = document.createElement("input");
+  codeInput.type = "hidden";
+  codeInput.name = "handoffCode";
+  codeInput.value = handoffCode;
 
-  const redirectInput = document.createElement("input");
-  redirectInput.type = "hidden";
-  redirectInput.name = "redirectUrl";
-  redirectInput.value = redirectUrl;
-
-  form.appendChild(tokenInput);
-  form.appendChild(redirectInput);
+  form.appendChild(codeInput);
   document.body.appendChild(form);
   form.submit();
   form.remove();

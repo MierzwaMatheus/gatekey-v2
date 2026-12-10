@@ -40,19 +40,18 @@ describe("oidcFlow", () => {
     expect(readPendingAuthRequest()).toBeNull();
   });
 
-  it("submete form POST para /t/<slug>/session com ssoToken e redirectUrl", () => {
+  it("submete form POST para /t/<slug>/session apenas com handoffCode", () => {
     const submitSpy = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {});
 
-    submitSsoSessionForm("mmlo", "sso-tok-1", "https://app.mmlo.app/callback?code=c1");
+    submitSsoSessionForm("mmlo", "handoff-code-1");
 
     expect(submitSpy).toHaveBeenCalledTimes(1);
     const form = submitSpy.mock.instances[0] as HTMLFormElement;
     expect(form.method.toUpperCase()).toBe("POST");
     expect(form.action).toContain("/t/mmlo/session");
     const inputs = Array.from(form.querySelectorAll("input"));
-    expect(inputs.find((i) => i.name === "ssoToken")?.value).toBe("sso-tok-1");
-    expect(inputs.find((i) => i.name === "redirectUrl")?.value).toBe(
-      "https://app.mmlo.app/callback?code=c1",
-    );
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]?.name).toBe("handoffCode");
+    expect(inputs[0]?.value).toBe("handoff-code-1");
   });
 });

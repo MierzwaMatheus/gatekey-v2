@@ -199,7 +199,7 @@ describe("LoginPage", () => {
     mockCompleteAuthorization.mockResolvedValueOnce({
       status: "complete",
       redirectUrl: "https://tucano.mmlo.app/callback?code=c1&state=s1",
-      ssoToken: "sso-tok-123",
+      handoffCode: "handoff-tok-123",
     });
 
     render(
@@ -215,11 +215,7 @@ describe("LoginPage", () => {
         requestId: "req-1",
         approveConsent: false,
       });
-      expect(mockSubmitSsoSessionForm).toHaveBeenCalledWith(
-        "tucano",
-        "sso-tok-123",
-        "https://tucano.mmlo.app/callback?code=c1&state=s1",
-      );
+      expect(mockSubmitSsoSessionForm).toHaveBeenCalledWith("tucano", "handoff-tok-123");
     });
   });
 
