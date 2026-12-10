@@ -3,6 +3,7 @@ import type { ActionCtx } from "../_generated/server";
 import { buildDiscoveryDocument, getSpaBaseUrl } from "./config";
 import { matchRedirectUri } from "./redirect";
 import { parseScopes } from "./store";
+import { handleToken } from "./tokenHandler";
 import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
 
 export const SSO_COOKIE_NAME = "gk_sso";
@@ -292,6 +293,9 @@ export async function dispatchOidcRequest(ctx: ActionCtx, request: Request): Pro
   }
   if (method === "GET" && subpath === "authorize") {
     return await handleAuthorize(ctx, slug, request);
+  }
+  if (method === "POST" && subpath === "token") {
+    return await handleToken(ctx, slug, request);
   }
 
   return oauthErrorResponse("invalid_request", `Endpoint OIDC não encontrado: /${subpath}`, 404);
