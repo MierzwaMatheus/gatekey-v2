@@ -204,12 +204,7 @@ export async function handleToken(
       clientDocId: client._id,
     });
 
-    const accessClaims = buildAccessClaims({
-      gv: userCtx.gv,
-      email: userCtx.email,
-      profileMetadata: userCtx.profileMetadata,
-      grants: userCtx.grants,
-    });
+    const accessClaims = buildAccessClaims({ user: userCtx, clientId: client.clientId });
 
     const accessSigned = await signJwt(ctx, {
       issuer,
@@ -309,12 +304,7 @@ export async function handleToken(
       clientDocId: client._id,
     });
 
-    const accessClaims = buildAccessClaims({
-      gv: userCtx.gv,
-      email: userCtx.email,
-      profileMetadata: userCtx.profileMetadata,
-      grants: userCtx.grants,
-    });
+    const accessClaims = buildAccessClaims({ user: userCtx, clientId: client.clientId });
 
     const accessSigned = await signJwt(ctx, {
       issuer,

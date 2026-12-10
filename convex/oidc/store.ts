@@ -667,6 +667,8 @@ export const getUserTokenContext = internalQuery({
               dimension: d.dimension,
               entityId: d.entityId as string,
               externalId: entity?.externalId,
+              entityType: entity?.type,
+              name: entity?.name,
             };
           }),
         );
@@ -681,7 +683,7 @@ export const getUserTokenContext = internalQuery({
 
     return {
       email,
-      profileMetadata: (profileRow?.metadata as Record<string, unknown> | undefined) ?? null,
+      metadata: (profileRow?.metadata as Record<string, unknown> | undefined) ?? null,
       gv: gvRow?.gv ?? 0,
       grants,
     };
