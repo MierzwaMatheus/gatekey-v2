@@ -847,3 +847,41 @@ export const purgeExpired = internalMutation({
     };
   },
 });
+
+/**
+ * Valida um `ssoToken` e lista as `redirectUris` autorizadas pelos clients ativos do tenant
+ * para uso exclusivo do endpoint `POST /t/<slug>/session` (gravação do cookie `gk_sso`).
+ */
+export const validateSsoForSessionCookie = internalQuery({
+  args: { slug: v.string(), ssoTokenHash: v.string() },
+  handler: async (ctx, { slug, ssoTokenHash }) => {
+    const tenant = await ctx.db
+      .query("tenants")
+      .withIndex("by_slug", (q) => q.eq("slug", slug))
+      .unique();
+    if (!tenant) return { status: "tenant_not_found" as const };
+
+    const now = Date.now();
+    const sso = await ctx.db
+      .query("oidcSsoSessions")
+      .withIndex("by_tokenHash", (q) => q.eq("tokenHash", ssoTokenHash))
+      .unique();
+    if (!sso || sso.revokedAt !== undefined || now >= sso.idleExpiresAt || now >= sso.absoluteExpiresAt) {
+      return { status: "invalid_sso" as const };
+    }
+
+    const clients = await ctx.db
+      .query("clients")
+      .withIndex("by_tenant", (q) => q.eq("tenantId", tenant._id))
+      .collect();
+    const redirectUris = clients.filter((c) => !c.disabled).flatMap((c) => c.redirectUris);
+    const maxAge = Math.max(0, Math.floor((sso.idleExpiresAt - now) / 1000));
+
+    return {
+      status: "ok" as const,
+      tenantSlug: tenant.slug,
+      maxAge,
+      redirectUris,
+    };
+  },
+});

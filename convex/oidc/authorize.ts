@@ -19,6 +19,52 @@ function buildRedirectWithParams(
   return url.toString();
 }
 
+type BrandingInput = {
+  displayName?: string;
+  logoUrl?: string;
+  primaryColor?: string;
+};
+
+function resolveEffectiveBranding(
+  tenant: { name: string; branding?: BrandingInput },
+  client?: { branding?: BrandingInput },
+) {
+  const displayName = client?.branding?.displayName ?? tenant.branding?.displayName;
+  const logoSrc = client?.branding?.logoUrl ?? tenant.branding?.logoUrl;
+  const color = client?.branding?.primaryColor ?? tenant.branding?.primaryColor;
+
+  if (!displayName && !logoSrc && !color) {
+    return undefined;
+  }
+
+  return {
+    name: displayName ?? tenant.name,
+    ...(logoSrc ? { logoSrc } : {}),
+    ...(color ? { color } : {}),
+    isCustomBrand: true as const,
+  };
+}
+
+/**
+ * Consulta pública de branding de um tenant pelo slug (para telas `/t/<slug>/acesso-pendente` e `/login`).
+ */
+export const getPublicTenantBranding = query({
+  args: { slug: v.string() },
+  handler: async (ctx, { slug }) => {
+    const tenant = await ctx.db
+      .query("tenants")
+      .withIndex("by_slug", (q) => q.eq("slug", slug))
+      .unique();
+    if (!tenant) return null;
+
+    return {
+      slug: tenant.slug,
+      name: tenant.name,
+      branding: resolveEffectiveBranding(tenant),
+    };
+  },
+});
+
 /**
  * Consulta segura para a SPA (`/login`, `/consent`) exibir detalhes do pedido OIDC.
  */
@@ -57,6 +103,8 @@ export const getAuthRequest = query({
       tenantName: tenant.name,
       clientId: client.clientId,
       clientName: client.name,
+      clientLogoUrl: client.branding?.logoUrl,
+      branding: resolveEffectiveBranding(tenant, client),
       scopes,
       isAuthenticated: session !== null && !session.mfaPending,
       mfaPending: session?.mfaPending ?? false,

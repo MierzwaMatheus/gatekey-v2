@@ -300,7 +300,7 @@ export async function handleLogout(
     hintUserId,
   });
 
-  const clearCookie = `${SSO_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+  const clearCookie = `${SSO_COOKIE_NAME}=; Path=/t/${encodeURIComponent(tenant.slug)}; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 
   if (postLogoutRedirectUri) {
     const target = new URL(postLogoutRedirectUri);
@@ -312,4 +312,88 @@ export async function handleLogout(
     `${getSpaBaseUrl()}/login?logged_out=1&tenant=${encodeURIComponent(tenant.slug)}`,
     { ...corsHeaders, "Set-Cookie": clearCookie },
   );
+}
+
+function isAllowedSessionRedirectUrl(redirectUrl: string, redirectUris: readonly string[]): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(redirectUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.hash) return false;
+
+  const withoutQuery = `${parsed.origin}${parsed.pathname}`;
+  if (matchRedirectUri(withoutQuery, redirectUris)) return true;
+
+  const strippedOAuth = new URL(redirectUrl);
+  for (const key of ["code", "state", "error", "error_description"]) {
+    strippedOAuth.searchParams.delete(key);
+  }
+  return matchRedirectUri(strippedOAuth.toString(), redirectUris);
+}
+
+/**
+ * `POST /t/<slug>/session`
+ * Recebe `ssoToken` e `redirectUrl` via form POST da SPA, valida ambos e grava
+ * o cookie `gk_sso` (`HttpOnly; Secure; SameSite=Lax; Path=/t/<slug>`) com 303.
+ */
+export async function handleCreateSsoSession(
+  ctx: ActionCtx,
+  slug: string,
+  request: Request,
+): Promise<Response> {
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  let ssoToken = "";
+  let redirectUrl = "";
+
+  if (contentType.includes("application/json")) {
+    try {
+      const body = (await request.json()) as { ssoToken?: unknown; redirectUrl?: unknown };
+      if (typeof body.ssoToken === "string") ssoToken = body.ssoToken.trim();
+      if (typeof body.redirectUrl === "string") redirectUrl = body.redirectUrl.trim();
+    } catch {
+      return oauthErrorResponse("invalid_request", "Corpo JSON inválido.", 400);
+    }
+  } else {
+    const form = new URLSearchParams(await request.text());
+    ssoToken = (form.get("ssoToken") ?? "").trim();
+    redirectUrl = (form.get("redirectUrl") ?? "").trim();
+  }
+
+  if (!ssoToken) {
+    return oauthErrorResponse("invalid_grant", "ssoToken é obrigatório.", 401);
+  }
+  if (!redirectUrl) {
+    return oauthErrorResponse("invalid_request", "redirectUrl é obrigatório.", 400);
+  }
+
+  const ssoTokenHash = await hashOpaqueToken(ssoToken);
+  const check = await ctx.runQuery(internal.oidc.store.validateSsoForSessionCookie, {
+    slug,
+    ssoTokenHash,
+  });
+
+  if (check.status === "tenant_not_found") {
+    return oauthErrorResponse("invalid_request", `Tenant "${slug}" não encontrado.`, 404);
+  }
+  if (check.status === "invalid_sso") {
+    return oauthErrorResponse("invalid_grant", "Sessão SSO inválida ou expirada.", 401);
+  }
+  if (!isAllowedSessionRedirectUrl(redirectUrl, check.redirectUris)) {
+    return oauthErrorResponse("invalid_request", "redirectUrl não autorizado para este tenant.", 400);
+  }
+
+  const cookiePath = `/t/${encodeURIComponent(check.tenantSlug)}`;
+  const cookieValue = `${SSO_COOKIE_NAME}=${encodeURIComponent(ssoToken)}; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath}; Max-Age=${check.maxAge}`;
+
+  return new Response(null, {
+    status: 303,
+    headers: {
+      Location: redirectUrl,
+      "Set-Cookie": cookieValue,
+      "Cache-Control": "no-store",
+      Pragma: "no-cache",
+    },
+  });
 }
