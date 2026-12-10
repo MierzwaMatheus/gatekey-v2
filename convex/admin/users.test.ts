@@ -160,4 +160,42 @@ describe("admin/users", () => {
       }),
     ).rejects.toSatisfy((e) => errorCode(e) === "FORBIDDEN");
   });
+
+  test("convida, configura o convidado em outro app e cancela o convite", async () => {
+    const { t, root, admin, tenantId, tucano } = await setup();
+    const asAdmin = t.withIdentity(admin.identity);
+    const { inviteId, link } = await asAdmin.action(api.admin.users.invite, {
+      tenantId,
+      email: "nova@mmlo.app",
+    });
+    expect(link).toContain("/convite?token=");
+    expect((await asAdmin.query(api.admin.users.listInvites, { tenantId })).map((i) => i.email)).toEqual([
+      "nova@mmlo.app",
+    ]);
+    await asAdmin.mutation(api.admin.users.setInviteAppAccess, {
+      inviteId,
+      clientId: tucano,
+      grants: [{ profile: "admin" }],
+    });
+    const view = await asAdmin.query(api.admin.users.inviteOverview, { inviteId });
+    expect(view.apps.find((a) => a.client._id === tucano)!.grants.map((g) => g.profile)).toEqual([
+      "admin",
+    ]);
+    await asAdmin.mutation(api.admin.users.revokeInvite, { inviteId });
+    expect(await asAdmin.query(api.admin.users.listInvites, { tenantId })).toEqual([]);
+    void root;
+  });
+
+  test("manda o e-mail de redefinir senha para quem é do tenant", async () => {
+    const { t, root, admin, ana, estranho, tenantId } = await setup();
+    const asAdmin = t.withIdentity(admin.identity);
+    const before = (await sentEmails(root)).length;
+    await asAdmin.action(api.admin.users.sendPasswordReset, { tenantId, userId: ana.userId });
+    const after = await sentEmails(root);
+    expect(after.length).toBe(before + 1);
+    expect(after.at(-1)!.to).toContain("ana@mmlo.app");
+    await expect(
+      asAdmin.action(api.admin.users.sendPasswordReset, { tenantId, userId: estranho.userId }),
+    ).rejects.toThrow();
+  });
 });

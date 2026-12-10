@@ -7,6 +7,7 @@ import { getAccessSchema } from "./accessSchema";
 import { fail } from "./lib/errors";
 import { getPrimaryEmail } from "./lib/userEmails";
 import { isSuspendedIn } from "./suspension";
+import { pendingAccessOf, pendingTenantInvites } from "./tenantInvites";
 
 /** Teto de linhas lidas por tenant no MVP (poucos usuários por tenant). */
 const MAX_ROWS = 5000;
@@ -169,4 +170,75 @@ export async function userAccessOverview(
     },
     apps,
   };
+}
+
+export type InviteRow = {
+  inviteId: Id<"tenantInvites">;
+  email: string;
+  name: string | null;
+  expiresAt: number;
+  /** Apps com acesso já configurado para quando aceitar. */
+  apps: number;
+};
+
+export async function listInviteRows(ctx: QueryCtx, tenantId: Id<"tenants">): Promise<InviteRow[]> {
+  const out: InviteRow[] = [];
+  for (const i of await pendingTenantInvites(ctx, tenantId)) {
+    out.push({
+      inviteId: i._id,
+      email: i.email,
+      name: i.name ?? null,
+      expiresAt: i.expiresAt,
+      apps: (await pendingAccessOf(ctx, i._id)).length,
+    });
+  }
+  return out.sort((a, b) => a.email.localeCompare(b.email));
+}
+
+/** Painel lateral do convidado: todos os apps com o acesso que valerá no aceite. */
+export async function inviteAccessOverview(ctx: QueryCtx, inviteId: Id<"tenantInvites">) {
+  const invite = await ctx.db.get("tenantInvites", inviteId);
+  if (!invite) fail("NOT_FOUND", "Convite não existe.");
+  const pending = await pendingAccessOf(ctx, inviteId);
+  const clients = await ctx.db
+    .query("clients")
+    .withIndex("by_tenant", (q) => q.eq("tenantId", invite.tenantId))
+    .take(500);
+  const apps = [];
+  for (const c of clients) {
+    apps.push({
+      client: {
+        _id: c._id,
+        clientId: c.clientId,
+        name: c.name,
+        disabled: c.disabled,
+        signupMode: c.signupMode,
+      },
+      schema: await getAccessSchema(ctx, c._id),
+      grants: pending.find((p) => p.clientId === c._id)?.grants ?? [],
+    });
+  }
+  apps.sort((a, b) => a.client.name.localeCompare(b.client.name));
+  return {
+    invite: {
+      inviteId,
+      tenantId: invite.tenantId,
+      email: invite.email,
+      name: invite.name ?? null,
+      status: invite.status,
+      expiresAt: invite.expiresAt,
+    },
+    apps,
+  };
+}
+
+/** Confere que a pessoa tem ligação com o tenant (para ações do admin sobre ela). */
+export async function assertUserInTenant(
+  ctx: QueryCtx,
+  tenantId: Id<"tenants">,
+  userId: Id<"users">,
+) {
+  if (!(await ctx.db.get("users", userId)) || !(await belongsToTenant(ctx, tenantId, userId))) {
+    fail("NOT_FOUND", "Usuário não encontrado neste tenant.");
+  }
 }
