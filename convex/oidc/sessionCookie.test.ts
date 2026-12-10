@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import { computeS256Challenge } from "./pkce";
 import { createOidcTest, createTenantAndClient, createVerifiedUser } from "../../tests/oidc/setup";
@@ -6,8 +6,12 @@ import { createOidcTest, createTenantAndClient, createVerifiedUser } from "../..
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const SYSTEM_ACTOR = { type: "system" as const };
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("OIDC POST /t/<slug>/session & branding", () => {
-  test("POST /t/<slug>/session grava cookie gk_sso HttpOnly/Secure/SameSite=Lax/Path=/t/<slug> e redireciona 303", async () => {
+  test("completeAuthorization devolve handoffCode sem ssoToken, e POST /t/<slug>/session grava gk_sso e redireciona 303", async () => {
     const harness = createOidcTest();
     const { clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
@@ -30,54 +34,38 @@ describe("OIDC POST /t/<slug>/session & branding", () => {
     });
     if (completed.status !== "complete") throw new Error("expected complete");
 
+    expect("ssoToken" in completed).toBe(false);
+    expect((completed as { handoffCode?: string }).handoffCode).toBeTruthy();
+    const handoffCode = (completed as { handoffCode: string }).handoffCode;
+
     const res = await harness.root.fetch("/t/mmlo/session", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
-        ssoToken: completed.ssoToken,
-        redirectUrl: completed.redirectUrl,
+        handoffCode,
+        // Mesmo que um atacante envie redirectUrl diferente, o servidor usa o do registro
+        redirectUrl: "https://evil.example/steal",
       }).toString(),
     });
 
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe(completed.redirectUrl);
     const setCookie = res.headers.get("set-cookie") ?? "";
-    expect(setCookie).toContain(`gk_sso=${encodeURIComponent(completed.ssoToken)}`);
+    expect(setCookie).toContain("gk_sso=");
     expect(setCookie).toContain("HttpOnly");
     expect(setCookie).toContain("Secure");
     expect(setCookie).toContain("SameSite=Lax");
     expect(setCookie).toContain("Path=/t/mmlo");
   });
 
-  test("POST /t/<slug>/session recusa ssoToken inválido ou ausente com 401", async () => {
-    const harness = createOidcTest();
-    await createTenantAndClient(harness, {
-      slug: "mmlo",
-      name: "SPA App",
-      redirectUris: ["https://app.mmlo.app/callback"],
-    });
-
-    const res = await harness.root.fetch("/t/mmlo/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        ssoToken: "token-invalido",
-        redirectUrl: "https://app.mmlo.app/callback?code=123",
-      }).toString(),
-    });
-
-    expect(res.status).toBe(401);
-    expect(res.headers.get("set-cookie")).toBeNull();
-  });
-
-  test("POST /t/<slug>/session bloqueia open redirect (redirectUrl não autorizado) com 400", async () => {
+  test("POST /t/<slug>/session recusa reuso do handoffCode com 401", async () => {
     const harness = createOidcTest();
     const { clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
       name: "SPA App",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
-    const user = await createVerifiedUser(harness, "openred@mmlo.app");
+    const user = await createVerifiedUser(harness, "reuse@mmlo.app");
     const challenge = await computeS256Challenge(VERIFIER);
 
     const authRes = await harness.root.fetch(
@@ -91,18 +79,120 @@ describe("OIDC POST /t/<slug>/session & branding", () => {
       approveConsent: true,
     });
     if (completed.status !== "complete") throw new Error("expected complete");
+    const handoffCode = (completed as { handoffCode: string }).handoffCode;
+
+    const first = await harness.root.fetch("/t/mmlo/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ handoffCode }).toString(),
+    });
+    expect(first.status).toBe(303);
+
+    const second = await harness.root.fetch("/t/mmlo/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ handoffCode }).toString(),
+    });
+    expect(second.status).toBe(401);
+    expect(second.headers.get("set-cookie")).toBeNull();
+  });
+
+  test("POST /t/<slug>/session recusa handoffCode expirado (>60s) com 401", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-09T12:00:00Z"));
+
+    const harness = createOidcTest();
+    const { clientId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      name: "SPA App",
+      redirectUris: ["https://app.mmlo.app/callback"],
+    });
+    const user = await createVerifiedUser(harness, "exp@mmlo.app");
+    const challenge = await computeS256Challenge(VERIFIER);
+
+    const authRes = await harness.root.fetch(
+      `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
+        "https://app.mmlo.app/callback",
+      )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid&state=st1`,
+    );
+    const requestId = new URL(authRes.headers.get("location")!).searchParams.get("auth_request")!;
+    const completed = await user.asUser.mutation(api.oidc.authorize.completeAuthorization, {
+      requestId,
+      approveConsent: true,
+    });
+    if (completed.status !== "complete") throw new Error("expected complete");
+    const handoffCode = (completed as { handoffCode: string }).handoffCode;
+
+    vi.advanceTimersByTime(61_000);
 
     const res = await harness.root.fetch("/t/mmlo/session", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        ssoToken: completed.ssoToken,
-        redirectUrl: "https://evil.example/steal?code=123",
-      }).toString(),
+      body: new URLSearchParams({ handoffCode }).toString(),
+    });
+    expect(res.status).toBe(401);
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
+
+  test("POST /t/<slug>/session recusa handoffCode de outro tenant com 401", async () => {
+    const harness = createOidcTest();
+    const { clientId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      name: "SPA App",
+      redirectUris: ["https://app.mmlo.app/callback"],
+    });
+    await createTenantAndClient(harness, {
+      slug: "outro",
+      name: "Outro App",
+      redirectUris: ["https://outro.mmlo.app/callback"],
+    });
+    const user = await createVerifiedUser(harness, "cross@mmlo.app");
+    const challenge = await computeS256Challenge(VERIFIER);
+
+    const authRes = await harness.root.fetch(
+      `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
+        "https://app.mmlo.app/callback",
+      )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid&state=st1`,
+    );
+    const requestId = new URL(authRes.headers.get("location")!).searchParams.get("auth_request")!;
+    const completed = await user.asUser.mutation(api.oidc.authorize.completeAuthorization, {
+      requestId,
+      approveConsent: true,
+    });
+    if (completed.status !== "complete") throw new Error("expected complete");
+    const handoffCode = (completed as { handoffCode: string }).handoffCode;
+
+    const wrongTenant = await harness.root.fetch("/t/outro/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ handoffCode }).toString(),
+    });
+    expect(wrongTenant.status).toBe(401);
+    expect(wrongTenant.headers.get("set-cookie")).toBeNull();
+  });
+
+  test("POST /t/<slug>/session recusa handoffCode ausente ou desconhecido com 401", async () => {
+    const harness = createOidcTest();
+    await createTenantAndClient(harness, {
+      slug: "mmlo",
+      name: "SPA App",
+      redirectUris: ["https://app.mmlo.app/callback"],
     });
 
-    expect(res.status).toBe(400);
-    expect(res.headers.get("set-cookie")).toBeNull();
+    const missing = await harness.root.fetch("/t/mmlo/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "",
+    });
+    expect(missing.status).toBe(401);
+
+    const unknown = await harness.root.fetch("/t/mmlo/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ handoffCode: "inexistente" }).toString(),
+    });
+    expect(unknown.status).toBe(401);
+    expect(unknown.headers.get("set-cookie")).toBeNull();
   });
 
   test("getAuthRequest e getPublicTenantBranding retornam branding do tenant/client", async () => {

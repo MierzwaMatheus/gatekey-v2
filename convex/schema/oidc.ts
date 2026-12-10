@@ -97,6 +97,19 @@ export const oidcTables = {
     .index("by_sessionId", ["sessionId"])
     .index("by_userId", ["userId"]),
 
+  /** Códigos efêmeros de uso único (60s) para troca em POST /t/<slug>/session pelo cookie HttpOnly `gk_sso`. */
+  oidcSessionHandoffs: defineTable({
+    codeHash: v.string(),
+    tenantId: v.id("tenants"),
+    ssoSessionId: v.id("oidcSsoSessions"),
+    redirectUrl: v.string(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    usedAt: v.optional(v.number()),
+  })
+    .index("by_codeHash", ["codeHash"])
+    .index("by_expiresAt", ["expiresAt"]),
+
   oidcUserBlocks: defineTable({
     userId: v.id("users"),
     tenantId: v.optional(v.id("tenants")),

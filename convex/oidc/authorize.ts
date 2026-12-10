@@ -223,25 +223,25 @@ export const completeAuthorization = mutation({
 
     // Cria ou renova a sessão SSO na central (padrão 7d idle / 30d máximo)
     const { ssoIdleSec, ssoMaxSec } = tenant.sessionDefaults;
-    const ssoToken = generateOpaqueToken(32);
-    const ssoTokenHash = await hashOpaqueToken(ssoToken);
+    const placeholderHash = await hashOpaqueToken(generateOpaqueToken(32));
     const existingSso = await ctx.db
       .query("oidcSsoSessions")
       .withIndex("by_sessionId", (q) => q.eq("sessionId", session.sessionId))
       .unique();
 
+    let ssoSessionId: typeof existingSso extends null ? never : NonNullable<typeof existingSso>["_id"];
     if (existingSso && existingSso.revokedAt === undefined && now < existingSso.absoluteExpiresAt) {
       const nextIdle = Math.min(now + ssoIdleSec * 1000, existingSso.absoluteExpiresAt);
       await ctx.db.patch("oidcSsoSessions", existingSso._id, {
-        tokenHash: ssoTokenHash,
         lastActiveAt: now,
         idleExpiresAt: nextIdle,
       });
+      ssoSessionId = existingSso._id;
     } else {
       const absoluteExpiresAt = now + ssoMaxSec * 1000;
       const idleExpiresAt = Math.min(now + ssoIdleSec * 1000, absoluteExpiresAt);
-      await ctx.db.insert("oidcSsoSessions", {
-        tokenHash: ssoTokenHash,
+      ssoSessionId = await ctx.db.insert("oidcSsoSessions", {
+        tokenHash: placeholderHash,
         sessionId: session.sessionId,
         userId: verifiedUserId,
         createdAt: now,
@@ -286,10 +286,22 @@ export const completeAuthorization = mutation({
       state: req.state,
     });
 
+    // Emite handoffCode de uso único (60s) para troca por cookie HttpOnly em POST /t/<slug>/session
+    const handoffCode = generateOpaqueToken(32);
+    const handoffCodeHash = await hashOpaqueToken(handoffCode);
+    await ctx.db.insert("oidcSessionHandoffs", {
+      codeHash: handoffCodeHash,
+      tenantId: tenant._id,
+      ssoSessionId,
+      redirectUrl,
+      createdAt: now,
+      expiresAt: now + AUTH_CODE_TTL_MS,
+    });
+
     return {
       status: "complete" as const,
       redirectUrl,
-      ssoToken,
+      handoffCode,
     };
   },
 });

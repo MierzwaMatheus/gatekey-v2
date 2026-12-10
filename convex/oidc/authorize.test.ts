@@ -84,7 +84,7 @@ describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
       requestId,
     });
 
-    // With consent approved, returns redirectUrl containing code and state + ssoToken
+    // With consent approved, returns redirectUrl containing code and state + handoffCode
     const completed = await user.asUser.mutation(api.oidc.authorize.completeAuthorization, {
       requestId: requestId!,
       approveConsent: true,
@@ -96,14 +96,22 @@ describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
     expect(cb.origin + cb.pathname).toBe("https://app.mmlo.app/callback");
     expect(cb.searchParams.get("code")).toBeTruthy();
     expect(cb.searchParams.get("state")).toBe("st1");
-    expect(completed.ssoToken).toBeTruthy();
+    expect(completed.handoffCode).toBeTruthy();
+
+    const sessionRes = await harness.root.fetch("/t/mmlo/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ handoffCode: completed.handoffCode }).toString(),
+    });
+    expect(sessionRes.status).toBe(303);
+    const ssoCookie = (sessionRes.headers.get("set-cookie") ?? "").split(";")[0]!;
 
     // Subsequent /authorize with valid gk_sso cookie skips /login and /consent
     const ssoRes = await harness.root.fetch(
       `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
         "https://app.mmlo.app/callback",
       )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid%20profile&state=st2`,
-      { headers: { Cookie: `gk_sso=${completed.ssoToken}` } },
+      { headers: { Cookie: ssoCookie } },
     );
     expect(ssoRes.status).toBe(302);
     const ssoCb = new URL(ssoRes.headers.get("location")!);
@@ -224,13 +232,20 @@ describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
     });
     if (completed.status !== "complete") throw new Error("expected complete");
 
+    const sessionRes = await harness.root.fetch("/t/mmlo/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ handoffCode: completed.handoffCode }).toString(),
+    });
+    const ssoCookie = (sessionRes.headers.get("set-cookie") ?? "").split(";")[0]!;
+
     // Advance 8 days (> 7d idle) -> SSO session must be expired, redirecting to /login
     vi.setSystemTime(Date.now() + 8 * DAY_MS);
     const afterIdle = await harness.root.fetch(
       `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
         "https://app.mmlo.app/callback",
       )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid`,
-      { headers: { Cookie: `gk_sso=${completed.ssoToken}` } },
+      { headers: { Cookie: ssoCookie } },
     );
     expect(afterIdle.status).toBe(302);
     expect(new URL(afterIdle.headers.get("location")!).pathname).toBe("/login");

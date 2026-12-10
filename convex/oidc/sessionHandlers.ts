@@ -314,32 +314,12 @@ export async function handleLogout(
   );
 }
 
-function isAllowedSessionRedirectUrl(
-  redirectUrl: string,
-  redirectUris: readonly string[],
-): boolean {
-  let parsed: URL;
-  try {
-    parsed = new URL(redirectUrl);
-  } catch {
-    return false;
-  }
-  if (parsed.hash) return false;
-
-  const withoutQuery = `${parsed.origin}${parsed.pathname}`;
-  if (matchRedirectUri(withoutQuery, redirectUris)) return true;
-
-  const strippedOAuth = new URL(redirectUrl);
-  for (const key of ["code", "state", "error", "error_description"]) {
-    strippedOAuth.searchParams.delete(key);
-  }
-  return matchRedirectUri(strippedOAuth.toString(), redirectUris);
-}
-
 /**
  * `POST /t/<slug>/session`
- * Recebe `ssoToken` e `redirectUrl` via form POST da SPA, valida ambos e grava
- * o cookie `gk_sso` (`HttpOnly; Secure; SameSite=Lax; Path=/t/<slug>`) com 303.
+ * Recebe apenas `handoffCode` via form POST da SPA, consome-o numa mutation (uso único,
+ * vinculado ao tenant e com expiração de 60s), grava o cookie `gk_sso`
+ * (`HttpOnly; Secure; SameSite=Lax; Path=/t/<slug>`) e redireciona (303) para o `redirectUrl`
+ * registrado no backend.
  */
 export async function handleCreateSsoSession(
   ctx: ActionCtx,
@@ -347,57 +327,44 @@ export async function handleCreateSsoSession(
   request: Request,
 ): Promise<Response> {
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
-  let ssoToken = "";
-  let redirectUrl = "";
+  let handoffCode = "";
 
   if (contentType.includes("application/json")) {
     try {
-      const body = (await request.json()) as { ssoToken?: unknown; redirectUrl?: unknown };
-      if (typeof body.ssoToken === "string") ssoToken = body.ssoToken.trim();
-      if (typeof body.redirectUrl === "string") redirectUrl = body.redirectUrl.trim();
+      const body = (await request.json()) as { handoffCode?: unknown };
+      if (typeof body.handoffCode === "string") handoffCode = body.handoffCode.trim();
     } catch {
       return oauthErrorResponse("invalid_request", "Corpo JSON inválido.", 400);
     }
   } else {
     const form = new URLSearchParams(await request.text());
-    ssoToken = (form.get("ssoToken") ?? "").trim();
-    redirectUrl = (form.get("redirectUrl") ?? "").trim();
+    handoffCode = (form.get("handoffCode") ?? "").trim();
   }
 
-  if (!ssoToken) {
-    return oauthErrorResponse("invalid_grant", "ssoToken é obrigatório.", 401);
-  }
-  if (!redirectUrl) {
-    return oauthErrorResponse("invalid_request", "redirectUrl é obrigatório.", 400);
+  if (!handoffCode) {
+    return oauthErrorResponse("invalid_grant", "handoffCode é obrigatório.", 401);
   }
 
-  const ssoTokenHash = await hashOpaqueToken(ssoToken);
-  const check = await ctx.runQuery(internal.oidc.store.validateSsoForSessionCookie, {
+  const codeHash = await hashOpaqueToken(handoffCode);
+  const result = await ctx.runMutation(internal.oidc.store.consumeSessionHandoff, {
     slug,
-    ssoTokenHash,
+    codeHash,
   });
 
-  if (check.status === "tenant_not_found") {
+  if (result.status === "tenant_not_found") {
     return oauthErrorResponse("invalid_request", `Tenant "${slug}" não encontrado.`, 404);
   }
-  if (check.status === "invalid_sso") {
-    return oauthErrorResponse("invalid_grant", "Sessão SSO inválida ou expirada.", 401);
-  }
-  if (!isAllowedSessionRedirectUrl(redirectUrl, check.redirectUris)) {
-    return oauthErrorResponse(
-      "invalid_request",
-      "redirectUrl não autorizado para este tenant.",
-      400,
-    );
+  if (result.status !== "ok") {
+    return oauthErrorResponse("invalid_grant", "Código de sessão inválido ou expirado.", 401);
   }
 
-  const cookiePath = `/t/${encodeURIComponent(check.tenantSlug)}`;
-  const cookieValue = `${SSO_COOKIE_NAME}=${encodeURIComponent(ssoToken)}; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath}; Max-Age=${check.maxAge}`;
+  const cookiePath = `/t/${encodeURIComponent(result.tenantSlug)}`;
+  const cookieValue = `${SSO_COOKIE_NAME}=${encodeURIComponent(result.ssoToken)}; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath}; Max-Age=${result.maxAge}`;
 
   return new Response(null, {
     status: 303,
     headers: {
-      Location: redirectUrl,
+      Location: result.redirectUrl,
       "Set-Cookie": cookieValue,
       "Cache-Control": "no-store",
       Pragma: "no-cache",

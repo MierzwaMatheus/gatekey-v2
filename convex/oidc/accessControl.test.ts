@@ -139,6 +139,13 @@ describe("OIDC access control (resolveAccess integration)", () => {
     if (ok.status !== "complete") throw new Error("expected complete");
     const code = new URL(ok.redirectUrl).searchParams.get("code")!;
 
+    const sessionRes = await harness.root.fetch("/t/mmlo/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ handoffCode: ok.handoffCode }).toString(),
+    });
+    const ssoCookie = (sessionRes.headers.get("set-cookie") ?? "").split(";")[0]!;
+
     // Revoke the user's grant before exchanging the code
     const grants = await harness.root.query(internal.grants.listForUserClient, {
       userId: user.userId,
@@ -170,7 +177,7 @@ describe("OIDC access control (resolveAccess integration)", () => {
       `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
         "https://app.mmlo.app/callback",
       )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid&state=st-rev`,
-      { headers: { Cookie: `gk_sso=${ok.ssoToken}` } },
+      { headers: { Cookie: ssoCookie } },
     );
     expect(ssoRes.status).toBe(302);
     const loc = new URL(ssoRes.headers.get("location")!);
