@@ -23,6 +23,21 @@ type ClientType = "public" | "confidential";
 type SignupMode = "invite" | "open";
 type UserPrefsMode = "shared" | "own" | "off";
 
+/** Sugere o ID a partir do nome: "App Financeiro" → "app-financeiro", "MY·SHORT" → "myshort". */
+export function suggestPublicId(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[\s_]+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40)
+    .replace(/-$/, "");
+}
+
 export function ClientsSection() {
   const { selectedTenantId, notify } = useAdminContext();
   const { clients } = useTenantClients();
@@ -41,6 +56,8 @@ export function ClientsSection() {
 
   // Create form state
   const [name, setName] = useState("");
+  const [publicId, setPublicId] = useState("");
+  const [publicIdTouched, setPublicIdTouched] = useState(false);
   const [type, setType] = useState<ClientType>("public");
   const [redirectUris, setRedirectUris] = useState("");
   const [postLogoutUris, setPostLogoutUris] = useState("");
@@ -56,6 +73,8 @@ export function ClientsSection() {
 
   function resetForm() {
     setName("");
+    setPublicId("");
+    setPublicIdTouched(false);
     setType("public");
     setRedirectUris("");
     setPostLogoutUris("");
@@ -89,6 +108,7 @@ export function ClientsSection() {
       const res = await createClient({
         tenantId: selectedTenantId,
         name: name.trim(),
+        publicId: publicId.trim(),
         type,
         redirectUris: splitLinesOrCommas(redirectUris),
         postLogoutRedirectUris: splitLinesOrCommas(postLogoutUris),
@@ -114,6 +134,8 @@ export function ClientsSection() {
   function openEdit(client: (typeof clients)[number]) {
     setEditing(client);
     setName(client.name);
+    setPublicId(client.clientId);
+    setPublicIdTouched(true);
     setRedirectUris(client.redirectUris.join("\n"));
     setPostLogoutUris(client.postLogoutRedirectUris.join("\n"));
     setSignupMode(client.signupMode);
@@ -135,6 +157,7 @@ export function ClientsSection() {
       await updateClient({
         clientId: editing._id,
         name: name.trim(),
+        publicId: publicId.trim(),
         redirectUris: splitLinesOrCommas(redirectUris),
         postLogoutRedirectUris: splitLinesOrCommas(postLogoutUris),
         signupMode,
@@ -293,8 +316,35 @@ export function ClientsSection() {
                 id="client-name"
                 required
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (!publicIdTouched) setPublicId(suggestPublicId(e.target.value));
+                }}
               />
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="client-public-id">ID do app</Label>
+              <Input
+                id="client-public-id"
+                required
+                value={publicId}
+                pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]"
+                className="font-mono"
+                onChange={(e) => {
+                  setPublicIdTouched(true);
+                  setPublicId(e.target.value.toLowerCase());
+                }}
+              />
+              <p className="text-xs text-gk-muted">
+                Vai na URL de login e no token (client_id). Minúsculas, números e hífen.
+              </p>
+              {editing && publicId.trim() !== editing.clientId ? (
+                <p className="text-xs text-amber-300">
+                  Trocar o ID faz os apps configurados com "{editing.clientId}" pararem de logar
+                  até serem atualizados.
+                </p>
+              ) : null}
             </div>
 
             {!editing ? (
