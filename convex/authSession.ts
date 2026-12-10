@@ -25,6 +25,7 @@ export type AuthSessionInfo = {
   authMethod: GateKeyAuthMethod;
   mfaStatus: MfaStatus;
   mfaPending: boolean;
+  authenticatedAt: number;
 };
 
 /**
@@ -190,6 +191,7 @@ export async function getAuthSession(ctx: {
   const userId = liveSession.userId as Id<"users">;
   const authMethod: GateKeyAuthMethod = state?.authMethod ?? "emailPassword";
   const mfaStatus: MfaStatus = state?.mfaStatus ?? "not_required";
+  const authenticatedAt = state?.createdAt ?? liveSession.creationTime;
 
   return {
     sessionId,
@@ -198,6 +200,7 @@ export async function getAuthSession(ctx: {
     mfaStatus,
     // `enroll_required` também bloqueia: a sessão só pode cadastrar o TOTP.
     mfaPending: mfaStatus === "pending" || mfaStatus === "enroll_required",
+    authenticatedAt,
   };
 }
 

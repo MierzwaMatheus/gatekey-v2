@@ -96,8 +96,12 @@ export const getCurrentSession = query({
       userId: session.userId,
     });
     return {
-      ...session,
+      sessionId: session.sessionId,
+      userId: session.userId,
       email,
+      authMethod: session.authMethod,
+      mfaStatus: session.mfaStatus,
+      mfaPending: session.mfaPending,
     };
   },
 });

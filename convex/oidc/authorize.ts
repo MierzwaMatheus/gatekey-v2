@@ -98,6 +98,9 @@ export const getAuthRequest = query({
       consentGranted = scopes.every((s) => grantedSet.has(s));
     }
 
+    const requiresReauth =
+      req.prompt === "login" && (!session || session.authenticatedAt < req.createdAt);
+
     return {
       requestId: req.requestId,
       tenantSlug: tenant.slug,
@@ -107,6 +110,8 @@ export const getAuthRequest = query({
       clientLogoUrl: client.branding?.logoUrl,
       branding: resolveEffectiveBranding(tenant, client),
       scopes,
+      prompt: req.prompt,
+      requiresReauth,
       isAuthenticated: session !== null && !session.mfaPending,
       mfaPending: session?.mfaPending ?? false,
       consentGranted,
@@ -143,6 +148,10 @@ export const completeAuthorization = mutation({
       .unique();
     if (!req || req.status !== "pending" || now >= req.expiresAt) {
       fail("INVALID_AUTH_REQUEST", "Solicitação de autorização inválida ou expirada.");
+    }
+
+    if (req.prompt === "login" && session.authenticatedAt < req.createdAt) {
+      fail("LOGIN_REQUIRED", "É preciso entrar novamente na conta para continuar.");
     }
 
     const tenant = await ctx.db.get("tenants", req.tenantId);
@@ -271,7 +280,7 @@ export const completeAuthorization = mutation({
       nonce: req.nonce,
       codeChallenge: req.codeChallenge,
       codeChallengeMethod: req.codeChallengeMethod,
-      authTime: Math.floor(now / 1000),
+      authTime: Math.floor(session.authenticatedAt / 1000),
       createdAt: now,
       expiresAt: now + AUTH_CODE_TTL_MS,
     });

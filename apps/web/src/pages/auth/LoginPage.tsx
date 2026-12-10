@@ -92,7 +92,12 @@ export function LoginPage() {
       return;
     }
 
-    if (authRequest === undefined || authRequest === null || completingOidcRef.current) {
+    if (
+      authRequest === undefined ||
+      authRequest === null ||
+      authRequest.requiresReauth ||
+      completingOidcRef.current
+    ) {
       return;
     }
 
@@ -215,7 +220,14 @@ export function LoginPage() {
     );
   }
 
-  if (isAuthenticated && session && !session.mfaPending && authRequestId && !oidcError) {
+  if (
+    isAuthenticated &&
+    session &&
+    !session.mfaPending &&
+    authRequestId &&
+    !authRequest?.requiresReauth &&
+    !oidcError
+  ) {
     return (
       <AuthShell tenant={effectiveTenant} title="Redirecionando">
         <p className="text-sm text-gk-muted">

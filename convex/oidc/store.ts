@@ -246,7 +246,7 @@ export const validateSsoForAuthorize = internalQuery({
       ssoId: sso._id,
       userId: sso.userId,
       sessionId: sso.sessionId,
-      authTime: Math.floor(sso.createdAt / 1000),
+      authTime: Math.floor((authState?.createdAt ?? liveSession.creationTime) / 1000),
       hasConsent,
     };
   },
