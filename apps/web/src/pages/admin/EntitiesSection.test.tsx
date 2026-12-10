@@ -33,8 +33,22 @@ const TYPES = [
 ];
 
 const ENTITIES = [
-  { _id: "ent_inbot", _creationTime: 1, tenantId: TENANT_ID, type: "empresa", name: "InBot", externalId: "inbot" },
-  { _id: "ent_azul", _creationTime: 2, tenantId: TENANT_ID, type: "empresa", name: "Azul", externalId: "azul" },
+  {
+    _id: "ent_inbot",
+    _creationTime: 1,
+    tenantId: TENANT_ID,
+    type: "empresa",
+    name: "InBot",
+    externalId: "inbot",
+  },
+  {
+    _id: "ent_azul",
+    _creationTime: 2,
+    tenantId: TENANT_ID,
+    type: "empresa",
+    name: "Azul",
+    externalId: "azul",
+  },
   {
     _id: "ent_ux",
     _creationTime: 3,
@@ -181,7 +195,9 @@ describe("EntitiesSection", () => {
     const typeSelect = within(inlineForm).getByLabelText(/tipo/i) as HTMLSelectElement;
     expect(typeSelect.value).toBe("area");
 
-    fireEvent.change(within(inlineForm).getByLabelText(/nome/i), { target: { value: "Marketing" } });
+    fireEvent.change(within(inlineForm).getByLabelText(/nome/i), {
+      target: { value: "Marketing" },
+    });
     fireEvent.click(within(inlineForm).getByRole("button", { name: /^adicionar$/i }));
 
     await waitFor(() => {
@@ -205,8 +221,12 @@ describe("EntitiesSection", () => {
     fireEvent.click(within(soltaRow).getByRole("button", { name: /editar área global/i }));
 
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText(/^nome$/i), { target: { value: "Área Atualizada" } });
-    fireEvent.change(within(dialog).getByLabelText(/entidade pai/i), { target: { value: "ent_azul" } });
+    fireEvent.change(within(dialog).getByLabelText(/^nome$/i), {
+      target: { value: "Área Atualizada" },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/entidade pai/i), {
+      target: { value: "ent_azul" },
+    });
     fireEvent.click(within(dialog).getByRole("button", { name: /salvar/i }));
 
     await waitFor(() => {

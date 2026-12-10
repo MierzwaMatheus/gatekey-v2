@@ -176,8 +176,9 @@ export function suggestChildType(
   types: readonly EntityTypeDoc[],
 ): string {
   const existing = childrenByParent.get(parentId);
-  if (existing && existing.length > 0) {
-    return existing[0].type;
+  const firstChild = existing?.[0];
+  if (firstChild) {
+    return firstChild.type;
   }
   const other = types.find((t) => t.key !== currentType);
   return other ? other.key : currentType;

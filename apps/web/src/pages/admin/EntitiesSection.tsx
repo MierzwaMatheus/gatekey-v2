@@ -207,8 +207,7 @@ export function EntitiesSection() {
   }
 
   const hasParents = parentSummary.withParentCount > 0;
-  const multipleParentTypes =
-    new Set(parentSummary.parents.map((p) => p.parent.type)).size > 1;
+  const multipleParentTypes = new Set(parentSummary.parents.map((p) => p.parent.type)).size > 1;
 
   return (
     <div className="grid gap-6">
@@ -328,7 +327,11 @@ export function EntitiesSection() {
           </div>
 
           {hasParents ? (
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por entidade pai">
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label="Filtrar por entidade pai"
+            >
               <Button
                 type="button"
                 size="sm"
@@ -451,14 +454,15 @@ export function EntitiesSection() {
           <DialogHeader>
             <DialogTitle>Excluir {deleting?.name}?</DialogTitle>
             <DialogDescription>
-              A exclusão só é permitida se a entidade não tiver filhos nem grants/convites vinculados.
+              A exclusão só é permitida se a entidade não tiver filhos nem grants/convites
+              vinculados.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setDeleting(null)}>
               Cancelar
             </Button>
-            <Button type="button" variant="danger" onClick={handleConfirmDelete}>
+            <Button type="button" variant="destructive" onClick={handleConfirmDelete}>
               Confirmar exclusão
             </Button>
           </DialogFooter>

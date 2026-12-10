@@ -403,7 +403,12 @@ describe("Servidor MCP do root", () => {
         "tools/call",
         {
           name: "entities_create",
-          arguments: { tenantId: tenantA, type: "loja", name: "Temporária", parentId: loja.entityId },
+          arguments: {
+            tenantId: tenantA,
+            type: "loja",
+            name: "Temporária",
+            parentId: loja.entityId,
+          },
         },
         adminAKey,
       ),
@@ -441,7 +446,10 @@ describe("Servidor MCP do root", () => {
       { name: "entities_remove", arguments: { tenantId: tenantA, entityId: lojaTemp.entityId } },
       adminAKey,
     );
-    expect(removeSemConfirm.body.error || (removeSemConfirm.body.result as { isError?: boolean })?.isError).toBeTruthy();
+    expect(
+      removeSemConfirm.body.error ||
+        (removeSemConfirm.body.result as { isError?: boolean })?.isError,
+    ).toBeTruthy();
 
     await rpc(
       root,
