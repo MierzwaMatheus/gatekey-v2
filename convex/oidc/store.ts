@@ -9,9 +9,14 @@ import {
 } from "../_generated/server";
 import { recordAudit } from "../audit";
 import { resolveSession } from "../lib/session";
+import { getPrimaryEmail } from "../lib/userEmails";
 
 export const AUTH_REQUEST_TTL_MS = 10 * 60 * 1000; // 10 min
 export const AUTH_CODE_TTL_MS = 60 * 1000; // 60 s
+
+function isMfaBlocked(status: string | undefined): boolean {
+  return status === "pending" || status === "enroll_required";
+}
 
 export function parseScopes(scopeStr: string): string[] {
   return [...new Set(scopeStr.trim().split(/\s+/).filter(Boolean))];
@@ -166,12 +171,12 @@ export const validateSsoForAuthorize = internalQuery({
     });
     if (liveSession === null) return null;
 
-    // Sessão pendente de MFA NUNCA emite code
+    // Sessão pendente de MFA (pending ou enroll_required) NUNCA emite code
     const authState = await ctx.db
       .query("authSessionStates")
       .withIndex("by_sessionId", (q) => q.eq("sessionId", sso.sessionId))
       .unique();
-    if (authState?.mfaStatus === "pending") return null;
+    if (isMfaBlocked(authState?.mfaStatus)) return null;
 
     // Usuário bloqueado não usa SSO
     if (await isUserBlocked(ctx, sso.userId, tenantId, clientDocId)) return null;
@@ -306,7 +311,7 @@ export const consumeAuthCode = internalMutation({
       .query("authSessionStates")
       .withIndex("by_sessionId", (q) => q.eq("sessionId", row.sessionId))
       .unique();
-    if (authState?.mfaStatus === "pending") {
+    if (isMfaBlocked(authState?.mfaStatus)) {
       return { ok: false as const, error: "mfa_required" as const };
     }
 
@@ -432,7 +437,7 @@ export const rotateRefreshToken = internalMutation({
       .query("authSessionStates")
       .withIndex("by_sessionId", (q) => q.eq("sessionId", existing.sessionId))
       .unique();
-    if (authState?.mfaStatus === "pending") {
+    if (isMfaBlocked(authState?.mfaStatus)) {
       return { ok: false as const, error: "invalid_grant" as const };
     }
 
@@ -563,9 +568,7 @@ export const logoutSession = internalMutation({
 export const getUserTokenContext = internalQuery({
   args: { userId: v.id("users"), clientDocId: v.id("clients") },
   handler: async (ctx, { userId, clientDocId }) => {
-    const email = await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, {
-      userId,
-    });
+    const email = await getPrimaryEmail(ctx, userId);
     const profileRow = await ctx.db
       .query("userProfiles")
       .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -620,9 +623,7 @@ export const getUserInfoContext = internalQuery({
     if (await isUserBlocked(ctx, userId, tenantId, clientDocId)) return null;
     const user = await ctx.db.get("users", userId);
     if (!user) return null;
-    const email = await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, {
-      userId,
-    });
+    const email = await getPrimaryEmail(ctx, userId);
     const profileRow = await ctx.db
       .query("userProfiles")
       .withIndex("by_user", (q) => q.eq("userId", userId))
