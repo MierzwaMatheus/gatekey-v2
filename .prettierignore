@@ -4,3 +4,7 @@ convex/_generated
 pnpm-lock.yaml
 docs
 
+.claude
+apps/web/public
+packages/ui/brand
+**/_generated
