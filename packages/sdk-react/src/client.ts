@@ -405,7 +405,8 @@ export class GateKeyClient {
       return null;
     }
 
-    const promise = (async () => {
+    let promise: Promise<string | null> | null = null;
+    promise = (async () => {
       try {
         const body = new URLSearchParams({
           grant_type: "refresh_token",
