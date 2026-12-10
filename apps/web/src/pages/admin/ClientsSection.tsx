@@ -64,6 +64,7 @@ export function ClientsSection() {
   const [redirectUris, setRedirectUris] = useState("");
   const [postLogoutUris, setPostLogoutUris] = useState("");
   const [webOrigins, setWebOrigins] = useState("+");
+  const [backchannelLogoutUri, setBackchannelLogoutUri] = useState("");
   const [signupMode, setSignupMode] = useState<SignupMode>("invite");
   const [defaultProfile, setDefaultProfile] = useState("");
   const [userPrefsMode, setUserPrefsMode] = useState<UserPrefsMode>("shared");
@@ -82,6 +83,7 @@ export function ClientsSection() {
     setRedirectUris("");
     setPostLogoutUris("");
     setWebOrigins("+");
+    setBackchannelLogoutUri("");
     setSignupMode("invite");
     setDefaultProfile("");
     setUserPrefsMode("shared");
@@ -117,6 +119,7 @@ export function ClientsSection() {
         redirectUris: splitLinesOrCommas(redirectUris),
         postLogoutRedirectUris: splitLinesOrCommas(postLogoutUris),
         webOrigins: splitLinesOrCommas(webOrigins),
+        backchannelLogoutUri: backchannelLogoutUri.trim() || undefined,
         signupMode,
         defaultProfile:
           signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : undefined,
@@ -144,6 +147,7 @@ export function ClientsSection() {
     setRedirectUris(client.redirectUris.join("\n"));
     setPostLogoutUris(client.postLogoutRedirectUris.join("\n"));
     setWebOrigins((client.webOrigins ?? []).join("\n"));
+    setBackchannelLogoutUri(client.backchannelLogoutUri ?? "");
     setSignupMode(client.signupMode);
     setDefaultProfile(client.defaultProfile ?? "");
     setUserPrefsMode(client.userPrefsMode);
@@ -167,6 +171,7 @@ export function ClientsSection() {
         redirectUris: splitLinesOrCommas(redirectUris),
         postLogoutRedirectUris: splitLinesOrCommas(postLogoutUris),
         webOrigins: splitLinesOrCommas(webOrigins),
+        backchannelLogoutUri: backchannelLogoutUri.trim() || null,
         signupMode,
         defaultProfile:
           signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : null,
@@ -447,6 +452,22 @@ export function ClientsSection() {
               <p className="text-xs text-gk-muted">
                 "+" libera as origens das Redirect URIs. Vazio bloqueia o login feito pelo navegador
                 do app.
+              </p>
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="client-backchannel-logout">URL de back-channel logout</Label>
+              <Input
+                id="client-backchannel-logout"
+                value={backchannelLogoutUri}
+                onChange={(e) => setBackchannelLogoutUri(e.target.value)}
+                placeholder="https://meu-app.convex.site/gatekey/logout"
+                className="font-mono text-xs"
+              />
+              <p className="text-xs text-gk-muted">
+                Opcional. Quando a pessoa perde o acesso ao app (suspensão, remoção do acesso), o
+                GateKey avisa este endereço na hora para o app recusar o token dela. Só https (http
+                em localhost).
               </p>
             </div>
 
