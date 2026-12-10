@@ -103,6 +103,7 @@ describe("ConsentPage", () => {
       expect(mockCompleteAuthorization).toHaveBeenCalledWith({
         requestId: "req-1",
         approveConsent: true,
+        browserBinding: expect.any(String),
       });
       expect(mockSubmitSsoSessionForm).toHaveBeenCalledWith("tucano", "handoff-consent-1");
     });

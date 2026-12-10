@@ -5,7 +5,12 @@ import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { api } from "../../lib/convexApi";
 import { friendlyError } from "../../lib/friendlyErrors";
-import { clearPendingAuthRequest, describeScopes, submitSsoSessionForm } from "../../lib/oidcFlow";
+import {
+  clearPendingAuthRequest,
+  createHandoffBrowserBinding,
+  describeScopes,
+  submitSsoSessionForm,
+} from "../../lib/oidcFlow";
 
 export function ConsentPage() {
   const location = useLocation();
@@ -80,7 +85,12 @@ export function ConsentPage() {
     setError(null);
     setPending(true);
     try {
-      const res = await completeAuthorization({ requestId, approveConsent: true });
+      const browserBinding = createHandoffBrowserBinding();
+      const res = await completeAuthorization({
+        requestId,
+        approveConsent: true,
+        browserBinding,
+      });
       if (res.status === "pending") {
         clearPendingAuthRequest();
         navigate(`/t/${encodeURIComponent(authRequest.tenantSlug)}/acesso-pendente`, {

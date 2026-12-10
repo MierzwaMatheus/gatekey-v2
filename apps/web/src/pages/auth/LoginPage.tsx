@@ -10,6 +10,7 @@ import { api } from "../../lib/convexApi";
 import { friendlyError } from "../../lib/friendlyErrors";
 import {
   clearPendingAuthRequest,
+  createHandoffBrowserBinding,
   readPendingAuthRequest,
   savePendingAuthRequest,
   submitSsoSessionForm,
@@ -96,7 +97,12 @@ export function LoginPage() {
     }
 
     completingOidcRef.current = true;
-    void completeAuthorization({ requestId: authRequestId, approveConsent: false })
+    const browserBinding = createHandoffBrowserBinding();
+    void completeAuthorization({
+      requestId: authRequestId,
+      approveConsent: false,
+      browserBinding,
+    })
       .then((res) => {
         if (res.status === "consent_required") {
           navigate(

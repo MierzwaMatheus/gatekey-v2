@@ -87,6 +87,31 @@ export function describeScopes(scopes: readonly string[]): ScopeDescription[] {
   });
 }
 
+const HANDOFF_BINDING_COOKIE_HOST = "__Host-gk_handoff";
+const HANDOFF_BINDING_COOKIE_DEV = "gk_handoff";
+
+function generateRandomNonce(bytes = 32): string {
+  const buf = new Uint8Array(bytes);
+  crypto.getRandomValues(buf);
+  let binary = "";
+  for (const byte of buf) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/**
+ * Gera um segredo efêmero de navegador e grava o cookie de vínculo (`__Host-gk_handoff` em HTTPS,
+ * `gk_handoff` em HTTP local) para que `POST /t/<slug>/session` recuse Login CSRF / fixação de sessão.
+ */
+export function createHandoffBrowserBinding(): string {
+  const nonce = generateRandomNonce(32);
+  const isHttps = typeof window !== "undefined" && window.location.protocol === "https:";
+  const cookie = isHttps
+    ? `${HANDOFF_BINDING_COOKIE_HOST}=${encodeURIComponent(nonce)}; Path=/; Secure; SameSite=Lax; Max-Age=120`
+    : `${HANDOFF_BINDING_COOKIE_DEV}=${encodeURIComponent(nonce)}; Path=/; SameSite=Lax; Max-Age=120`;
+  document.cookie = cookie;
+  return nonce;
+}
+
 /**
  * Submete um formulário HTML POST para `/t/<slug>/session` apenas com o `handoffCode`
  * de uso único para que o servidor grave o cookie HttpOnly `gk_sso` e redirecione (303).

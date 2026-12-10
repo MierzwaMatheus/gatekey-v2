@@ -214,6 +214,7 @@ describe("LoginPage", () => {
       expect(mockCompleteAuthorization).toHaveBeenCalledWith({
         requestId: "req-1",
         approveConsent: false,
+        browserBinding: expect.any(String),
       });
       expect(mockSubmitSsoSessionForm).toHaveBeenCalledWith("tucano", "handoff-tok-123");
     });
