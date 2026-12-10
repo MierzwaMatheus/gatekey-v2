@@ -20,6 +20,7 @@ import type { PublicInvite } from "./invites";
 import { notificationAudience } from "./schema/notifications";
 import { fail } from "./lib/errors";
 import { grantInput } from "./lib/grantInput";
+import { listTenantUsers, userAccessOverview } from "./tenantUsers";
 import {
   actor as actorValidator,
   branding,
@@ -541,5 +542,40 @@ export const announcementImages = internalQuery({
     if (!existing) fail("NOT_FOUND", "Novidade não encontrada.");
     await assertUserIsClientAdmin(ctx, userId, existing.clientId);
     return existing.imageStorageIds;
+  },
+});
+
+// ---- Usuários do tenant (#26) -----------------------------------------------
+
+export const usersList = internalQuery({
+  args: { userId: v.id("users"), tenantId: v.id("tenants") },
+  handler: async (ctx, { userId, tenantId }) => {
+    await assertUserIsTenantAdmin(ctx, userId, tenantId);
+    return await listTenantUsers(ctx, tenantId);
+  },
+});
+
+export const usersGetAccess = internalQuery({
+  args: { userId: v.id("users"), tenantId: v.id("tenants"), targetUserId: v.id("users") },
+  handler: async (ctx, { userId, tenantId, targetUserId }) => {
+    await assertUserIsTenantAdmin(ctx, userId, tenantId);
+    return await userAccessOverview(ctx, tenantId, targetUserId);
+  },
+});
+
+export const usersSetAppAccess = internalMutation({
+  args: {
+    actorUserId: v.id("users"),
+    clientId: v.id("clients"),
+    userId: v.id("users"),
+    grants: v.array(v.object(grantInput)),
+  },
+  handler: async (ctx, { actorUserId, ...args }): Promise<number> => {
+    await assertUserIsClientAdmin(ctx, actorUserId, args.clientId);
+    return await ctx.runMutation(internal.grants.setForUserClient, {
+      actor: userActor(actorUserId),
+      auditOrigin: "mcp",
+      ...args,
+    });
   },
 });

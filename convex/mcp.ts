@@ -367,6 +367,54 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         }),
     }),
 
+    users_list: tool({
+      description:
+        "Lista os usuários do tenant (membros e quem tem acesso ou pedido em algum app), com e-mail, quantos apps acessa e pedidos pendentes.",
+      args: { tenantId: v.id("tenants") },
+      annotations: { readOnlyHint: true },
+      scope: "admin:read",
+      handler: async (ctx, args, user) =>
+        await ctx.runQuery(internal.mcpOps.usersList, {
+          userId: user.userId as Id<"users">,
+          tenantId: args.tenantId,
+        }),
+    }),
+
+    users_get_access: tool({
+      description:
+        "Mostra, para um usuário, todos os apps do tenant com o accessSchema de cada um, os grants atuais e o pedido de acesso (o mesmo painel lateral da tela de usuários).",
+      args: { tenantId: v.id("tenants"), userId: v.id("users") },
+      annotations: { readOnlyHint: true },
+      scope: "admin:read",
+      handler: async (ctx, args, user) =>
+        await ctx.runQuery(internal.mcpOps.usersGetAccess, {
+          userId: user.userId as Id<"users">,
+          tenantId: args.tenantId,
+          targetUserId: args.userId,
+        }),
+    }),
+
+    users_set_app_access: tool({
+      description:
+        "Define de uma vez todos os grants do usuário num app (substitui os atuais; o que não muda fica). Lista vazia tira o acesso e encerra as sessões do app: exige confirm: true nesse caso.",
+      args: {
+        clientId: v.id("clients"),
+        userId: v.id("users"),
+        grants: v.array(v.object(grantInput)),
+        confirm: v.optional(v.boolean()),
+      },
+      scope: "admin:write",
+      handler: async (ctx, { confirm, ...args }, user) => {
+        if (args.grants.length === 0) requireConfirm(confirm ?? false, "tirar o acesso ao app");
+        return {
+          gv: await ctx.runMutation(internal.mcpOps.usersSetAppAccess, {
+            actorUserId: user.userId as Id<"users">,
+            ...args,
+          }),
+        };
+      },
+    }),
+
     grants_grant: tool({
       description:
         "Concede um grant (perfil, escopos, modificadores e dimensões) a um usuário num client.",
