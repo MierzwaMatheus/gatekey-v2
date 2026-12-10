@@ -10,7 +10,8 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { recordAudit } from "./audit";
-import { createGrant, grantInput, validateGrantInput } from "./grants";
+import { createGrant, validateGrantInput } from "./grants";
+import { grantInput } from "./lib/grantInput";
 import { findGrantConflict } from "./lib/accessSchemaRules";
 import { normalizeEmail } from "./lib/emails";
 import { fail } from "./lib/errors";

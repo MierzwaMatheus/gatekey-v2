@@ -5,7 +5,8 @@ import { internalMutation, internalQuery, type MutationCtx } from "./_generated/
 import { getAccessSchema } from "./accessSchema";
 import { recordAudit } from "./audit";
 import { getClientAccess } from "./clientAccess";
-import { checkGrantConflict, createGrant, grantInput, validateGrantInput } from "./grants";
+import { checkGrantConflict, createGrant, validateGrantInput } from "./grants";
+import { grantInput } from "./lib/grantInput";
 import { acceptInvite, pendingInvitesFor } from "./invites";
 import { fail } from "./lib/errors";
 import { getNormalizedVerifiedEmails, getPrimaryEmail } from "./lib/userEmails";

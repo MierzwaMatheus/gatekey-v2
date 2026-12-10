@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { action, mutation, query } from "../_generated/server";
-import { grantInput } from "../grants";
+import { grantInput } from "../lib/grantInput";
 import type { PublicInvite } from "../invites";
 import { fail } from "../lib/errors";
 import { requireClientAdmin, requireTenantAdmin, userActor } from "./auth";

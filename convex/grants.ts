@@ -16,7 +16,6 @@ import { fail } from "./lib/errors";
 import { getPrimaryEmail } from "./lib/userEmails";
 import { actor, type Actor } from "./lib/validators";
 import { revokeUserClientRefreshTokens } from "./oidc/store";
-import { dimensionValue } from "./schema/access";
 
 async function readVersion(ctx: QueryCtx, userId: Id<"users">, clientId: Id<"clients">) {
   return await ctx.db
@@ -50,13 +49,8 @@ async function listGrants(ctx: QueryCtx, userId: Id<"users">, clientId: Id<"clie
 
 const normalize = (xs: string[] | undefined) => [...new Set(xs ?? [])].sort();
 
-/** O que se pede num grant (também é o formato do convite e da aprovação). */
-export const grantInput = {
-  profile: v.string(),
-  scopes: v.optional(v.array(v.string())),
-  modifiers: v.optional(v.array(v.string())),
-  dimensions: v.optional(v.array(dimensionValue)),
-};
+import { grantInput } from "./lib/grantInput";
+export { grantInput };
 export type GrantInput = {
   profile: string;
   scopes?: string[];
