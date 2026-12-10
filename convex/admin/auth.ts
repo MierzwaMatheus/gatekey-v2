@@ -28,19 +28,26 @@ export async function isSuperAdminUser(ctx: QueryCtx, userId: Id<"users">): Prom
   return row !== null;
 }
 
-export async function requireSuperAdmin(ctx: QueryCtx): Promise<Id<"users">> {
-  const userId = await requireVerifiedUser(ctx);
+export async function assertUserIsSuperAdmin(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+): Promise<Id<"users">> {
   if (!(await isSuperAdminUser(ctx, userId))) {
     fail("FORBIDDEN", "Acesso restrito a super admin.");
   }
   return userId;
 }
 
-export async function requireTenantAdmin(
+export async function requireSuperAdmin(ctx: QueryCtx): Promise<Id<"users">> {
+  const userId = await requireVerifiedUser(ctx);
+  return await assertUserIsSuperAdmin(ctx, userId);
+}
+
+export async function assertUserIsTenantAdmin(
   ctx: QueryCtx,
+  userId: Id<"users">,
   tenantId: Id<"tenants">,
 ): Promise<{ userId: Id<"users">; isSuperAdmin: boolean }> {
-  const userId = await requireVerifiedUser(ctx);
   if (await isSuperAdminUser(ctx, userId)) {
     return { userId, isSuperAdmin: true };
   }
@@ -54,26 +61,33 @@ export async function requireTenantAdmin(
   return { userId, isSuperAdmin: false };
 }
 
+export async function requireTenantAdmin(
+  ctx: QueryCtx,
+  tenantId: Id<"tenants">,
+): Promise<{ userId: Id<"users">; isSuperAdmin: boolean }> {
+  const userId = await requireVerifiedUser(ctx);
+  return await assertUserIsTenantAdmin(ctx, userId, tenantId);
+}
+
+export async function assertUserIsClientAdmin(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  clientId: Id<"clients">,
+): Promise<{ userId: Id<"users">; isSuperAdmin: boolean; client: Doc<"clients"> }> {
+  const client = await ctx.db.get("clients", clientId);
+  if (!client) {
+    fail("NOT_FOUND", "Client não existe.");
+  }
+  const authz = await assertUserIsTenantAdmin(ctx, userId, client.tenantId);
+  return { ...authz, client };
+}
+
 export async function requireClientAdmin(
   ctx: QueryCtx,
   clientId: Id<"clients">,
 ): Promise<{ userId: Id<"users">; isSuperAdmin: boolean; client: Doc<"clients"> }> {
   const userId = await requireVerifiedUser(ctx);
-  const client = await ctx.db.get("clients", clientId);
-  if (!client) {
-    fail("NOT_FOUND", "Client não existe.");
-  }
-  if (await isSuperAdminUser(ctx, userId)) {
-    return { userId, isSuperAdmin: true, client };
-  }
-  const membership = await ctx.db
-    .query("tenantMembers")
-    .withIndex("by_tenant_user", (q) => q.eq("tenantId", client.tenantId).eq("userId", userId))
-    .unique();
-  if (!membership || membership.role !== "admin") {
-    fail("FORBIDDEN", "Acesso restrito a administradores do tenant.");
-  }
-  return { userId, isSuperAdmin: false, client };
+  return await assertUserIsClientAdmin(ctx, userId, clientId);
 }
 
 export function userActor(userId: Id<"users">): Actor {

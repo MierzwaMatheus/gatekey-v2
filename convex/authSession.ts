@@ -3,7 +3,12 @@ import type { Auth, GenericDatabaseReader } from "convex/server";
 import { v } from "convex/values";
 import { components } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import {
   hasActiveTotp,
   initialMfaStatus,
@@ -211,6 +216,18 @@ export async function getVerifiedAuthUserId(ctx: {
   }
   return session.userId;
 }
+
+/**
+ * Retorna o `userId` autenticado apenas se a sessão estiver ativa e sem MFA pendente.
+ * Usado pelo `getUserId` do `@convex-dev/mcp` (que recebe apenas `{ auth }` em actions).
+ */
+export const getVerifiedUserId = internalQuery({
+  args: {},
+  returns: v.union(v.id("users"), v.null()),
+  handler: async (ctx) => {
+    return await getVerifiedAuthUserId(ctx);
+  },
+});
 
 /**
  * Ponto de extensão chamado pelo T6 após validar TOTP ou backup code:
