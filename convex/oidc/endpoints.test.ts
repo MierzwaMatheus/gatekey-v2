@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { api, internal } from "../_generated/api";
 import { RATE_LIMITS } from "../lib/rateLimitConfig";
 import { computeS256Challenge } from "./pkce";
+import { extractClientIp } from "./tokenHandler";
 import { createOidcTest, createTenantAndClient, createVerifiedUser } from "../../tests/oidc/setup";
 
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
@@ -24,16 +25,23 @@ async function loginAndGetTokens(
     )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid%20profile%20email&state=s1`,
   );
   const requestId = new URL(authRes.headers.get("location")!).searchParams.get("auth_request")!;
+  const browserBinding = "endpoints-test-browser-binding-123456";
   const completed = await user.asUser.mutation(api.oidc.authorize.completeAuthorization, {
     requestId,
     approveConsent: true,
+    browserBinding,
   });
   if (completed.status !== "complete") throw new Error("expected complete");
   const code = new URL(completed.redirectUrl).searchParams.get("code")!;
 
   const sessionRes = await harness.root.fetch(`/t/${opts.slug}/session`, {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Origin: "https://auth.mmlo.app",
+      "Sec-Fetch-Site": "same-origin",
+      Cookie: `__Host-gk_handoff=${encodeURIComponent(browserBinding)}`,
+    },
     body: new URLSearchParams({ handoffCode: completed.handoffCode }).toString(),
   });
   const ssoCookie = (sessionRes.headers.get("set-cookie") ?? "").split(";")[0]!;
@@ -245,6 +253,46 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
 
     const logs = await harness.root.query(internal.audit.listByTenant, { tenantId });
     expect(logs.some((l) => l.action === "rate_limit.blocked")).toBe(true);
+  });
+
+  test("extractClientIp usa o último IP do X-Forwarded-For e impede bypass de rate limit com IP forjado à esquerda", async () => {
+    const req = new Request("https://auth.mmlo.app/t/mmlo/token", {
+      headers: { "X-Forwarded-For": "1.2.3.4, 198.51.100.42" },
+    });
+    expect(extractClientIp(req)).toBe("198.51.100.42");
+
+    const harness = createOidcTest();
+    const { clientId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      name: "RL App",
+      redirectUris: ["https://app.mmlo.app/callback"],
+    });
+
+    const realIp = "198.51.100.99";
+    await harness.root.run(async (ctx) => {
+      await ctx.db.insert("rateLimits", {
+        name: "token.ip",
+        key: realIp,
+        windowStart: Date.now(),
+        count: RATE_LIMITS["token.ip"].limit,
+        blockLogged: false,
+      });
+    });
+
+    // Atacante tenta burlar colocando IP falso no início do X-Forwarded-For
+    const res = await harness.root.fetch("/t/mmlo/token", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "X-Forwarded-For": `203.0.113.1, ${realIp}`,
+      },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        client_id: clientId,
+        refresh_token: "dummy",
+      }).toString(),
+    });
+    expect(res.status).toBe(429);
   });
 
   test("enforces per-client webOrigins ('+' and exact) on CORS headers and OPTIONS preflight", async () => {
