@@ -78,7 +78,7 @@ async function assertGrantsStillFit(
   ctx: QueryCtx,
   clientId: Id<"clients">,
   input: {
-    profiles: { key: string; dimensions: string[]; modifiers?: string[] }[];
+    profiles: { key: string; dimensions: string[]; modifiers?: string[]; multiple?: string[] }[];
     scopes: { key: string }[];
     modifiers: { key: string }[];
   },
@@ -92,10 +92,12 @@ async function assertGrantsStillFit(
     .collect();
   for (const g of grants) {
     const p = profiles.get(g.profile);
+    const grantDims = new Set(g.dimensions.map((d) => d.dimension));
+    const perDim = (k: string) => g.dimensions.filter((d) => d.dimension === k).length;
     const sameDims =
       p !== undefined &&
-      p.dimensions.length === g.dimensions.length &&
-      g.dimensions.every((d) => p.dimensions.includes(d.dimension));
+      grantDims.size === p.dimensions.length &&
+      p.dimensions.every((k) => grantDims.has(k) && (perDim(k) === 1 || p.multiple?.includes(k)));
     if (
       !sameDims ||
       g.scopes.some((s) => !scopes.has(s)) ||

@@ -92,34 +92,54 @@ export async function validateGrantInput(
     }
   }
 
-  // Dimensões: exatamente as do perfil, uma entidade cada, do tipo e tenant certos.
-  const dimensions = input.dimensions ?? [];
-  const byDim = new Map<string, Id<"entities">>();
-  for (const d of dimensions) {
-    if (!profile.dimensions.includes(d.dimension) || byDim.has(d.dimension)) {
+  for (const m of modifiers) {
+    const req = schema.modifiers.find((x) => x.key === m)?.requires;
+    if (req !== undefined && !modifiers.includes(req)) {
+      fail("MODIFIER_REQUIRES", `"${m}" só vale junto com "${req}".`);
+    }
+  }
+
+  // Dimensões: as do perfil, uma entidade cada (ou várias, se o perfil marca `multiple`),
+  // do tipo e tenant certos e sem repetir a mesma entidade.
+  const multiple = new Set(profile.multiple ?? []);
+  const byDim = new Map<string, Id<"entities">[]>();
+  const seen = new Set<string>();
+  for (const d of input.dimensions ?? []) {
+    const list = byDim.get(d.dimension) ?? [];
+    if (!profile.dimensions.includes(d.dimension) || (list.length > 0 && !multiple.has(d.dimension))) {
       fail("UNEXPECTED_DIMENSION", `Dimensão "${d.dimension}" não cabe no perfil.`);
     }
-    byDim.set(d.dimension, d.entityId);
+    const k = `${d.dimension}=${d.entityId}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    list.push(d.entityId);
+    byDim.set(d.dimension, list);
   }
   for (const dk of profile.dimensions) {
     if (!byDim.has(dk)) fail("MISSING_DIMENSION", `Falta a dimensão "${dk}".`);
   }
-  for (const [dk, entityId] of byDim) {
+  for (const [dk, entityIds] of byDim) {
     const def = schema.dimensions.find((x) => x.key === dk);
-    const entity = await ctx.db.get("entities", entityId);
-    if (!def || !entity || entity.tenantId !== client.tenantId || entity.type !== def.entityType) {
-      fail("INVALID_DIMENSION_VALUE", `Entidade inválida para a dimensão "${dk}".`);
-    }
-    if (def.dependsOn !== undefined) {
-      const parentEntity = byDim.get(def.dependsOn);
-      if (!parentEntity || !(await isSelfOrDescendant(ctx, entityId, parentEntity))) {
-        fail(
-          "DEPENDENCY_MISMATCH",
-          `A entidade de "${dk}" não está dentro da escolhida em "${def.dependsOn}".`,
-        );
+    for (const entityId of entityIds) {
+      const entity = await ctx.db.get("entities", entityId);
+      if (!def || !entity || entity.tenantId !== client.tenantId || entity.type !== def.entityType) {
+        fail("INVALID_DIMENSION_VALUE", `Entidade inválida para a dimensão "${dk}".`);
+      }
+      if (def.dependsOn !== undefined) {
+        // A dimensão pai nunca é múltipla quando tem dependente (regra do JSON).
+        const parentEntity = byDim.get(def.dependsOn)?.[0];
+        if (!parentEntity || !(await isSelfOrDescendant(ctx, entityId, parentEntity))) {
+          fail(
+            "DEPENDENCY_MISMATCH",
+            `A entidade de "${dk}" não está dentro da escolhida em "${def.dependsOn}".`,
+          );
+        }
       }
     }
   }
+  const dimensions = [...byDim].flatMap(([dimension, ids]) =>
+    ids.map((entityId) => ({ dimension, entityId })),
+  );
   return { grant: { profile: input.profile, scopes, modifiers, dimensions }, schema };
 }
 
@@ -199,6 +219,7 @@ export const revoke = internalMutation({
     const g = await ctx.db.get("grants", grantId);
     if (!g) fail("NOT_FOUND", "Grant não existe.");
     await ctx.db.delete("grants", grantId);
+    await assertProfilesStillHeld(ctx, g.clientId, [g.profile]);
     const gv = await bumpGrantVersion(ctx, g.userId, g.clientId);
     const remaining = await listGrants(ctx, g.userId, g.clientId);
     if (remaining.length === 0) {
@@ -230,6 +251,28 @@ export const revoke = internalMutation({
     return gv;
   },
 });
+
+/**
+ * Perfis marcados `atLeastOne` (ex.: root) não podem ficar vazios no app por causa
+ * de uma remoção. Roda depois das escritas: se falhar, a mutação inteira volta.
+ */
+async function assertProfilesStillHeld(
+  ctx: MutationCtx,
+  clientId: Id<"clients">,
+  removedProfiles: string[],
+) {
+  if (removedProfiles.length === 0) return;
+  const schema = await getAccessSchema(ctx, clientId);
+  for (const key of new Set(removedProfiles)) {
+    if (!schema?.profiles.find((p) => p.key === key)?.atLeastOne) continue;
+    const holder = await ctx.db
+      .query("grants")
+      .withIndex("by_client_user", (q) => q.eq("clientId", clientId))
+      .filter((q) => q.eq(q.field("profile"), key))
+      .first();
+    if (!holder) fail("LAST_HOLDER", `O app precisa de pelo menos uma pessoa com o perfil "${key}".`);
+  }
+}
 
 const grantKey = (g: NormalizedGrant) =>
   JSON.stringify([
@@ -281,6 +324,11 @@ export const setForUserClient = internalMutation({
         await ctx.db.insert("grants", { tenantId: client.tenantId, clientId, userId, ...g }),
       );
     }
+    await assertProfilesStillHeld(
+      ctx,
+      clientId,
+      toDelete.map((g) => g.profile),
+    );
     const gv = await bumpGrantVersion(ctx, userId, clientId);
     if (wanted.length > 0) {
       await markAccessApproved(ctx, client, userId, actor);

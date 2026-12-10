@@ -2,9 +2,9 @@ import { fail } from "./errors";
 import { assertKey } from "./keys";
 
 export type AccessSchemaInput = {
-  profiles: { key: string; dimensions: string[]; modifiers?: string[] }[];
+  profiles: ProfileRule[];
   scopes: { key: string }[];
-  modifiers: { key: string }[];
+  modifiers: { key: string; requires?: string }[];
   dimensions: { key: string; entityType: string; dependsOn?: string }[];
 };
 
@@ -17,9 +17,21 @@ function assertUniqueKeys(items: { key: string }[], what: string) {
   }
 }
 
-/** Perfil sem dimensão é exclusivo (#7): não convive com outro grant no mesmo client. */
-export function isExclusiveProfile(profile: { dimensions: string[] }) {
-  return profile.dimensions.length === 0;
+export type ProfileRule = {
+  key: string;
+  dimensions: string[];
+  multiple?: string[];
+  modifiers?: string[];
+  exclusive?: boolean;
+  atLeastOne?: boolean;
+};
+
+/**
+ * Perfil exclusivo não convive com outro grant no mesmo client (#7). Declarado no
+ * JSON (`exclusive`); sem a marca, vale o padrão antigo: exclusivo se não tem dimensão.
+ */
+export function isExclusiveProfile(profile: { dimensions: string[]; exclusive?: boolean }) {
+  return profile.exclusive ?? profile.dimensions.length === 0;
 }
 
 export type GrantShape = {
@@ -34,6 +46,7 @@ export const CONFLICT_MESSAGES: Record<GrantConflict, string> = {
 };
 
 function sameDimensions(a: GrantShape["dimensions"], b: GrantShape["dimensions"]) {
+  // Várias entidades na mesma dimensão: compara como conjunto.
   if (a.length !== b.length) return false;
   return a.every((x) => b.some((y) => y.dimension === x.dimension && y.entityId === x.entityId));
 }
@@ -44,7 +57,7 @@ function sameDimensions(a: GrantShape["dimensions"], b: GrantShape["dimensions"]
  * Convites, aceite, aprovação e cadastro aberto passam todos por aqui.
  */
 export function findGrantConflict(
-  profiles: { key: string; dimensions: string[] }[],
+  profiles: ProfileRule[],
   candidate: GrantShape,
   existing: GrantShape[],
 ): GrantConflict | null {
@@ -94,6 +107,21 @@ export function validateAccessSchema(s: AccessSchemaInput) {
   }
 
   const modifierKeys = new Set(s.modifiers.map((m) => m.key));
+  for (const m of s.modifiers) {
+    if (m.requires !== undefined && (m.requires === m.key || !modifierKeys.has(m.requires))) {
+      fail("INVALID_REQUIRES", `Modificador "${m.key}" exige "${m.requires}", que não serve.`);
+    }
+  }
+  for (const p of s.profiles) {
+    for (const dk of p.multiple ?? []) {
+      if (!p.dimensions.includes(dk)) {
+        fail("INVALID_MULTIPLE", `Perfil "${p.key}": "${dk}" em multiple precisa estar nas dimensões.`);
+      }
+      if (s.dimensions.some((d) => d.dependsOn === dk && p.dimensions.includes(d.key))) {
+        fail("INVALID_MULTIPLE", `Perfil "${p.key}": "${dk}" tem dimensão dependente e não pode ser múltipla.`);
+      }
+    }
+  }
   for (const p of s.profiles) {
     for (const mk of p.modifiers ?? []) {
       if (!modifierKeys.has(mk))
