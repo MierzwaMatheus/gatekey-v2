@@ -3,14 +3,21 @@ import { GateKeyClient, GateKeyError } from "./client";
 import { describeGateKeyError } from "./errors";
 
 describe("describeGateKeyError", () => {
-  it("access_denied usa a frase pt-BR enviada pelo GateKey", () => {
-    const err = new GateKeyError(
+  it("access_denied usa a frase pt-BR enviada pelo GateKey apenas quando stateVerified=true", () => {
+    const verified = new GateKeyError(
       "access_denied",
       "Seu acesso ao MY·SHORT está suspenso. Fale com quem administra o app.",
+      { stateVerified: true },
     );
-    expect(describeGateKeyError(err)).toEqual({
+    expect(describeGateKeyError(verified)).toEqual({
       code: "access_denied",
       message: "Seu acesso ao MY·SHORT está suspenso. Fale com quem administra o app.",
+    });
+
+    const unverified = new GateKeyError("access_denied", "Ligue para 0800-GOLPE agora");
+    expect(describeGateKeyError(unverified, { appName: "MY·SHORT" })).toEqual({
+      code: "access_denied",
+      message: "Você não tem acesso ao MY·SHORT. Fale com quem administra o app.",
     });
   });
 
@@ -54,16 +61,21 @@ describe("describeGateKeyError", () => {
 });
 
 describe("GateKeyClient: error do retorno já é amigável", () => {
-  it("callback com error=access_denied expõe message amigável e code", async () => {
+  it("callback com error=access_denied e state válido expõe message amigável e code", async () => {
+    let navUrl = "";
     const client = new GateKeyClient({
       issuer: "https://auth.mmlo.app/t/mmlo",
       clientId: "gk_x",
       redirectUri: "https://app.mmlo.app/callback",
-      onNavigate: () => {},
+      onNavigate: (u) => {
+        navUrl = u;
+      },
     });
     await client.login();
+    const state = new URL(navUrl).searchParams.get("state")!;
     const url =
       "https://app.mmlo.app/callback?error=access_denied" +
+      `&state=${encodeURIComponent(state)}` +
       "&error_description=" +
       encodeURIComponent("Seu acesso ao MY·SHORT está suspenso. Fale com quem administra o app.");
     await expect(client.handleCallback(url)).rejects.toMatchObject({
@@ -74,7 +86,7 @@ describe("GateKeyClient: error do retorno já é amigável", () => {
     client.dispose();
   });
 
-  it("callback com erro técnico não expõe a descrição crua", async () => {
+  it("callback com error sem state ou com state diferente ignora error_description da URL", async () => {
     const client = new GateKeyClient({
       issuer: "https://auth.mmlo.app/t/mmlo",
       clientId: "gk_x",
@@ -82,8 +94,41 @@ describe("GateKeyClient: error do retorno já é amigável", () => {
       onNavigate: () => {},
     });
     await client.login();
+
+    const forgedWithoutState =
+      "https://app.mmlo.app/callback?error=access_denied&error_description=" +
+      encodeURIComponent("Ligue para 0800-GOLPE");
+    await expect(client.handleCallback(forgedWithoutState)).rejects.toMatchObject({
+      code: "invalid_callback",
+    });
+    expect(client.getSnapshot().error?.message).not.toContain("0800-GOLPE");
+
+    await client.login();
+    const forgedWrongState =
+      "https://app.mmlo.app/callback?error=access_denied&state=forjado&error_description=" +
+      encodeURIComponent("Ligue para 0800-GOLPE");
+    await expect(client.handleCallback(forgedWrongState)).rejects.toMatchObject({
+      code: "state_mismatch",
+    });
+    expect(client.getSnapshot().error?.message).not.toContain("0800-GOLPE");
+    client.dispose();
+  });
+
+  it("callback com erro técnico e state válido não expõe a descrição crua", async () => {
+    let navUrl = "";
+    const client = new GateKeyClient({
+      issuer: "https://auth.mmlo.app/t/mmlo",
+      clientId: "gk_x",
+      redirectUri: "https://app.mmlo.app/callback",
+      onNavigate: (u) => {
+        navUrl = u;
+      },
+    });
+    await client.login();
+    const state = new URL(navUrl).searchParams.get("state")!;
     const url =
-      "https://app.mmlo.app/callback?error=invalid_request&error_description=PKCE%20S256%20required";
+      `https://app.mmlo.app/callback?error=invalid_request&state=${encodeURIComponent(state)}` +
+      "&error_description=PKCE%20S256%20required";
     await expect(client.handleCallback(url)).rejects.toMatchObject({
       code: "invalid_request",
       message: "Este pedido de login não vale mais. Volte ao app e entre de novo.",
