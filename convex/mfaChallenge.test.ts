@@ -178,9 +178,12 @@ describe("rate limit do desafio (mfa_challenge)", () => {
       );
     }
     // Nem o código certo passa enquanto bloqueado.
-    const blocked = await as
+    const blocked = (await as
       .action(api.mfa.verifyChallenge, { code: await currentCode(secret) })
-      .catch((e: { data: { code: string; name: string; retryAfter: number } }) => e.data);
+      .then(
+        () => null,
+        (e: { data: { code: string; name: string; retryAfter: number } }) => e.data,
+      ))!;
     expect(blocked).toMatchObject({ code: "RATE_LIMITED", name: "mfa_challenge.user" });
     expect(blocked.retryAfter).toBeGreaterThan(0);
 
