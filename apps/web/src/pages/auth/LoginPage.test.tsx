@@ -264,4 +264,46 @@ describe("LoginPage", () => {
 
     expect(await screen.findByText("Tela Consentimento")).toBeInTheDocument();
   });
+
+  it("não auto-completa quando authRequest exige reautenticação (prompt=login)", async () => {
+    authState = { isAuthenticated: true, isLoading: false };
+    queryResolver = (name) => {
+      if (name === "auth:getCurrentSession") {
+        return {
+          sessionId: "s1",
+          userId: "u1",
+          email: "user@mmlo.app",
+          authMethod: "emailPassword",
+          mfaStatus: "not_required",
+          mfaPending: false,
+        };
+      }
+      if (name === "oidc/authorize:getAuthRequest") {
+        return {
+          requestId: "req-prompt-login",
+          tenantSlug: "tucano",
+          tenantName: "Tucano",
+          clientId: "gk_1",
+          clientName: "Tucano Web",
+          scopes: ["openid"],
+          isAuthenticated: true,
+          mfaPending: false,
+          consentGranted: true,
+          requiresReauth: true,
+        };
+      }
+      return undefined;
+    };
+
+    render(
+      <MemoryRouter initialEntries={["/login?auth_request=req-prompt-login&tenant=tucano"]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByLabelText(/e-mail/i)).toBeInTheDocument();
+    expect(mockCompleteAuthorization).not.toHaveBeenCalled();
+  });
 });
