@@ -161,7 +161,10 @@ export function LoginPage() {
     fullPath,
   ]);
 
-  if (authRequestId && authRequest === null) {
+  // Enquanto a autorização está em curso, o próprio servidor encerra o pedido (concluído ou
+  // recusado) e a consulta reativa vira null antes da resposta chegar: quem decide o destino é a
+  // resposta, que traz o motivo. Sem isso, a conta sem acesso via "pedido expirado".
+  if (authRequestId && authRequest === null && !completingOidcRef.current) {
     return (
       <Navigate
         to={`/erro?code=invalid_request${
