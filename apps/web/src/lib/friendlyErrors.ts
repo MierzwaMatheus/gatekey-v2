@@ -133,10 +133,6 @@ const BACKEND: Record<string, Msg> = {
   INVALID_EMAIL: "E-mail inválido.",
 };
 
-/** Códigos em que a mensagem específica do servidor (já em pt-BR) vale mais que o mapa. */
-const SERVER_MESSAGE_FIRST =
-  /^(INVALID_|UNKNOWN_|NOT_FOUND$|DUPLICATE_KEY$|MISSING_|UNEXPECTED_|MODIFIER_|DEPENDENCY_|RESERVED_|USER_WITHOUT_)/;
-
 const GENERIC_BY_CODE: [RegExp, string][] = [
   [/^NOT_FOUND$/, "Não encontramos o que você procurou. Atualize a página e tente de novo."],
   [
@@ -185,7 +181,7 @@ export function friendlyError(err: unknown, options: FriendlyErrorOptions = {}):
 
   if (code) {
     const mapped = BACKEND[code];
-    const useServer = serverMessage !== undefined && (SERVER_MESSAGE_FIRST.test(code) || !mapped);
+    const useServer = serverMessage !== undefined && !mapped;
     if (useServer) return { message: serverMessage, code, retryAfterSec };
     if (mapped) return { message: resolve(mapped, appName, retryAfterSec), code, retryAfterSec };
     const byCode = GENERIC_BY_CODE.find(([re]) => re.test(code));

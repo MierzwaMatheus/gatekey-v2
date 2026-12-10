@@ -4,6 +4,7 @@ import { Check, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { api } from "../../lib/convexApi";
+import { friendlyError } from "../../lib/friendlyErrors";
 import { clearPendingAuthRequest, describeScopes, submitSsoSessionForm } from "../../lib/oidcFlow";
 
 export function ConsentPage() {
@@ -89,7 +90,10 @@ export function ConsentPage() {
       }
       if (res.status === "denied") {
         clearPendingAuthRequest();
-        window.location.assign(res.redirectUrl);
+        navigate(
+          `/erro?auth_request=${encodeURIComponent(requestId)}&tenant=${encodeURIComponent(authRequest.tenantSlug)}`,
+          { replace: true },
+        );
         return;
       }
       if (res.status === "complete") {
@@ -98,7 +102,10 @@ export function ConsentPage() {
       }
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Não foi possível conceder autorização ao aplicativo.",
+        friendlyError(err, {
+          appName: authRequest.clientName,
+          fallback: "Não foi possível conceder autorização ao aplicativo.",
+        }).message,
       );
       setPending(false);
     }
@@ -112,7 +119,7 @@ export function ConsentPage() {
       clearPendingAuthRequest();
       window.location.assign(res.redirectUrl);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível recusar a solicitação.");
+      setError(friendlyError(err, { fallback: "Não foi possível recusar a solicitação." }).message);
       setPending(false);
     }
   }
