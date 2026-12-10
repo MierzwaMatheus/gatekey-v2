@@ -685,12 +685,7 @@ export async function revokeUserClientRefreshTokens(
     reason: string;
   },
 ): Promise<number> {
-  const revokedTokens = await revokeUserRefreshTokens(
-    ctx,
-    args.userId,
-    args.reason,
-    args.clientId,
-  );
+  const revokedTokens = await revokeUserRefreshTokens(ctx, args.userId, args.reason, args.clientId);
   if (revokedTokens > 0) {
     await recordAudit(ctx, {
       actor: { type: "system" },
