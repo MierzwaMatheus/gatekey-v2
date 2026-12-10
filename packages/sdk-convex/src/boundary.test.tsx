@@ -26,21 +26,18 @@ describe("GateKeyAccessBoundary", () => {
 
   it("reconhece os erros de acesso do servidor do app", () => {
     expect(isGateKeyAccessError(REVOKED)).toBe(true);
-    expect(isGateKeyAccessError(new Error("Uncaught GateKeyAuthError: Autenticação obrigatória."))).toBe(
-      true,
-    );
+    expect(
+      isGateKeyAccessError(new Error("Uncaught GateKeyAuthError: Autenticação obrigatória.")),
+    ).toBe(true);
     expect(isGateKeyAccessError(new Error("Uncaught Error: link não encontrado"))).toBe(false);
   });
 
   it("acesso cortado: força a renovação e volta a renderizar o app", async () => {
     const client = makeClient();
     const refresh = vi.spyOn(client, "refresh");
-    let throwOnce = true;
+    // Continua recusando até o boundary pedir a renovação.
     function Page() {
-      if (throwOnce) {
-        throwOnce = false;
-        throw REVOKED;
-      }
+      if (refresh.mock.calls.length === 0) throw REVOKED;
       return <p>app de volta</p>;
     }
     vi.spyOn(console, "error").mockImplementation(() => {});
