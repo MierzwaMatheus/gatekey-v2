@@ -28,3 +28,12 @@ export async function getNormalizedVerifiedEmails(
   const emails = await getVerifiedEmails(ctx, userId);
   return [...new Set(emails.map((e) => normalizeEmail(e.email)))];
 }
+
+/** Usuário com este e-mail verificado (qualquer um, principal ou não), ou null. */
+export async function findUserIdByEmail(ctx: QueryCtx, email: string): Promise<Id<"users"> | null> {
+  const normalized = normalizeEmail(email);
+  for (const user of await ctx.db.query("users").take(5000)) {
+    if ((await getNormalizedVerifiedEmails(ctx, user._id)).includes(normalized)) return user._id;
+  }
+  return null;
+}
