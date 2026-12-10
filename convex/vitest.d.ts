@@ -1,3 +1,3 @@
 interface ImportMeta {
-  readonly glob: (pattern: string) => Record<string, () => Promise<unknown>>;
+  readonly glob: (pattern: string | string[]) => Record<string, () => Promise<unknown>>;
 }
