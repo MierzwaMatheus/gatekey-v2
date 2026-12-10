@@ -3,6 +3,7 @@ import { setupEmailPassword } from "@convex-dev/auth/methods/email-password/serv
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { env, query } from "./_generated/server";
+import { setupEmailPasskey } from "./authPasskey";
 import {
   getAuthSession,
   getVerifiedAuthUserId,
@@ -53,6 +54,20 @@ export const {
 }).attachUserCallbacks({
   createUser: internal.users.createUser,
   onSignIn: internal.users.onSignIn,
+});
+
+export const {
+  startPasskeyRegistration,
+  finishPasskeyRegistration,
+  listPasskeys,
+  renamePasskey,
+  removePasskey,
+  startPasskeySignIn,
+  finishPasskeySignIn,
+} = setupEmailPasskey(auth, {
+  rpId: RP_ID,
+  rpName: SENDER_NAME,
+  origin: SITE_URL,
 });
 
 /**

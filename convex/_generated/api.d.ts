@@ -9,6 +9,7 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as authPasskey from "../authPasskey.js";
 import type * as authSession from "../authSession.js";
 import type * as health from "../health.js";
 import type * as schema_auth from "../schema/auth.js";
@@ -22,6 +23,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  authPasskey: typeof authPasskey;
   authSession: typeof authSession;
   health: typeof health;
   "schema/auth": typeof schema_auth;
