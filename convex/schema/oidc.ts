@@ -25,6 +25,8 @@ export const oidcTables = {
     codeChallengeMethod: v.optional(v.literal("S256")),
     prompt: v.optional(v.string()),
     status: v.union(v.literal("pending"), v.literal("completed"), v.literal("denied")),
+    /** Motivo da negação (tela /erro do GateKey): NOT_INVITED, REVOKED, USER_BLOCKED... */
+    deniedReason: v.optional(v.string()),
     createdAt: v.number(),
     expiresAt: v.number(),
   })

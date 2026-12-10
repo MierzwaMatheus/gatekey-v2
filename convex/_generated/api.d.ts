@@ -86,6 +86,7 @@ import type * as oidc_authorize from "../oidc/authorize.js";
 import type * as oidc_claims from "../oidc/claims.js";
 import type * as oidc_config from "../oidc/config.js";
 import type * as oidc_cors from "../oidc/cors.js";
+import type * as oidc_denial from "../oidc/denial.js";
 import type * as oidc_httpHandlers from "../oidc/httpHandlers.js";
 import type * as oidc_issueTokens from "../oidc/issueTokens.js";
 import type * as oidc_pkce from "../oidc/pkce.js";
@@ -206,6 +207,7 @@ declare const fullApi: ApiFromModules<{
   "oidc/claims": typeof oidc_claims;
   "oidc/config": typeof oidc_config;
   "oidc/cors": typeof oidc_cors;
+  "oidc/denial": typeof oidc_denial;
   "oidc/httpHandlers": typeof oidc_httpHandlers;
   "oidc/issueTokens": typeof oidc_issueTokens;
   "oidc/pkce": typeof oidc_pkce;

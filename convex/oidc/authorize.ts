@@ -5,6 +5,7 @@ import { recordAudit } from "../audit";
 import { getAuthSession, getVerifiedAuthUserId } from "../authSession";
 import { fail } from "../lib/errors";
 import { getSpaBaseUrl } from "./config";
+import { appDisplayName, buildDeniedReturnUrl } from "./denial";
 import { AUTH_CODE_TTL_MS, isUserBlocked, parseScopes } from "./store";
 import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
 
@@ -149,8 +150,26 @@ export const completeAuthorization = mutation({
       fail("CLIENT_DISABLED", "Aplicativo indisponível.");
     }
 
+    const appName = appDisplayName(client);
+    const deny = async (reason: string) => {
+      await ctx.db.patch("oidcAuthRequests", req._id, { status: "denied", deniedReason: reason });
+      await recordAudit(ctx, {
+        actor: { type: "user", userId: verifiedUserId },
+        action: "oidc.access_denied",
+        target: { type: "oidcAuthRequest", id: req._id },
+        tenantId: tenant._id,
+        clientId: client._id,
+        details: { reason },
+      });
+      return {
+        status: "denied" as const,
+        reason,
+        redirectUrl: buildDeniedReturnUrl(req.redirectUri, req.state, reason, appName),
+      };
+    };
+
     if (await isUserBlocked(ctx, verifiedUserId, tenant._id, client._id)) {
-      fail("USER_BLOCKED", "Acesso bloqueado para este usuário.");
+      return await deny("USER_BLOCKED");
     }
 
     // Controle de acesso (T7): resolveAccess antes de emitir qualquer code
@@ -170,23 +189,7 @@ export const completeAuthorization = mutation({
       };
     }
     if (access.status === "denied") {
-      await ctx.db.patch("oidcAuthRequests", req._id, { status: "denied" });
-      await recordAudit(ctx, {
-        actor: { type: "user", userId: verifiedUserId },
-        action: "oidc.access_denied",
-        target: { type: "oidcAuthRequest", id: req._id },
-        tenantId: tenant._id,
-        clientId: client._id,
-        details: { reason: access.reason },
-      });
-      return {
-        status: "denied" as const,
-        reason: access.reason,
-        redirectUrl: buildRedirectWithParams(req.redirectUri, {
-          error: "access_denied",
-          state: req.state,
-        }),
-      };
+      return await deny(access.reason);
     }
 
     const requestedScopes = parseScopes(req.scope);
@@ -319,9 +322,13 @@ export const denyAuthorization = mutation({
     if (!req || req.status !== "pending") {
       fail("INVALID_AUTH_REQUEST", "Solicitação de autorização inválida.");
     }
-    await ctx.db.patch("oidcAuthRequests", req._id, { status: "denied" });
+    await ctx.db.patch("oidcAuthRequests", req._id, {
+      status: "denied",
+      deniedReason: "ACCESS_REFUSED",
+    });
 
     const session = await getAuthSession(ctx);
+    const client = await ctx.db.get("clients", req.clientDocId);
     await recordAudit(ctx, {
       actor: session ? { type: "user", userId: session.userId } : { type: "system" },
       action: "oidc.authorization_denied",
@@ -331,10 +338,41 @@ export const denyAuthorization = mutation({
     });
 
     return {
-      redirectUrl: buildRedirectWithParams(req.redirectUri, {
-        error: "access_denied",
-        state: req.state,
-      }),
+      redirectUrl: buildDeniedReturnUrl(
+        req.redirectUri,
+        req.state,
+        "ACCESS_REFUSED",
+        client ? appDisplayName(client) : "app",
+      ),
+    };
+  },
+});
+
+/**
+ * Dados da tela /erro quando o acesso foi negado (suspensão, sem acesso, app desativado).
+ * Só responde para pedidos negados e ainda vigentes; o `requestId` é um segredo aleatório
+ * e o `returnUrl` só aponta para um redirect_uri já validado do client.
+ */
+export const getDeniedAuthRequest = query({
+  args: { requestId: v.string() },
+  handler: async (ctx, { requestId }) => {
+    const req = await ctx.db
+      .query("oidcAuthRequests")
+      .withIndex("by_requestId", (q) => q.eq("requestId", requestId))
+      .unique();
+    if (!req || req.status !== "denied" || !req.deniedReason || Date.now() >= req.expiresAt) {
+      return null;
+    }
+    const tenant = await ctx.db.get("tenants", req.tenantId);
+    const client = await ctx.db.get("clients", req.clientDocId);
+    if (!tenant || !client) return null;
+    const appName = appDisplayName(client);
+    return {
+      appName,
+      reason: req.deniedReason,
+      tenantSlug: tenant.slug,
+      branding: resolveEffectiveBranding(tenant, client),
+      returnUrl: buildDeniedReturnUrl(req.redirectUri, req.state, req.deniedReason, appName),
     };
   },
 });
