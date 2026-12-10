@@ -180,7 +180,12 @@ describe("clients.create", () => {
       { kind: "block" as const, block: "roles" as const, enabled: false },
       { kind: "userAttribute" as const, claim: "empresa", path: "empresa.nome" },
     ];
-    const id = await t.mutation(internal.clients.create, { actor: system, tenantId, ...spa, mappers });
+    const id = await t.mutation(internal.clients.create, {
+      actor: system,
+      tenantId,
+      ...spa,
+      mappers,
+    });
     const client = await t.run((ctx) => ctx.db.get("clients", id));
     expect(client?.mappers).toEqual(mappers);
   });

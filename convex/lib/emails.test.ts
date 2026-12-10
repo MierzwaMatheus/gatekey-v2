@@ -6,10 +6,7 @@ describe("normalizeEmail", () => {
     expect(normalizeEmail("  Ana.Souza@Exemplo.COM ")).toBe("ana.souza@exemplo.com");
   });
 
-  test.each(["", "sem-arroba", "a@b", "a b@c.com", "@c.com", "a@@c.com"])(
-    "recusa %j",
-    (email) => {
-      expect(() => normalizeEmail(email)).toThrow(/INVALID_EMAIL/);
-    },
-  );
+  test.each(["", "sem-arroba", "a@b", "a b@c.com", "@c.com", "a@@c.com"])("recusa %j", (email) => {
+    expect(() => normalizeEmail(email)).toThrow(/INVALID_EMAIL/);
+  });
 });

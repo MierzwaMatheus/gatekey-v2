@@ -9,11 +9,7 @@ import {
 import { getAccessSchema } from "./accessSchema";
 import { recordAudit } from "./audit";
 import { isSelfOrDescendant } from "./entities";
-import {
-  CONFLICT_MESSAGES,
-  findGrantConflict,
-  type GrantConflict,
-} from "./lib/accessSchemaRules";
+import { CONFLICT_MESSAGES, findGrantConflict, type GrantConflict } from "./lib/accessSchemaRules";
 import { fail } from "./lib/errors";
 import { actor, type Actor } from "./lib/validators";
 import { dimensionValue } from "./schema/access";
