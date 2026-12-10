@@ -1,11 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import { computeS256Challenge } from "./pkce";
-import {
-  createOidcTest,
-  createTenantAndClient,
-  createVerifiedUser,
-} from "../../tests/oidc/setup";
+import { createOidcTest, createTenantAndClient, createVerifiedUser } from "../../tests/oidc/setup";
 
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const DAY_MS = 24 * 3600 * 1000;

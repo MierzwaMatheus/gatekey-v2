@@ -1,12 +1,7 @@
 import { api, internal } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { hashClientSecret } from "../../convex/lib/clientSecret";
-import {
-  createAuthTest,
-  extractEmailCode,
-  sentEmails,
-  sessionIdentity,
-} from "../auth/setup";
+import { createAuthTest, extractEmailCode, sentEmails, sessionIdentity } from "../auth/setup";
 
 // 32 bytes determinísticos em base64 para cifrar a chave privada no chaveiro durante testes.
 export const TEST_KEK = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";

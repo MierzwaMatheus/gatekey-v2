@@ -121,12 +121,9 @@ export async function handleToken(
     });
   } catch (err) {
     if (err instanceof RateLimitError) {
-      return tokenError(
-        "temporarily_unavailable",
-        err.data.message,
-        429,
-        { "Retry-After": String(err.data.retryAfter) },
-      );
+      return tokenError("temporarily_unavailable", err.data.message, 429, {
+        "Retry-After": String(err.data.retryAfter),
+      });
     }
     throw err;
   }

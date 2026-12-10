@@ -71,7 +71,12 @@ describe("PKCE S256 (RFC 7636)", () => {
     const expectedChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
     expect(await computeS256Challenge(verifier)).toBe(expectedChallenge);
     expect(await verifyPkceS256(verifier, expectedChallenge)).toBe(true);
-    expect(await verifyPkceS256("wrong-verifier-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", expectedChallenge)).toBe(false);
+    expect(
+      await verifyPkceS256(
+        "wrong-verifier-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        expectedChallenge,
+      ),
+    ).toBe(false);
   });
 
   test("rejects verifiers outside RFC 7636 length/character rules", async () => {

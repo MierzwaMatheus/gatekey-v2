@@ -22,7 +22,10 @@ export async function computeS256Challenge(verifier: string): Promise<string> {
   return toBase64Url(new Uint8Array(digest));
 }
 
-export async function verifyPkceS256(verifier: string, expectedChallenge: string): Promise<boolean> {
+export async function verifyPkceS256(
+  verifier: string,
+  expectedChallenge: string,
+): Promise<boolean> {
   if (!VERIFIER_PATTERN.test(verifier) || !expectedChallenge) return false;
   const computed = await computeS256Challenge(verifier);
   return timingSafeEqual(computed, expectedChallenge);

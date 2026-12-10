@@ -2,11 +2,7 @@ import { describe, expect, test } from "vitest";
 import { api, internal } from "../_generated/api";
 import { RATE_LIMITS } from "../lib/rateLimitConfig";
 import { computeS256Challenge } from "./pkce";
-import {
-  createOidcTest,
-  createTenantAndClient,
-  createVerifiedUser,
-} from "../../tests/oidc/setup";
+import { createOidcTest, createTenantAndClient, createVerifiedUser } from "../../tests/oidc/setup";
 
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const SYSTEM_ACTOR = { type: "system" as const };

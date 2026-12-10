@@ -106,9 +106,7 @@ export const completeAuthorization = mutation({
     const requestedScopes = parseScopes(req.scope);
     const existingConsent = await ctx.db
       .query("oidcConsents")
-      .withIndex("by_user_client", (q) =>
-        q.eq("userId", verifiedUserId).eq("clientId", client._id),
-      )
+      .withIndex("by_user_client", (q) => q.eq("userId", verifiedUserId).eq("clientId", client._id))
       .unique();
     const grantedSet = new Set(existingConsent?.scopes ?? []);
     const alreadyConsented =

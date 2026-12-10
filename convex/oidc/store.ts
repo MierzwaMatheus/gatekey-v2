@@ -213,7 +213,12 @@ export const issueCodeFromSso = internalMutation({
   handler: async (ctx, args) => {
     const now = Date.now();
     const sso = await ctx.db.get("oidcSsoSessions", args.ssoId);
-    if (!sso || sso.revokedAt !== undefined || now >= sso.idleExpiresAt || now >= sso.absoluteExpiresAt) {
+    if (
+      !sso ||
+      sso.revokedAt !== undefined ||
+      now >= sso.idleExpiresAt ||
+      now >= sso.absoluteExpiresAt
+    ) {
       return { ok: false as const };
     }
     const nextIdle = Math.min(now + args.ssoIdleSec * 1000, sso.absoluteExpiresAt);

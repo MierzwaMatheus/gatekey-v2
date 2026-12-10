@@ -227,7 +227,10 @@ export async function handleLogout(
         }
       }
     } else if (postLogoutRedirectUri) {
-      return oauthErrorResponse("invalid_request", "Client inválido para post_logout_redirect_uri.");
+      return oauthErrorResponse(
+        "invalid_request",
+        "Client inválido para post_logout_redirect_uri.",
+      );
     }
   } else if (postLogoutRedirectUri) {
     return oauthErrorResponse(
@@ -254,7 +257,10 @@ export async function handleLogout(
     return redirectResponse(target.toString(), { "Set-Cookie": clearCookie });
   }
 
-  return redirectResponse(`${getSpaBaseUrl()}/login?logged_out=1&tenant=${encodeURIComponent(tenant.slug)}`, {
-    "Set-Cookie": clearCookie,
-  });
+  return redirectResponse(
+    `${getSpaBaseUrl()}/login?logged_out=1&tenant=${encodeURIComponent(tenant.slug)}`,
+    {
+      "Set-Cookie": clearCookie,
+    },
+  );
 }

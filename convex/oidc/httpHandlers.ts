@@ -36,11 +36,11 @@ export function oauthErrorResponse(
   status = 400,
   extraHeaders: Record<string, string> = {},
 ): Response {
-  return jsonResponse(
-    { error, error_description: errorDescription },
-    status,
-    { "Cache-Control": "no-store", Pragma: "no-cache", ...extraHeaders },
-  );
+  return jsonResponse({ error, error_description: errorDescription }, status, {
+    "Cache-Control": "no-store",
+    Pragma: "no-cache",
+    ...extraHeaders,
+  });
 }
 
 export function redirectResponse(
@@ -58,10 +58,7 @@ export function redirectResponse(
   });
 }
 
-function redirectWithParams(
-  baseUri: string,
-  params: Record<string, string | undefined>,
-): Response {
+function redirectWithParams(baseUri: string, params: Record<string, string | undefined>): Response {
   const url = new URL(baseUri);
   for (const [k, val] of Object.entries(params)) {
     if (val !== undefined) url.searchParams.set(k, val);
@@ -174,7 +171,8 @@ export async function handleAuthorize(
     if (!codeChallenge || codeChallengeMethod !== "S256") {
       return redirectWithParams(redirectUri, {
         error: "invalid_request",
-        error_description: "PKCE com code_challenge_method=S256 é obrigatório para clients públicos.",
+        error_description:
+          "PKCE com code_challenge_method=S256 é obrigatório para clients públicos.",
         state,
       });
     }

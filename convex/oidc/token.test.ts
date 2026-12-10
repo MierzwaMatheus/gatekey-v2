@@ -2,11 +2,7 @@ import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import { computeS256Challenge } from "./pkce";
-import {
-  createOidcTest,
-  createTenantAndClient,
-  createVerifiedUser,
-} from "../../tests/oidc/setup";
+import { createOidcTest, createTenantAndClient, createVerifiedUser } from "../../tests/oidc/setup";
 
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const SYSTEM_ACTOR = { type: "system" as const };
@@ -119,7 +115,9 @@ describe("OIDC /token endpoint", () => {
     expect(tokens.refresh_token).toBeTruthy();
 
     // Verify issuer == .well-known issuer and signature validates via published JWKS
-    const disc = await (await harness.root.fetch("/t/mmlo/.well-known/openid-configuration")).json();
+    const disc = await (
+      await harness.root.fetch("/t/mmlo/.well-known/openid-configuration")
+    ).json();
     const jwksBody = await (await harness.root.fetch("/t/mmlo/jwks")).json();
     const jwks = createLocalJWKSet(jwksBody);
 
