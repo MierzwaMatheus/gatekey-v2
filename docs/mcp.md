@@ -1,0 +1,123 @@
+# Servidor MCP do Root (`/mcp`)
+
+O GateKey expõe um servidor MCP completo para administração via `@convex-dev/mcp` (Streamable HTTP + OAuth 2.1 próprio), permitindo que agentes de IA executem todas as operações do painel `/admin` com a autorização do usuário autenticado.
+
+## Como conectar
+
+### 1. URL do servidor MCP
+
+- **Convex HTTP Actions:** `https://<deployment>.convex.site/mcp`
+- **Domínio customizado (quando configurado com rewrite):** `https://auth.mmlo.app/mcp`
+
+### 2. Autenticação (OAuth 2.1 próprio do GateKey)
+
+O `@convex-dev/mcp` expõe os endpoints OAuth 2.1 na raiz do deployment:
+
+- Discovery (RFC 9728 / RFC 8414):
+  - `GET /.well-known/oauth-protected-resource`
+  - `GET /.well-known/oauth-authorization-server`
+- Registro dinâmico (RFC 7591), autorização PKCE, token e revogação:
+  - `POST /mcp/oauth/register`
+  - `GET /mcp/oauth/authorize` (redireciona para `${SITE_URL}/connect?request=<id>`)
+  - `POST /mcp/oauth/token`
+  - `POST /mcp/oauth/revoke`
+
+O GateKey é o próprio provedor: `getUserId` resolve o usuário pelo `getVerifiedUserId` do Convex Auth (`convex/authSession.ts`), exigindo sessão ativa **e sem MFA pendente** (`pending` / `enroll_required` são recusados).
+
+#### Escopos OAuth
+
+- `admin:read` — consultar tenants, clients, accessSchema, entidades, grants, convites, acessos pendentes, audit log e chaves de assinatura.
+- `admin:write` — criar e alterar tenants, clients, accessSchema, entidades, grants, convites, acessos pendentes e retenção do audit log.
+
+Quando o cliente OAuth não solicita escopos específicos, a conexão recebe todos os escopos.
+
+#### Conexão via API Key pessoal (CLI)
+
+Usuários autenticados podem gerar uma API key pessoal via `api.mcp.createApiKey` e conectar diretamente:
+
+```sh
+claude mcp add --transport http gatekey https://<deployment>.convex.site/mcp \
+  --header "Authorization: Bearer <apiKey>"
+```
+
+## Auditoria e segurança
+
+- Toda chamada de escrita grava no `auditLog` com `actor: { type: "user", userId }` e `details.origin = "mcp"`.
+- A autorização segue exatamente as regras de `convex/admin/auth.ts` (super admin ou admin do tenant).
+- Operações que revogam ou recusam exigem `confirm: true`.
+- `clients_list` omite `secretHash` (expõe apenas `hasSecret`); o `secret` em claro só é retornado em `clients_create` (para clients `confidential`) e `clients_rotate_secret`.
+- `keys_list` retorna apenas metadados das chaves de assinatura (nunca a chave privada).
+
+## Catálogo de tools (27)
+
+### Tenants
+
+| Tool | Escopo | Autorização | Descrição |
+|---|---|---|---|
+| `tenants_me` | `admin:read` | Usuário verificado | Retorna `{ userId, isSuperAdmin }` do usuário autenticado. |
+| `tenants_list` | `admin:read` | Usuário verificado | Lista os tenants que o usuário administra (super admin vê todos). |
+| `tenants_create` | `admin:write` | Super admin | Cria um novo tenant (`slug`, `name`, `branding?`, `mfaPolicy?`, `sessionDefaults?`). |
+| `tenants_update` | `admin:write` | Admin do tenant | Atualiza `name`, `branding`, `mfaPolicy` ou `sessionDefaults` de um tenant. |
+
+### Clients
+
+| Tool | Escopo | Autorização | Descrição |
+|---|---|---|---|
+| `clients_list` | `admin:read` | Admin do tenant | Lista clients do tenant omitindo `secretHash` (expõe `hasSecret`). |
+| `clients_create` | `admin:write` | Admin do tenant | Cria um client OIDC/OAuth. Para `confidential`, retorna `secret` uma única vez. |
+| `clients_update` | `admin:write` | Admin do client | Atualiza nome, `redirectUris`, `postLogoutRedirectUris`, `signupMode`, `defaultProfile`, `userPrefsMode`, `session`, `mappers`, `branding` ou `disabled`. |
+| `clients_rotate_secret` | `admin:write` | Admin do client | Rotaciona o secret de um client confidencial, retornando o novo `secret` uma única vez. **Exige `confirm: true`.** |
+
+### Access Schema
+
+| Tool | Escopo | Autorização | Descrição |
+|---|---|---|---|
+| `access_schema_get` | `admin:read` | Admin do client | Consulta o `accessSchema` atual de um client. |
+| `access_schema_set` | `admin:write` | Admin do client | Define ou atualiza perfis, escopos, modificadores e dimensões do `accessSchema` de um client. |
+
+### Entidades
+
+| Tool | Escopo | Autorização | Descrição |
+|---|---|---|---|
+| `entities_list_types` | `admin:read` | Admin do tenant | Lista tipos de entidade configurados no tenant. |
+| `entities_create_type` | `admin:write` | Admin do tenant | Cria um tipo de entidade (`key`, `name`). |
+| `entities_list_by_type` | `admin:read` | Admin do tenant | Lista entidades de um tipo no tenant. |
+| `entities_create` | `admin:write` | Admin do tenant | Cria uma entidade (`type`, `name`, `parentId?`, `externalId?`). |
+
+### Usuários e Grants
+
+| Tool | Escopo | Autorização | Descrição |
+|---|---|---|---|
+| `grants_list_users` | `admin:read` | Admin do client | Lista usuários com grants no client (paginado via `numItems?`, `cursor?`). |
+| `grants_grant` | `admin:write` | Admin do client | Concede um grant (`profile`, `scopes?`, `modifiers?`, `dimensions?`) a um usuário. |
+| `grants_revoke` | `admin:write` | Admin do tenant | Revoga um grant pelo ID (derruba refresh tokens se for o último). **Exige `confirm: true`.** |
+
+### Convites
+
+| Tool | Escopo | Autorização | Descrição |
+|---|---|---|---|
+| `invites_list_pending` | `admin:read` | Admin do client | Lista convites pendentes no prazo de um client (paginado). |
+| `invites_send` | `admin:write` | Admin do client | Cria e envia convite por e-mail; retorna `{ inviteId, token, emailSent }`. |
+| `invites_revoke` | `admin:write` | Admin do tenant | Revoga um convite pendente pelo ID. **Exige `confirm: true`.** |
+
+### Acessos Pendentes
+
+| Tool | Escopo | Autorização | Descrição |
+|---|---|---|---|
+| `access_list_pending` | `admin:read` | Admin do client | Lista solicitações de acesso pendentes num client (paginado). |
+| `access_approve` | `admin:write` | Admin do tenant | Aprova uma solicitação de acesso concedendo o grant informado. |
+| `access_reject` | `admin:write` | Admin do tenant | Recusa uma solicitação de acesso pendente (`reason?`). **Exige `confirm: true`.** |
+
+### Audit Log e Retenção
+
+| Tool | Escopo | Autorização | Descrição |
+|---|---|---|---|
+| `audit_search` | `admin:read` | Admin do tenant | Busca entradas no audit log do tenant com filtros (`action?`, `actor?`, `clientId?`, `from?`, `to?`, paginado). |
+| `audit_get_retention_days` | `admin:read` | Super admin | Consulta a retenção global do audit log em dias. |
+| `audit_set_retention_days` | `admin:write` | Super admin | Define a retenção global do audit log em dias (`days >= 1`). |
+
+### Chaves de Assinatura
+
+| Tool | Escopo | Autorização | Descrição |
+|---|---|---|---|
+| `keys_list` | `admin:read` | Super admin | Lista apenas os metadados das chaves JWT/JWKS (`kid`, `alg`, `status`, timestamps). |
