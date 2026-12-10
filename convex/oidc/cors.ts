@@ -21,7 +21,10 @@ export function resolveClientWebOrigins(client: {
   return allowed;
 }
 
-export function isOriginAllowed(origin: string | null, allowedOrigins: ReadonlySet<string>): boolean {
+export function isOriginAllowed(
+  origin: string | null,
+  allowedOrigins: ReadonlySet<string>,
+): boolean {
   return Boolean(origin && allowedOrigins.has(origin));
 }
 
