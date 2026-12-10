@@ -338,3 +338,55 @@ describe("entities.remove", () => {
     expect(sul).toBeTruthy();
   });
 });
+
+describe("entities.listAll", () => {
+  test("lista todas as entidades do tenant de todos os tipos, sem vazar outros tenants", async () => {
+    const { t, tenantId } = await setup();
+    const other = await t.mutation(internal.tenants.create, {
+      actor: system,
+      slug: "outro",
+      name: "Outro",
+    });
+    await t.mutation(internal.entities.createType, {
+      actor: system,
+      tenantId,
+      key: "empresa",
+      name: "Empresa",
+    });
+    await t.mutation(internal.entities.createType, {
+      actor: system,
+      tenantId,
+      key: "area",
+      name: "Área",
+    });
+    await t.mutation(internal.entities.createType, {
+      actor: system,
+      tenantId: other,
+      key: "empresa",
+      name: "Empresa",
+    });
+
+    const emp = await t.mutation(internal.entities.create, {
+      actor: system,
+      tenantId,
+      type: "empresa",
+      name: "InBot",
+    });
+    const area = await t.mutation(internal.entities.create, {
+      actor: system,
+      tenantId,
+      type: "area",
+      name: "UX",
+      parentId: emp,
+    });
+    await t.mutation(internal.entities.create, {
+      actor: system,
+      tenantId: other,
+      type: "empresa",
+      name: "Alheia",
+    });
+
+    const all = await t.query(internal.entities.listAll, { tenantId });
+    expect(new Set(all.map((e) => e._id))).toEqual(new Set([emp, area]));
+  });
+});

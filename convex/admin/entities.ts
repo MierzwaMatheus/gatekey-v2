@@ -35,6 +35,14 @@ export const listByType = query({
   },
 });
 
+export const listAll = query({
+  args: { tenantId: v.id("tenants") },
+  handler: async (ctx, { tenantId }): Promise<Doc<"entities">[]> => {
+    await requireTenantAdmin(ctx, tenantId);
+    return await ctx.runQuery(internal.entities.listAll, { tenantId });
+  },
+});
+
 export const create = mutation({
   args: {
     tenantId: v.id("tenants"),
@@ -46,6 +54,37 @@ export const create = mutation({
   handler: async (ctx, args): Promise<Id<"entities">> => {
     const { userId } = await requireTenantAdmin(ctx, args.tenantId);
     return await ctx.runMutation(internal.entities.create, {
+      actor: userActor(userId),
+      ...args,
+    });
+  },
+});
+
+export const update = mutation({
+  args: {
+    tenantId: v.id("tenants"),
+    entityId: v.id("entities"),
+    name: v.optional(v.string()),
+    parentId: v.optional(v.union(v.id("entities"), v.null())),
+    externalId: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, args): Promise<Id<"entities">> => {
+    const { userId } = await requireTenantAdmin(ctx, args.tenantId);
+    return await ctx.runMutation(internal.entities.update, {
+      actor: userActor(userId),
+      ...args,
+    });
+  },
+});
+
+export const remove = mutation({
+  args: {
+    tenantId: v.id("tenants"),
+    entityId: v.id("entities"),
+  },
+  handler: async (ctx, args): Promise<Id<"entities">> => {
+    const { userId } = await requireTenantAdmin(ctx, args.tenantId);
+    return await ctx.runMutation(internal.entities.remove, {
       actor: userActor(userId),
       ...args,
     });
