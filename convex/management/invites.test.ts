@@ -127,9 +127,9 @@ describe("Management API: POST /invites", () => {
     expect((await call("POST", "/invites", { email: "a@b.com" })).json.error).toBe(
       "invalid_request",
     );
-    expect((await call("POST", "/invites", { email: "sem-arroba", profile: "gerente" })).status).toBe(
-      400,
-    );
+    expect(
+      (await call("POST", "/invites", { email: "sem-arroba", profile: "gerente" })).status,
+    ).toBe(400);
     expect(
       (await call("POST", "/invites", { email: "x@y.com", profile: "gerente", scopes: "a" }))
         .status,
