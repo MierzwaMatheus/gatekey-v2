@@ -1,5 +1,6 @@
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { recordAudit } from "./audit";
 import { fail } from "./lib/errors";
@@ -117,4 +118,153 @@ export const listByType = internalQuery({
       .query("entities")
       .withIndex("by_tenant_type", (q) => q.eq("tenantId", tenantId).eq("type", type))
       .take(1000),
+});
+
+/** Entidade do tenant, ou `null` se não existe ou é de outro tenant. */
+export const get = internalQuery({
+  args: { tenantId: v.id("tenants"), entityId: v.id("entities") },
+  handler: async (ctx, { tenantId, entityId }) => {
+    const entity = await ctx.db.get("entities", entityId);
+    return entity && entity.tenantId === tenantId ? entity : null;
+  },
+});
+
+/** Entidades do tenant paginadas por cursor, com filtro opcional de tipo. */
+export const listPage = internalQuery({
+  args: {
+    tenantId: v.id("tenants"),
+    type: v.optional(v.string()),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (ctx, { tenantId, type, paginationOpts }) =>
+    await ctx.db
+      .query("entities")
+      .withIndex("by_tenant_type", (q) =>
+        type === undefined
+          ? q.eq("tenantId", tenantId)
+          : q.eq("tenantId", tenantId).eq("type", type),
+      )
+      .paginate(paginationOpts),
+});
+
+async function requireTenantEntity(
+  ctx: QueryCtx,
+  tenantId: Id<"tenants">,
+  entityId: Id<"entities">,
+) {
+  const entity = await ctx.db.get("entities", entityId);
+  if (!entity || entity.tenantId !== tenantId) fail("NOT_FOUND", "Entidade não existe.");
+  return entity;
+}
+
+/** Edita nome, pai e externalId (`null` limpa). O tipo não muda. */
+export const update = internalMutation({
+  args: {
+    actor,
+    tenantId: v.id("tenants"),
+    entityId: v.id("entities"),
+    name: v.optional(v.string()),
+    parentId: v.optional(v.union(v.id("entities"), v.null())),
+    externalId: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, args) => {
+    const entity = await requireTenantEntity(ctx, args.tenantId, args.entityId);
+    const patch: Partial<Doc<"entities">> = {};
+    const changed: string[] = [];
+
+    if (args.name !== undefined && args.name !== entity.name) {
+      patch.name = args.name;
+      changed.push("name");
+    }
+    if (args.parentId !== undefined && (args.parentId ?? undefined) !== entity.parentId) {
+      if (args.parentId !== null) {
+        const parent = await ctx.db.get("entities", args.parentId);
+        if (!parent || parent.tenantId !== args.tenantId) {
+          fail("INVALID_PARENT", "A entidade pai não existe neste tenant.");
+        }
+        // O novo pai não pode ser a própria entidade nem um descendente dela (ciclo).
+        if (await isSelfOrDescendant(ctx, args.parentId, entity._id)) {
+          fail("INVALID_PARENT", "A entidade pai não pode ser ela mesma nem um descendente.");
+        }
+      }
+      patch.parentId = args.parentId ?? undefined;
+      changed.push("parentId");
+    }
+    if (args.externalId !== undefined && (args.externalId ?? undefined) !== entity.externalId) {
+      if (args.externalId !== null) {
+        const dup = await ctx.db
+          .query("entities")
+          .withIndex("by_tenant_type_externalId", (q) =>
+            q
+              .eq("tenantId", args.tenantId)
+              .eq("type", entity.type)
+              .eq("externalId", args.externalId as string),
+          )
+          .first();
+        if (dup && dup._id !== entity._id) {
+          fail("EXTERNAL_ID_TAKEN", `externalId "${args.externalId}" já existe.`);
+        }
+      }
+      patch.externalId = args.externalId ?? undefined;
+      changed.push("externalId");
+    }
+
+    if (changed.length > 0) await ctx.db.patch("entities", entity._id, patch);
+    await recordAudit(ctx, {
+      actor: args.actor,
+      action: "entity.updated",
+      target: { type: "entity", id: entity._id },
+      tenantId: args.tenantId,
+      details: { changed },
+    });
+    return entity._id;
+  },
+});
+
+/** Alguma dimensão de grant ou de convite pendente do tenant aponta para a entidade? */
+async function isEntityInUse(ctx: QueryCtx, tenantId: Id<"tenants">, entityId: Id<"entities">) {
+  const clients = await ctx.db
+    .query("clients")
+    .withIndex("by_tenant", (q) => q.eq("tenantId", tenantId))
+    .collect();
+  for (const client of clients) {
+    for await (const g of ctx.db
+      .query("grants")
+      .withIndex("by_client_user", (q) => q.eq("clientId", client._id))) {
+      if (g.dimensions.some((d) => d.entityId === entityId)) return true;
+    }
+    for await (const i of ctx.db
+      .query("invites")
+      .withIndex("by_client_status_expiresAt", (q) =>
+        q.eq("clientId", client._id).eq("status", "pending"),
+      )) {
+      if (i.dimensions.some((d) => d.entityId === entityId)) return true;
+    }
+  }
+  return false;
+}
+
+/** Apaga a entidade. Recusa se tem filhos ou se algum grant/convite pendente depende dela. */
+export const remove = internalMutation({
+  args: { actor, tenantId: v.id("tenants"), entityId: v.id("entities") },
+  handler: async (ctx, args) => {
+    const entity = await requireTenantEntity(ctx, args.tenantId, args.entityId);
+    const child = await ctx.db
+      .query("entities")
+      .withIndex("by_parent", (q) => q.eq("parentId", entity._id))
+      .first();
+    if (child) fail("ENTITY_HAS_CHILDREN", "A entidade tem filhas; apague ou mova-as antes.");
+    if (await isEntityInUse(ctx, args.tenantId, entity._id)) {
+      fail("ENTITY_IN_USE", "Há grants ou convites pendentes que usam esta entidade.");
+    }
+    await ctx.db.delete("entities", entity._id);
+    await recordAudit(ctx, {
+      actor: args.actor,
+      action: "entity.deleted",
+      target: { type: "entity", id: entity._id },
+      tenantId: args.tenantId,
+      details: { type: entity.type, name: entity.name },
+    });
+    return entity._id;
+  },
 });

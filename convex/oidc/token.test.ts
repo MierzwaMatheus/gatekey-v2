@@ -338,6 +338,7 @@ describe("OIDC /token endpoint", () => {
       type: "confidential",
       secret: "correct-secret-xyz",
       redirectUris: ["https://svc.mmlo.app/cb"],
+      managementScopes: ["entities:write", "notifications:write"],
     });
 
     const bad = await postToken(harness, "mmlo", {
@@ -373,6 +374,30 @@ describe("OIDC /token endpoint", () => {
     expect(payload.sub).toBe(clientId);
     expect(payload.tenant).toBe("mmlo");
     expect(payload.scope).toBe("entities:write notifications:write");
+  });
+
+  test("client_credentials só leva no token os escopos de gestão que o client pode", async () => {
+    const harness = createOidcTest();
+    const { clientId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      type: "confidential",
+      secret: "s3cret-s3cret-s3cret",
+      redirectUris: ["https://svc.mmlo.app/cb"],
+      managementScopes: ["entities:read", "grants:read"],
+    });
+    const ask = async (scope?: string) => {
+      const res = await postToken(harness, "mmlo", {
+        grant_type: "client_credentials",
+        client_id: clientId,
+        client_secret: "s3cret-s3cret-s3cret",
+        ...(scope === undefined ? {} : { scope }),
+      });
+      expect(res.status).toBe(200);
+      return (await res.json()).scope as string;
+    };
+    expect(await ask("entities:read grants:write clients:write openid")).toBe("entities:read");
+    expect(await ask()).toBe("entities:read grants:read");
+    expect(await ask("invites:write")).toBe("");
   });
 
   test("enforces configurable per-client refresh idle and max lifetimes", async () => {

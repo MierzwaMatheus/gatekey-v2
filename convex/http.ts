@@ -8,7 +8,7 @@ const oidcHandler = httpAction(async (ctx, request) => {
   return await dispatchOidcRequest(ctx, request);
 });
 
-for (const method of ["GET", "POST", "OPTIONS"] as const) {
+for (const method of ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"] as const) {
   http.route({
     pathPrefix: "/t/",
     method,

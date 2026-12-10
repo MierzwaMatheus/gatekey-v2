@@ -22,6 +22,8 @@ export const RATE_LIMITS = {
   "invite.accept.ip": { limit: 10, windowMs: HOUR },
   // Desafio de MFA (TOTP ou backup code): chave = userId / IP.
   "mfa_challenge.user": { limit: 10, windowMs: 15 * MIN },
+  // Management API (T12): chave = clientId do token.
+  "management_api.client": { limit: 300, windowMs: MIN },
   "mfa_challenge.ip": { limit: 30, windowMs: 15 * MIN },
 } as const satisfies Record<string, RateLimitConfig>;
 

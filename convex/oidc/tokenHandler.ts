@@ -2,6 +2,7 @@ import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
 import { signJwt } from "../keyring/actions";
 import { verifyClientSecret } from "../lib/clientSecret";
+import { resolveTokenScopes } from "../lib/managementScopes";
 import { RateLimitError, enforceRateLimit } from "../rateLimit";
 import { buildAccessClaims } from "./claims";
 import { tenantIssuer } from "./config";
@@ -372,7 +373,11 @@ export async function handleToken(
       );
     }
 
-    const requestedScope = parseScopes(form.get("scope") ?? "").join(" ");
+    // Só escopos da Management API que o client tem permissão de pedir (`managementScopes`).
+    const requestedScope = resolveTokenScopes(
+      client.managementScopes,
+      parseScopes(form.get("scope") ?? ""),
+    ).join(" ");
     const accessSigned = await signJwt(ctx, {
       issuer,
       audience: client.clientId,

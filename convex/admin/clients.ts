@@ -41,6 +41,7 @@ export const create = action({
     userPrefsMode: v.optional(userPrefsMode),
     session: v.optional(clientSessionConfig),
     mappers: v.optional(v.array(mapper)),
+    managementScopes: v.optional(v.array(v.string())),
     branding: v.optional(branding),
   },
   handler: async (
@@ -77,6 +78,7 @@ export const update = mutation({
     userPrefsMode: v.optional(userPrefsMode),
     session: v.optional(clientSessionConfig),
     mappers: v.optional(v.array(mapper)),
+    managementScopes: v.optional(v.array(v.string())),
     branding: v.optional(branding),
     disabled: v.optional(v.boolean()),
   },

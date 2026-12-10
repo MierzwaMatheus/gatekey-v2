@@ -1,6 +1,7 @@
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
 import { buildDiscoveryDocument, getSpaBaseUrl } from "./config";
+import { handleManagementRequest } from "../management/router";
 import { buildStrictCorsHeaders } from "./cors";
 import { matchRedirectUri } from "./redirect";
 import { parseScopes } from "./store";
@@ -292,6 +293,12 @@ export async function dispatchOidcRequest(ctx: ActionCtx, request: Request): Pro
 
   const { slug, subpath } = parsed;
   const method = request.method.toUpperCase();
+
+  // Management API (T12): /t/<slug>/api/v1/... (server-to-server, sem CORS).
+  if (subpath === "api/v1" || subpath.startsWith("api/v1/")) {
+    if (method === "OPTIONS") return new Response(null, { status: 204 });
+    return await handleManagementRequest(ctx, slug, request, subpath.slice("api/v1/".length));
+  }
 
   if (method === "OPTIONS") {
     if (
