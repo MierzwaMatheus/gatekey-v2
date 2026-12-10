@@ -110,3 +110,30 @@ describe("entrada silenciosa (prompt=none) ao abrir o app sem refresh token", ()
     client.dispose();
   });
 });
+
+describe("renovação recusada pelo GateKey", () => {
+  it("vira 'sessão expirou', não 'login expirou antes de terminar'", async () => {
+    const client = new GateKeyClient({
+      issuer: ISSUER,
+      clientId: CLIENT_ID,
+      redirectUri: REDIRECT_URI,
+      silentSignIn: false,
+      refreshStorage: { get: () => "rt_old", set: () => {}, clear: () => {} },
+      fetch: vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: "invalid_grant", error_description: "revoked" }), {
+            status: 400,
+            headers: { "Content-Type": "application/json" },
+          }),
+      ),
+      onNavigate: () => {},
+    });
+
+    await client.refresh();
+
+    const error = client.getSnapshot().error as { code?: string; message: string } | null;
+    expect(error?.code).toBe("refresh_failed");
+    expect(error?.message).toBe("Sua sessão expirou. Entre de novo.");
+    client.dispose();
+  });
+});
