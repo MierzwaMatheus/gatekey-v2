@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatAuthError } from "./authErrors";
 import {
   clearPendingAuthRequest,
+  createHandoffBrowserBinding,
   describeScopes,
   readPendingAuthRequest,
   savePendingAuthRequest,
@@ -53,5 +54,17 @@ describe("oidcFlow", () => {
     expect(inputs).toHaveLength(1);
     expect(inputs[0]?.name).toBe("handoffCode");
     expect(inputs[0]?.value).toBe("handoff-code-1");
+  });
+
+  it("gera browserBinding aleatório e grava cookie de vínculo do navegador", () => {
+    const cookieSetter = vi.spyOn(document, "cookie", "set");
+    const binding = createHandoffBrowserBinding();
+
+    expect(binding.length).toBeGreaterThanOrEqual(32);
+    expect(cookieSetter).toHaveBeenCalledTimes(1);
+    const assigned = String(cookieSetter.mock.calls[0]?.[0] ?? "");
+    expect(assigned).toContain(`=${encodeURIComponent(binding)}`);
+    expect(assigned).toContain("Path=/");
+    expect(assigned).toContain("SameSite=Lax");
   });
 });
