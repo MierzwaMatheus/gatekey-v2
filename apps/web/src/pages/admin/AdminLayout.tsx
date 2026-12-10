@@ -1,5 +1,6 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import {
+  AuthShell,
   Button,
   Sidebar,
   Toast,
@@ -25,7 +26,7 @@ import {
   Users,
 } from "lucide-react";
 import { useState } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router";
+import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { useConvexAuth, useQuery } from "convex/react";
 import { ProtectedRoute } from "../../components/ProtectedRoute";
 import { api, type Id } from "../../lib/convexApi";
@@ -147,6 +148,30 @@ export function AdminLayout() {
     setSelectedClientId,
     notify: (title, description) => setToast({ title, description }),
   };
+
+  // O painel é só de super admin ou de quem administra algum tenant. O servidor já recusa
+  // tudo para os outros; aqui a tela também não finge que a conta tem papel.
+  const hasNoAdminRole =
+    me !== undefined && tenants !== undefined && !me.isSuperAdmin && tenants.length === 0;
+  if (hasNoAdminRole) {
+    return (
+      <ProtectedRoute>
+        <AuthShell title="Sem acesso ao painel" subtitle="Esta conta não administra nenhum tenant.">
+          <div className="grid gap-3">
+            <Link
+              to="/conta"
+              className="inline-flex h-10 items-center justify-center rounded-md bg-[var(--gk-brand-color,#b670f8)] px-4 text-sm font-medium text-black"
+            >
+              Minha conta
+            </Link>
+            <Button variant="outline" onClick={() => void signOut()}>
+              Sair
+            </Button>
+          </div>
+        </AuthShell>
+      </ProtectedRoute>
+    );
+  }
 
   return (
     <ProtectedRoute>
