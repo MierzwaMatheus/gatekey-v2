@@ -11,6 +11,9 @@
 import type * as access from "../access.js";
 import type * as accessSchema from "../accessSchema.js";
 import type * as audit from "../audit.js";
+import type * as auth from "../auth.js";
+import type * as authPasskey from "../authPasskey.js";
+import type * as authSession from "../authSession.js";
 import type * as clientAccess from "../clientAccess.js";
 import type * as clients from "../clients.js";
 import type * as crons from "../crons.js";
@@ -23,6 +26,7 @@ import type * as keyring_crypto from "../keyring/crypto.js";
 import type * as keyring_policy from "../keyring/policy.js";
 import type * as keyring_store from "../keyring/store.js";
 import type * as lib_accessSchemaRules from "../lib/accessSchemaRules.js";
+import type * as lib_auditRetention from "../lib/auditRetention.js";
 import type * as lib_clientIds from "../lib/clientIds.js";
 import type * as lib_clientSecret from "../lib/clientSecret.js";
 import type * as lib_emails from "../lib/emails.js";
@@ -31,18 +35,22 @@ import type * as lib_inviteMailer from "../lib/inviteMailer.js";
 import type * as lib_inviteTokens from "../lib/inviteTokens.js";
 import type * as lib_keys from "../lib/keys.js";
 import type * as lib_mappers from "../lib/mappers.js";
+import type * as lib_rateLimitConfig from "../lib/rateLimitConfig.js";
 import type * as lib_redirectUris from "../lib/redirectUris.js";
 import type * as lib_session from "../lib/session.js";
 import type * as lib_validators from "../lib/validators.js";
+import type * as rateLimit from "../rateLimit.js";
 import type * as schema_access from "../schema/access.js";
 import type * as schema_audit from "../schema/audit.js";
+import type * as schema_auth from "../schema/auth.js";
 import type * as schema_clients from "../schema/clients.js";
 import type * as schema_keys from "../schema/keys.js";
+import type * as schema_rateLimit from "../schema/rateLimit.js";
 import type * as schema_tenants from "../schema/tenants.js";
 import type * as schema_userProfiles from "../schema/userProfiles.js";
-import type * as schema_usersPlaceholder from "../schema/usersPlaceholder.js";
 import type * as tenants from "../tenants.js";
 import type * as userProfiles from "../userProfiles.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -54,6 +62,9 @@ declare const fullApi: ApiFromModules<{
   access: typeof access;
   accessSchema: typeof accessSchema;
   audit: typeof audit;
+  auth: typeof auth;
+  authPasskey: typeof authPasskey;
+  authSession: typeof authSession;
   clientAccess: typeof clientAccess;
   clients: typeof clients;
   crons: typeof crons;
@@ -66,6 +77,7 @@ declare const fullApi: ApiFromModules<{
   "keyring/policy": typeof keyring_policy;
   "keyring/store": typeof keyring_store;
   "lib/accessSchemaRules": typeof lib_accessSchemaRules;
+  "lib/auditRetention": typeof lib_auditRetention;
   "lib/clientIds": typeof lib_clientIds;
   "lib/clientSecret": typeof lib_clientSecret;
   "lib/emails": typeof lib_emails;
@@ -74,18 +86,22 @@ declare const fullApi: ApiFromModules<{
   "lib/inviteTokens": typeof lib_inviteTokens;
   "lib/keys": typeof lib_keys;
   "lib/mappers": typeof lib_mappers;
+  "lib/rateLimitConfig": typeof lib_rateLimitConfig;
   "lib/redirectUris": typeof lib_redirectUris;
   "lib/session": typeof lib_session;
   "lib/validators": typeof lib_validators;
+  rateLimit: typeof rateLimit;
   "schema/access": typeof schema_access;
   "schema/audit": typeof schema_audit;
+  "schema/auth": typeof schema_auth;
   "schema/clients": typeof schema_clients;
   "schema/keys": typeof schema_keys;
+  "schema/rateLimit": typeof schema_rateLimit;
   "schema/tenants": typeof schema_tenants;
   "schema/userProfiles": typeof schema_userProfiles;
-  "schema/usersPlaceholder": typeof schema_usersPlaceholder;
   tenants: typeof tenants;
   userProfiles: typeof userProfiles;
+  users: typeof users;
 }>;
 
 /**
@@ -114,4 +130,10 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
+  authPassword: import("@convex-dev/auth/components/password/_generated/component.js").ComponentApi<"authPassword">;
+  authEmail: import("@convex-dev/auth/components/email/_generated/component.js").ComponentApi<"authEmail">;
+  authPasskey: import("@convex-dev/auth/components/passkey/_generated/component.js").ComponentApi<"authPasskey">;
+  resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
+};

@@ -1,0 +1,46 @@
+import { defineTable } from "convex/server";
+import { v } from "convex/values";
+
+export const vAuthMethod = v.union(v.literal("emailPassword"), v.literal("emailPasskey"));
+
+export const vMfaStatus = v.union(
+  v.literal("pending"),
+  v.literal("verified"),
+  v.literal("not_required"),
+);
+
+/**
+ * Tabelas de identidade global e estado de sessão (T4).
+ *
+ * Credenciais sensíveis (senhas, e-mails verificados, desafios, passkeys e
+ * refresh tokens) vivem isoladas nos componentes do Convex Auth v2
+ * (`auth`, `authPassword`, `authEmail`, `authPasskey`).
+ *
+ * `authSessionStates` estende cada sessão do Convex Auth com o método de
+ * autenticação e o estado de MFA (`pending` | `verified` | `not_required`),
+ * servindo como ponto de extensão para o T6 (MFA TOTP).
+ */
+export const authTables = {
+  users: defineTable({
+    createdAt: v.number(),
+    lastSignInAt: v.optional(v.number()),
+    lastSignInMethod: v.optional(vAuthMethod),
+    /**
+     * Gancho de extensão para política de MFA (T6).
+     * Quando `true`, logins por senha iniciam em `mfaStatus: "pending"`.
+     * Logins por passkey sempre dispensam MFA (`not_required`).
+     */
+    mfaRequired: v.optional(v.boolean()),
+  }),
+
+  authSessionStates: defineTable({
+    sessionId: v.string(),
+    userId: v.id("users"),
+    authMethod: vAuthMethod,
+    mfaStatus: vMfaStatus,
+    mfaVerifiedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_sessionId", ["sessionId"])
+    .index("by_userId", ["userId"]),
+};

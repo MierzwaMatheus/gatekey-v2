@@ -1,16 +1,35 @@
-import { defineConfig } from "vitest/config";
+import { readFileSync } from "node:fs";
+import { defineConfig, type Plugin } from "vitest/config";
+
+function convexWasmModulePlugin(): Plugin {
+  return {
+    name: "convex-wasm-module",
+    enforce: "pre",
+    load(id) {
+      if (!id.endsWith(".wasm")) return null;
+      const base64 = readFileSync(id).toString("base64");
+      return `
+        const bin = atob(${JSON.stringify(base64)});
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        export default new WebAssembly.Module(bytes);
+      `;
+    },
+  };
+}
 
 export default defineConfig({
   test: {
     projects: [
       {
+        plugins: [convexWasmModulePlugin()],
         test: {
           name: "convex",
           environment: "edge-runtime",
           include: ["convex/**/*.test.ts"],
           server: {
             deps: {
-              inline: ["convex-test"],
+              inline: ["convex-test", "password-hash-wasm"],
             },
           },
         },
@@ -18,7 +37,7 @@ export default defineConfig({
       {
         test: {
           name: "packages",
-          environment: "node",
+          environment: "jsdom",
           include: ["packages/**/*.test.{ts,tsx}", "apps/**/*.test.{ts,tsx}"],
         },
       },

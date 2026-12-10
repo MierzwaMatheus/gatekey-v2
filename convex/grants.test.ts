@@ -46,7 +46,7 @@ async function setup() {
     redirectUris: ["https://vendas.test/cb"],
   });
   await t.mutation(internal.accessSchema.set, { actor: system, clientId, ...accessSchema });
-  const userId = await t.run((ctx) => ctx.db.insert("users", { email: "u@x.y" }));
+  const userId = await t.run((ctx) => ctx.db.insert("users", { createdAt: Date.now() }));
   return { t, tenantId, clientId, userId, sul, norte, lojaSul, lojaNorte };
 }
 
@@ -108,7 +108,7 @@ describe("grants.grant", () => {
       t.mutation(internal.grants.grant, { actor: system, clientId, userId, profile: "admin" }),
     ).rejects.toThrow(/EXCLUSIVE_CONFLICT/);
 
-    const other = await t.run((ctx) => ctx.db.insert("users", {}));
+    const other = await t.run((ctx) => ctx.db.insert("users", { createdAt: Date.now() }));
     await t.mutation(internal.grants.grant, {
       actor: system,
       clientId,
@@ -263,7 +263,7 @@ describe("gv (versão dos grants)", () => {
     await t.mutation(internal.grants.revoke, { actor: system, grantId: g1 });
     expect(await t.query(internal.grants.getVersion, { userId, clientId })).toBe(2);
 
-    const other = await t.run((ctx) => ctx.db.insert("users", {}));
+    const other = await t.run((ctx) => ctx.db.insert("users", { createdAt: Date.now() }));
     expect(await t.query(internal.grants.getVersion, { userId: other, clientId })).toBe(0);
   });
 

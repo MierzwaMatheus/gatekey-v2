@@ -9,4 +9,15 @@ crons.daily("rotate signing keys", { hourUTC: 6 }, internal.keyring.actions.rota
 // Convites (T7): marca como vencidos os pendentes fora do prazo.
 crons.hourly("expire overdue invites", { minuteUTC: 15 }, internal.invites.expireOverdue, {});
 
+// Audit log (T8): apaga o que passou da retenção (padrão 365 dias), em lotes.
+crons.daily("purge expired audit log", { hourUTC: 5 }, internal.audit.purgeExpired, {});
+
+// Rate limit (T8): descarta contadores de janelas vencidas.
+crons.daily(
+  "purge expired rate limits",
+  { hourUTC: 5, minuteUTC: 30 },
+  internal.rateLimit.purgeExpired,
+  {},
+);
+
 export default crons;

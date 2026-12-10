@@ -14,7 +14,10 @@ export const auditTables = {
     at: v.number(),
     details: v.optional(v.any()),
   })
+    .index("by_at", ["at"])
     .index("by_tenant_at", ["tenantId", "at"])
     .index("by_client_at", ["clientId", "at"])
     .index("by_target_at", ["target.type", "target.id", "at"]),
+  /** Linha única com a política de retenção (global); sem linha vale o padrão. */
+  auditSettings: defineTable({ retentionDays: v.number() }),
 };
