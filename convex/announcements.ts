@@ -9,7 +9,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { recordAudit } from "./audit";
+import { recordAudit, withAuditOrigin } from "./audit";
 import { fail } from "./lib/errors";
 import { userMatchesAudience } from "./lib/notificationAudience";
 import { actor } from "./lib/validators";
@@ -70,8 +70,8 @@ async function withImageUrls(ctx: QueryCtx, doc: Doc<"announcements">) {
 }
 
 export const create = internalMutation({
-  args: { actor, clientId: v.id("clients"), ...fields },
-  handler: async (ctx, { actor, clientId, ...args }) => {
+  args: { actor, auditOrigin: v.optional(v.string()), clientId: v.id("clients"), ...fields },
+  handler: async (ctx, { actor, auditOrigin, clientId, ...args }) => {
     const client = await loadClient(ctx, clientId);
     const recipientCount = await validate(ctx, client, args);
     const announcementId = await ctx.db.insert("announcements", {
@@ -88,15 +88,18 @@ export const create = internalMutation({
       target: { type: "announcement", id: announcementId },
       tenantId: client.tenantId,
       clientId: client._id,
-      details: { title: args.title.trim(), audience: args.audience.kind, recipientCount },
+      details: withAuditOrigin(
+        { title: args.title.trim(), audience: args.audience.kind, recipientCount },
+        auditOrigin,
+      ),
     });
     return { announcementId, recipientCount };
   },
 });
 
 export const update = internalMutation({
-  args: { actor, announcementId: v.id("announcements"), ...fields },
-  handler: async (ctx, { actor, announcementId, ...args }) => {
+  args: { actor, auditOrigin: v.optional(v.string()), announcementId: v.id("announcements"), ...fields },
+  handler: async (ctx, { actor, auditOrigin, announcementId, ...args }) => {
     const existing = await ctx.db.get("announcements", announcementId);
     if (!existing) fail("NOT_FOUND", "Novidade não encontrada.");
     const client = await loadClient(ctx, existing.clientId);
@@ -117,15 +120,18 @@ export const update = internalMutation({
       target: { type: "announcement", id: announcementId },
       tenantId: client.tenantId,
       clientId: client._id,
-      details: { title: args.title.trim(), audience: args.audience.kind, recipientCount },
+      details: withAuditOrigin(
+        { title: args.title.trim(), audience: args.audience.kind, recipientCount },
+        auditOrigin,
+      ),
     });
     return { announcementId, recipientCount };
   },
 });
 
 export const remove = internalMutation({
-  args: { actor, announcementId: v.id("announcements") },
-  handler: async (ctx, { actor, announcementId }) => {
+  args: { actor, auditOrigin: v.optional(v.string()), announcementId: v.id("announcements") },
+  handler: async (ctx, { actor, auditOrigin, announcementId }) => {
     const existing = await ctx.db.get("announcements", announcementId);
     if (!existing) fail("NOT_FOUND", "Novidade não encontrada.");
     for (const id of existing.imageStorageIds) await ctx.storage.delete(id);
@@ -141,7 +147,7 @@ export const remove = internalMutation({
       target: { type: "announcement", id: announcementId },
       tenantId: existing.tenantId,
       clientId: existing.clientId,
-      details: { title: existing.title },
+      details: withAuditOrigin({ title: existing.title }, auditOrigin),
     });
   },
 });

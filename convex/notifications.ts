@@ -2,7 +2,7 @@ import { v, type Infer } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { getAccessSchema } from "./accessSchema";
-import { recordAudit } from "./audit";
+import { recordAudit, withAuditOrigin } from "./audit";
 import { fail } from "./lib/errors";
 import { userMatchesAudience } from "./lib/notificationAudience";
 import { actor } from "./lib/validators";
@@ -91,6 +91,7 @@ export async function assertAudience(
 export const create = internalMutation({
   args: {
     actor,
+    auditOrigin: v.optional(v.string()),
     clientId: v.id("clients"),
     title: v.string(),
     body: v.string(),
@@ -122,7 +123,10 @@ export const create = internalMutation({
       target: { type: "notification", id: notificationId },
       tenantId: client.tenantId,
       clientId: client._id,
-      details: { title: args.title.trim(), audience: audience.kind, recipientCount },
+      details: withAuditOrigin(
+        { title: args.title.trim(), audience: audience.kind, recipientCount },
+        args.auditOrigin,
+      ),
     });
     return { notificationId, recipientCount };
   },

@@ -7,6 +7,7 @@ import { SITE_URL } from "./auth";
 import { userActor } from "./admin/auth";
 import { generateClientSecret, hashClientSecret } from "./lib/clientSecret";
 import { grantInput } from "./lib/grantInput";
+import { notificationAudience } from "./schema/notifications";
 import {
   actor as actorValidator,
   branding,
@@ -27,6 +28,22 @@ function requireConfirm(confirm: boolean, actionLabel: string): void {
   }
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const announcementToolFields = {
+  title: v.string(),
+  description: v.string(),
+  link: v.optional(v.string()),
+  audience: notificationAudience,
+  expiresAt: v.optional(v.number()),
+  expiresInDays: v.optional(v.number()),
+};
+
+function resolveExpiresAt(expiresAt?: number, expiresInDays?: number): number {
+  if (expiresAt !== undefined) return expiresAt;
+  return Date.now() + (expiresInDays ?? 30) * DAY_MS;
+}
+
 function paginationOpts(numItems?: number, cursor?: string | null) {
   return {
     numItems: Math.min(Math.max(numItems ?? 50, 1), 200),
@@ -43,9 +60,9 @@ export const mcp: McpServer = new McpServer(components.mcp, {
   consentUrl: `${SITE_URL}/connect`,
   scopes: {
     "admin:read":
-      "Consultar tenants, clients, accessSchema, entidades, grants, convites, acessos pendentes, audit log e chaves de assinatura",
+      "Consultar tenants, clients, accessSchema, entidades, grants, convites, acessos pendentes, novidades, notificações, audit log e chaves de assinatura",
     "admin:write":
-      "Criar e alterar tenants, clients, accessSchema, entidades, grants, convites, acessos pendentes e retenção do audit log",
+      "Criar e alterar tenants, clients, accessSchema, entidades, grants, convites, acessos pendentes, novidades, notificações e retenção do audit log",
   },
   tools: {
     // ---- Tenants ------------------------------------------------------------
@@ -560,6 +577,103 @@ export const mcp: McpServer = new McpServer(components.mcp, {
       handler: async (ctx, _args, user) =>
         await ctx.runQuery(internal.mcpOps.keysList, {
           userId: user.userId as Id<"users">,
+        }),
+    }),
+
+    // ---- Novidades e notificações (T15) ------------------------------------
+    announcements_list: tool({
+      description:
+        "Lista as novidades (WhatsNew) de um client, inclusive as vencidas, mais novas primeiro, com as URLs das imagens.",
+      args: { clientId: v.id("clients") },
+      annotations: { readOnlyHint: true },
+      scope: "admin:read",
+      handler: async (ctx, args, user) =>
+        await ctx.runQuery(internal.mcpOps.announcementsList, {
+          userId: user.userId as Id<"users">,
+          clientId: args.clientId,
+        }),
+    }),
+
+    announcements_create: tool({
+      description:
+        'Publica uma novidade (WhatsNew) num client. Público: {"kind":"all"} (todos com grant), {"kind":"users","userIds":[...]} ou {"kind":"grants","profiles":[...],"scopes":[...]}. Prazo por expiresAt (epoch ms) ou expiresInDays (padrão 30). Sem imagens pelo MCP (use o painel). Grava no audit log.',
+      args: { clientId: v.id("clients"), ...announcementToolFields },
+      scope: "admin:write",
+      handler: async (ctx, args, user) => {
+        const { expiresAt, expiresInDays, ...rest } = args;
+        return await ctx.runMutation(internal.mcpOps.announcementsCreate, {
+          userId: user.userId as Id<"users">,
+          ...rest,
+          imageStorageIds: [],
+          expiresAt: resolveExpiresAt(expiresAt, expiresInDays),
+        });
+      },
+    }),
+
+    announcements_update: tool({
+      description:
+        "Substitui título, descrição, link, público e prazo de uma novidade (as imagens enviadas pelo painel são mantidas). Grava no audit log.",
+      args: { announcementId: v.id("announcements"), ...announcementToolFields },
+      scope: "admin:write",
+      handler: async (ctx, args, user) => {
+        const { expiresAt, expiresInDays, ...rest } = args;
+        const userId = user.userId as Id<"users">;
+        const current = (await ctx.runQuery(internal.mcpOps.announcementImages, {
+          userId,
+          announcementId: args.announcementId,
+        })) as Id<"_storage">[];
+        return await ctx.runMutation(internal.mcpOps.announcementsUpdate, {
+          userId,
+          ...rest,
+          imageStorageIds: current,
+          expiresAt: resolveExpiresAt(expiresAt, expiresInDays),
+        });
+      },
+    }),
+
+    announcements_remove: tool({
+      description:
+        "Apaga uma novidade, as imagens e o registro de quem já viu. Exige confirm: true.",
+      args: { announcementId: v.id("announcements"), confirm: v.boolean() },
+      annotations: { destructiveHint: true },
+      scope: "admin:write",
+      handler: async (ctx, args, user) => {
+        requireConfirm(args.confirm, "apagar a novidade");
+        await ctx.runMutation(internal.mcpOps.announcementsRemove, {
+          userId: user.userId as Id<"users">,
+          announcementId: args.announcementId,
+        });
+        return { deleted: true };
+      },
+    }),
+
+    notifications_list: tool({
+      description: "Lista as notificações enviadas por um client (painel, MCP ou Management API), mais novas primeiro.",
+      args: { clientId: v.id("clients"), limit: v.optional(v.number()) },
+      annotations: { readOnlyHint: true },
+      scope: "admin:read",
+      handler: async (ctx, args, user) =>
+        await ctx.runQuery(internal.mcpOps.notificationsList, {
+          userId: user.userId as Id<"users">,
+          ...args,
+        }),
+    }),
+
+    notifications_send: tool({
+      description:
+        'Envia uma notificação (sino) aos usuários com grant num client. Público: {"kind":"all"}, {"kind":"users","userIds":[...]} ou {"kind":"grants","profiles":[...],"scopes":[...]}. Link opcional https:// ou caminho /... Grava no audit log.',
+      args: {
+        clientId: v.id("clients"),
+        title: v.string(),
+        body: v.string(),
+        link: v.optional(v.string()),
+        audience: notificationAudience,
+      },
+      scope: "admin:write",
+      handler: async (ctx, args, user) =>
+        await ctx.runMutation(internal.mcpOps.notificationsSend, {
+          userId: user.userId as Id<"users">,
+          ...args,
         }),
     }),
   },
