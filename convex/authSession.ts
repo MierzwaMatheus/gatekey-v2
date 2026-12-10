@@ -220,21 +220,27 @@ export const markSessionMfaVerified = internalMutation({
     sessionId: v.string(),
   },
   returns: v.boolean(),
-  handler: async (ctx, { sessionId }) => {
-    const state = await ctx.db
-      .query("authSessionStates")
-      .withIndex("by_sessionId", (q) => q.eq("sessionId", sessionId))
-      .unique();
-    if (state === null) {
-      return false;
-    }
-    await ctx.db.patch("authSessionStates", state._id, {
-      mfaStatus: "verified",
-      mfaVerifiedAt: Date.now(),
-    });
-    return true;
-  },
+  handler: async (ctx, { sessionId }) => await markSessionVerified(ctx, sessionId),
 });
+
+/** Promove a sessão para `verified` na transação de quem chama. */
+export async function markSessionVerified(
+  ctx: Pick<MutationCtx, "db">,
+  sessionId: string,
+): Promise<boolean> {
+  const state = await ctx.db
+    .query("authSessionStates")
+    .withIndex("by_sessionId", (q) => q.eq("sessionId", sessionId))
+    .unique();
+  if (state === null) {
+    return false;
+  }
+  await ctx.db.patch("authSessionStates", state._id, {
+    mfaStatus: "verified",
+    mfaVerifiedAt: Date.now(),
+  });
+  return true;
+}
 
 /**
  * Atualiza a flag de exigência de MFA do usuário (ponto de extensão para T6).
