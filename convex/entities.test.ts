@@ -145,3 +145,196 @@ describe("entities.create", () => {
     expect(entries[0]).toMatchObject({ action: "entity.created", target: { type: "entity", id } });
   });
 });
+
+async function seedTree() {
+  const { t, tenantId } = await setup();
+  for (const key of ["regional", "loja"]) {
+    await t.mutation(internal.entities.createType, { actor: system, tenantId, key, name: key });
+  }
+  const sul = await t.mutation(internal.entities.create, {
+    actor: system,
+    tenantId,
+    type: "regional",
+    name: "Sul",
+  });
+  const loja = await t.mutation(internal.entities.create, {
+    actor: system,
+    tenantId,
+    type: "loja",
+    name: "Loja 1",
+    parentId: sul,
+    externalId: "L001",
+  });
+  return { t, tenantId, sul, loja };
+}
+
+describe("entities.get e listPage", () => {
+  test("get só devolve entidade do tenant pedido", async () => {
+    const { t, tenantId, loja } = await seedTree();
+    const other = await t.mutation(internal.tenants.create, {
+      actor: system,
+      slug: "outro",
+      name: "outro",
+    });
+    expect((await t.query(internal.entities.get, { tenantId, entityId: loja }))?.name).toBe(
+      "Loja 1",
+    );
+    expect(await t.query(internal.entities.get, { tenantId: other, entityId: loja })).toBeNull();
+  });
+
+  test("listPage pagina por cursor, com filtro opcional de tipo", async () => {
+    const { t, tenantId } = await seedTree();
+    const p1 = await t.query(internal.entities.listPage, {
+      tenantId,
+      paginationOpts: { numItems: 1, cursor: null },
+    });
+    expect(p1.page).toHaveLength(1);
+    expect(p1.isDone).toBe(false);
+    const p2 = await t.query(internal.entities.listPage, {
+      tenantId,
+      paginationOpts: { numItems: 5, cursor: p1.continueCursor },
+    });
+    expect(p2.page).toHaveLength(1);
+    const lojas = await t.query(internal.entities.listPage, {
+      tenantId,
+      type: "loja",
+      paginationOpts: { numItems: 5, cursor: null },
+    });
+    expect(lojas.page.map((e) => e.name)).toEqual(["Loja 1"]);
+  });
+});
+
+describe("entities.update", () => {
+  test("edita nome, externalId e pai, e grava no audit log", async () => {
+    const { t, tenantId, sul, loja } = await seedTree();
+    const norte = await t.mutation(internal.entities.create, {
+      actor: system,
+      tenantId,
+      type: "regional",
+      name: "Norte",
+    });
+    await t.mutation(internal.entities.update, {
+      actor: system,
+      tenantId,
+      entityId: loja,
+      name: "Loja Um",
+      externalId: "L-1",
+      parentId: norte,
+    });
+    const doc = await t.run((ctx) => ctx.db.get("entities", loja));
+    expect(doc).toMatchObject({ name: "Loja Um", externalId: "L-1", parentId: norte });
+    await t.mutation(internal.entities.update, {
+      actor: system,
+      tenantId,
+      entityId: loja,
+      parentId: null,
+      externalId: null,
+    });
+    const cleared = await t.run((ctx) => ctx.db.get("entities", loja));
+    expect(cleared?.parentId).toBeUndefined();
+    expect(cleared?.externalId).toBeUndefined();
+    const audit = await t.run((ctx) => ctx.db.query("auditLog").collect());
+    expect(audit.filter((a) => a.action === "entity.updated")).toHaveLength(2);
+    expect(sul).toBeTruthy();
+  });
+
+  test("recusa ciclo, pai de outro tenant, externalId repetido e entidade de outro tenant", async () => {
+    const { t, tenantId, sul, loja } = await seedTree();
+    await expect(
+      t.mutation(internal.entities.update, {
+        actor: system,
+        tenantId,
+        entityId: sul,
+        parentId: loja,
+      }),
+    ).rejects.toThrow(/INVALID_PARENT/);
+    await expect(
+      t.mutation(internal.entities.update, {
+        actor: system,
+        tenantId,
+        entityId: sul,
+        parentId: sul,
+      }),
+    ).rejects.toThrow(/INVALID_PARENT/);
+    const other = await t.mutation(internal.tenants.create, {
+      actor: system,
+      slug: "outro",
+      name: "outro",
+    });
+    await expect(
+      t.mutation(internal.entities.update, {
+        actor: system,
+        tenantId: other,
+        entityId: loja,
+        name: "x",
+      }),
+    ).rejects.toThrow(/NOT_FOUND/);
+    const dup = await t.mutation(internal.entities.create, {
+      actor: system,
+      tenantId,
+      type: "loja",
+      name: "Loja 2",
+      externalId: "L002",
+    });
+    await expect(
+      t.mutation(internal.entities.update, {
+        actor: system,
+        tenantId,
+        entityId: dup,
+        externalId: "L001",
+      }),
+    ).rejects.toThrow(/EXTERNAL_ID_TAKEN/);
+  });
+});
+
+describe("entities.remove", () => {
+  test("apaga entidade sem filhos nem uso e grava no audit log", async () => {
+    const { t, tenantId, loja } = await seedTree();
+    await t.mutation(internal.entities.remove, { actor: system, tenantId, entityId: loja });
+    expect(await t.run((ctx) => ctx.db.get("entities", loja))).toBeNull();
+    const audit = await t.run((ctx) => ctx.db.query("auditLog").collect());
+    expect(audit.some((a) => a.action === "entity.deleted")).toBe(true);
+  });
+
+  test("recusa apagar entidade com filhos", async () => {
+    const { t, tenantId, sul } = await seedTree();
+    await expect(
+      t.mutation(internal.entities.remove, { actor: system, tenantId, entityId: sul }),
+    ).rejects.toThrow(/ENTITY_HAS_CHILDREN/);
+  });
+
+  test("recusa apagar entidade usada em grant ou convite pendente", async () => {
+    const { t, tenantId, sul, loja } = await seedTree();
+    const clientDocId = await t.mutation(internal.clients.create, {
+      actor: system,
+      tenantId,
+      name: "app",
+      type: "public",
+      redirectUris: ["https://app.mmlo.app/cb"],
+    });
+    await t.mutation(internal.accessSchema.set, {
+      actor: system,
+      clientId: clientDocId,
+      profiles: [{ key: "gerente", dimensions: ["loja"] }],
+      scopes: [],
+      modifiers: [],
+      dimensions: [{ key: "loja", entityType: "loja" }],
+    });
+    await t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", {});
+      await ctx.db.insert("grants", {
+        tenantId,
+        clientId: clientDocId,
+        userId,
+        profile: "gerente",
+        scopes: [],
+        modifiers: [],
+        dimensions: [{ dimension: "loja", entityId: loja }],
+      });
+    });
+    await expect(
+      t.mutation(internal.entities.remove, { actor: system, tenantId, entityId: loja }),
+    ).rejects.toThrow(/ENTITY_IN_USE/);
+    expect(sul).toBeTruthy();
+  });
+});
