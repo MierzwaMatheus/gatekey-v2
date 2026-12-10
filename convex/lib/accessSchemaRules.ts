@@ -121,12 +121,6 @@ export function validateAccessSchema(s: AccessSchemaInput) {
           `Perfil "${p.key}": "${dk}" em multiple precisa estar nas dimensões.`,
         );
       }
-      if (s.dimensions.some((d) => d.dependsOn === dk && p.dimensions.includes(d.key))) {
-        fail(
-          "INVALID_MULTIPLE",
-          `Perfil "${p.key}": "${dk}" tem dimensão dependente e não pode ser múltipla.`,
-        );
-      }
     }
   }
   for (const p of s.profiles) {
