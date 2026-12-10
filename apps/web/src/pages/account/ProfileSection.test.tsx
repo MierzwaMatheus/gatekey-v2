@@ -85,9 +85,7 @@ describe("ProfileSection (/conta: nome, foto, tema e cor)", () => {
     render(<ProfileSection enabled />);
     const file = new File([new Uint8Array(2)], "a.png", { type: "image/png" });
     fireEvent.change(screen.getByLabelText("Trocar foto"), { target: { files: [file] } });
-    await waitFor(() =>
-      expect(calls("account/prefs:setPhoto")).toEqual([{ storageId: "st_9" }]),
-    );
+    await waitFor(() => expect(calls("account/prefs:setPhoto")).toEqual([{ storageId: "st_9" }]));
     fireEvent.click(screen.getByRole("button", { name: "Remover foto" }));
     await waitFor(() => expect(calls("account/prefs:removePhoto")).toHaveLength(1));
   });

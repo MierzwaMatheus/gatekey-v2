@@ -648,7 +648,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
     }),
 
     notifications_list: tool({
-      description: "Lista as notificações enviadas por um client (painel, MCP ou Management API), mais novas primeiro.",
+      description:
+        "Lista as notificações enviadas por um client (painel, MCP ou Management API), mais novas primeiro.",
       args: { clientId: v.id("clients"), limit: v.optional(v.number()) },
       annotations: { readOnlyHint: true },
       scope: "admin:read",

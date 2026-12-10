@@ -226,7 +226,10 @@ export async function setReadFor(
   }
 }
 
-export async function markAllReadFor(ctx: MutationCtx, reader: NotificationReader): Promise<number> {
+export async function markAllReadFor(
+  ctx: MutationCtx,
+  reader: NotificationReader,
+): Promise<number> {
   const [visible, read] = await Promise.all([visibleFor(ctx, reader), readIds(ctx, reader)]);
   const now = Date.now();
   let marked = 0;

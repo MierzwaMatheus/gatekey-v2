@@ -72,7 +72,9 @@ function AudienceFields({
 
       {value.kind === "grants" ? (
         <div className="grid gap-2 rounded border border-white/10 p-3">
-          <p className="text-xs text-gk-muted">Quem tiver qualquer um dos perfis ou escopos marcados.</p>
+          <p className="text-xs text-gk-muted">
+            Quem tiver qualquer um dos perfis ou escopos marcados.
+          </p>
           {[
             { title: "Perfis", keys: profiles, field: "profiles" as const },
             { title: "Escopos", keys: scopes, field: "scopes" as const },

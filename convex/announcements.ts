@@ -98,7 +98,12 @@ export const create = internalMutation({
 });
 
 export const update = internalMutation({
-  args: { actor, auditOrigin: v.optional(v.string()), announcementId: v.id("announcements"), ...fields },
+  args: {
+    actor,
+    auditOrigin: v.optional(v.string()),
+    announcementId: v.id("announcements"),
+    ...fields,
+  },
   handler: async (ctx, { actor, auditOrigin, announcementId, ...args }) => {
     const existing = await ctx.db.get("announcements", announcementId);
     if (!existing) fail("NOT_FOUND", "Novidade não encontrada.");

@@ -59,7 +59,9 @@ describe("userPrefsMode por client", () => {
   test("shared: o app lê e grava o global", async () => {
     const { harness, app, user, setMode } = await env();
     await setMode("shared");
-    const client = await harness.root.run(async (ctx) => (await ctx.db.get("clients", app.clientDocId))!);
+    const client = await harness.root.run(
+      async (ctx) => (await ctx.db.get("clients", app.clientDocId))!,
+    );
     await harness.root.run(async (ctx) => {
       await updatePrefs(ctx, user, client, { theme: "light" });
     });

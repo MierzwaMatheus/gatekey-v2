@@ -17,7 +17,8 @@ export const list = query({
 
 export const unreadCount = query({
   args: { token },
-  handler: async (ctx, args) => await unreadCountFor(ctx, await authenticateSdkToken(ctx, args.token)),
+  handler: async (ctx, args) =>
+    await unreadCountFor(ctx, await authenticateSdkToken(ctx, args.token)),
 });
 
 export const markRead = mutation({

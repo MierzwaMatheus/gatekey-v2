@@ -7,7 +7,12 @@ import { authenticateSdkToken } from "../lib/sdkAuth";
 import { getPrimaryEmail } from "../lib/userEmails";
 import { prefsTargetFor } from "../lib/userPrefsRules";
 import { themePreference } from "../schema/userPrefs";
-import { getEffectivePrefs, removePhoto as removePhotoRow, setPhoto as setPhotoRow, updatePrefs } from "../userPrefs";
+import {
+  getEffectivePrefs,
+  removePhoto as removePhotoRow,
+  setPhoto as setPhotoRow,
+  updatePrefs,
+} from "../userPrefs";
 
 const token = v.string();
 

@@ -51,7 +51,11 @@ describe("sdk.notifications: público por client e por grant", () => {
 
   test("por perfil, por escopo e por usuário", async () => {
     const { app, ana, beto, notify, tokenOf, list } = await env();
-    await notify(app.clientDocId, "gerentes", { kind: "grants", profiles: ["gerente"], scopes: [] });
+    await notify(app.clientDocId, "gerentes", {
+      kind: "grants",
+      profiles: ["gerente"],
+      scopes: [],
+    });
     await notify(app.clientDocId, "relatorios", {
       kind: "grants",
       profiles: [],
@@ -69,7 +73,11 @@ describe("sdk.notifications: público por client e por grant", () => {
 
   test("quem ganha grant depois também vê (público resolvido na leitura)", async () => {
     const { harness, app, notify, tokenOf, list } = await env();
-    await notify(app.clientDocId, "lojistas", { kind: "grants", profiles: ["gerente"], scopes: [] });
+    await notify(app.clientDocId, "lojistas", {
+      kind: "grants",
+      profiles: ["gerente"],
+      scopes: [],
+    });
     const caio = await mkUser(harness);
     await grantTo(harness, app.clientDocId, caio, "gerente");
     expect(titles(await list(await tokenOf(caio)))).toEqual(["lojistas"]);
@@ -106,7 +114,9 @@ describe("sdk.notifications: lida e não lida", () => {
     expect((await list(token)).unreadCount).toBe(0);
     // idempotente
     await harness.client.mutation(api.sdk.notifications.markAllRead, { token });
-    const reads = await harness.root.run(async (ctx) => await ctx.db.query("notificationReads").collect());
+    const reads = await harness.root.run(
+      async (ctx) => await ctx.db.query("notificationReads").collect(),
+    );
     expect(reads).toHaveLength(2);
   });
 

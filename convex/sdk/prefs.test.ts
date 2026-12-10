@@ -44,7 +44,12 @@ describe("sdk.prefs", () => {
       accentColor: "#22D3EE",
     });
     const inB = await harness.client.query(api.sdk.prefs.get, { token: tokenB });
-    expect(inB).toMatchObject({ mode: "shared", name: "Ana", theme: "dark", accentColor: "#22d3ee" });
+    expect(inB).toMatchObject({
+      mode: "shared",
+      name: "Ana",
+      theme: "dark",
+      accentColor: "#22d3ee",
+    });
   });
 
   test("own: cada app guarda o seu; o global segue igual", async () => {

@@ -6,7 +6,8 @@ import { authenticateSdkToken } from "../lib/sdkAuth";
 
 export const listUnread = query({
   args: { token: v.string() },
-  handler: async (ctx, args) => await listUnreadFor(ctx, await authenticateSdkToken(ctx, args.token)),
+  handler: async (ctx, args) =>
+    await listUnreadFor(ctx, await authenticateSdkToken(ctx, args.token)),
 });
 
 export const markRead = mutation({

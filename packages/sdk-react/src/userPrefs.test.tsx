@@ -26,7 +26,12 @@ function setup(token: string | null = "tok_1") {
   const gk = fakeGateKeyClient(token);
   const rt = new FakeRealtime();
   const wrap = (ui: ReactNode, applyPrefs = true) => (
-    <GateKeyProvider client={gk.client} issuer="https://auth.mmlo.app/t/mmlo" clientId="gk_app" redirectUri="https://app/cb">
+    <GateKeyProvider
+      client={gk.client}
+      issuer="https://auth.mmlo.app/t/mmlo"
+      clientId="gk_app"
+      redirectUri="https://app/cb"
+    >
       <GateKeyRealtimeProvider client={rt} applyPrefs={applyPrefs}>
         {ui}
       </GateKeyRealtimeProvider>
@@ -155,7 +160,14 @@ describe("UserMenu", () => {
 const notifs = (unread: number) => ({
   unreadCount: unread,
   items: [
-    { _id: "n1", title: "Manutenção", body: "Às 22h", createdAt: 1, isRead: false, link: "/avisos" },
+    {
+      _id: "n1",
+      title: "Manutenção",
+      body: "Às 22h",
+      createdAt: 1,
+      isRead: false,
+      link: "/avisos",
+    },
     { _id: "n2", title: "Bem-vinda", body: "Oi", createdAt: 0, isRead: true },
   ],
 });
@@ -165,7 +177,9 @@ describe("NotificationBell", () => {
     const { rt, wrap } = setup();
     rt.values.set(NOTIFS, notifs(3));
     render(wrap(<NotificationBell />));
-    expect(await screen.findByRole("button", { name: /notificações \(3 não lidas\)/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /notificações \(3 não lidas\)/i }),
+    ).toBeInTheDocument();
     act(() => rt.push(NOTIFS, { ...notifs(0), items: [] }));
     expect(await screen.findByRole("button", { name: /^notificações$/i })).toBeInTheDocument();
     expect(screen.queryByTestId("gk-badge")).not.toBeInTheDocument();
@@ -214,7 +228,14 @@ const news = [
     imageUrls: ["https://cdn/a1.png"],
     createdAt: 1,
   },
-  { _id: "a2", title: "Modo escuro", description: "Novo tema.", imageUrls: [], createdAt: 2, link: "https://app/novo" },
+  {
+    _id: "a2",
+    title: "Modo escuro",
+    description: "Novo tema.",
+    imageUrls: [],
+    createdAt: 2,
+    link: "https://app/novo",
+  },
 ];
 
 describe("WhatsNew", () => {
@@ -239,7 +260,10 @@ describe("WhatsNew", () => {
     expect(dialog).toHaveTextContent("1 de 2");
     fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
     await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("Modo escuro"));
-    expect(screen.getByRole("link", { name: /saiba mais/i })).toHaveAttribute("href", "https://app/novo");
+    expect(screen.getByRole("link", { name: /saiba mais/i })).toHaveAttribute(
+      "href",
+      "https://app/novo",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Entendi" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(rt.callsTo("sdk/announcements:markRead")).toEqual([

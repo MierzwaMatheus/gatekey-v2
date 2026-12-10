@@ -34,7 +34,8 @@ vi.mock("convex/react", () => ({
   useMutation: (ref: FunctionReference<"mutation">) => async (args: Record<string, unknown>) => {
     const name = getFunctionName(ref);
     calls.push({ name, args });
-    if (name === "admin/announcements:create") return { announcementId: "a_new", recipientCount: 2 };
+    if (name === "admin/announcements:create")
+      return { announcementId: "a_new", recipientCount: 2 };
     if (name === "admin/notifications:send") return { notificationId: "n_new", recipientCount: 1 };
     return undefined;
   },

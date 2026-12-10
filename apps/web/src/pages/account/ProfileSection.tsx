@@ -104,7 +104,11 @@ function ProfileForm({ prefs }: { prefs: Prefs }) {
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-gk-accent bg-gk-surface">
           {prefs.photoUrl ? (
-            <img src={prefs.photoUrl} alt={`Foto de ${label}`} className="h-full w-full object-cover" />
+            <img
+              src={prefs.photoUrl}
+              alt={`Foto de ${label}`}
+              className="h-full w-full object-cover"
+            />
           ) : (
             <span className="font-mono text-lg text-gk-muted">
               {(prefs.name ?? prefs.email ?? "?").slice(0, 1).toUpperCase()}

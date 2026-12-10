@@ -40,7 +40,12 @@ describe("prefsTargetFor (onde gravar conforme userPrefsMode)", () => {
 });
 
 describe("effectivePrefs", () => {
-  const global = { name: "Ana", photoStorageId: "s1", theme: "dark" as const, accentColor: "#111111" };
+  const global = {
+    name: "Ana",
+    photoStorageId: "s1",
+    theme: "dark" as const,
+    accentColor: "#111111",
+  };
   const own = { name: "Ana (loja)", theme: "light" as const };
 
   test("shared usa só o global", () => {

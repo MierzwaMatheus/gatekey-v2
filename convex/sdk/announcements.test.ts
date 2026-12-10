@@ -63,7 +63,11 @@ describe("sdk.announcements (WhatsNew)", () => {
 
   test("isolamento por grant: perfil, escopo e usuários", async () => {
     const { app, ana, beto, publish, unread } = await env();
-    await publish(app.clientDocId, "gerentes", { kind: "grants", profiles: ["gerente"], scopes: [] });
+    await publish(app.clientDocId, "gerentes", {
+      kind: "grants",
+      profiles: ["gerente"],
+      scopes: [],
+    });
     await publish(app.clientDocId, "relatorios", {
       kind: "grants",
       profiles: [],
@@ -97,7 +101,9 @@ describe("sdk.announcements (WhatsNew)", () => {
     await expect(
       harness.client.mutation(api.sdk.announcements.markRead, { token, announcementId: doB }),
     ).rejects.toThrow(/NOT_FOUND/);
-    const reads = await harness.root.run(async (ctx) => await ctx.db.query("announcementReads").collect());
+    const reads = await harness.root.run(
+      async (ctx) => await ctx.db.query("announcementReads").collect(),
+    );
     expect(reads).toHaveLength(1);
   });
 });

@@ -33,7 +33,9 @@ describe("announcements (núcleo)", () => {
       { ...base(), link: "https://a.mmlo.app/novo" },
     );
     expect(recipientCount).toBe(1);
-    const doc = await harness.root.run(async (ctx) => await ctx.db.get("announcements", announcementId));
+    const doc = await harness.root.run(
+      async (ctx) => await ctx.db.get("announcements", announcementId),
+    );
     expect(doc).toMatchObject({
       tenantId: app.tenantId,
       clientId: app.clientDocId,
@@ -75,9 +77,13 @@ describe("announcements (núcleo)", () => {
       title: "Nova tela 2",
       imageStorageIds: [img2],
     });
-    const doc = await harness.root.run(async (ctx) => await ctx.db.get("announcements", announcementId));
+    const doc = await harness.root.run(
+      async (ctx) => await ctx.db.get("announcements", announcementId),
+    );
     expect(doc?.title).toBe("Nova tela 2");
-    expect(await harness.root.run(async (ctx) => await ctx.db.system.get("_storage", img1))).toBeNull();
+    expect(
+      await harness.root.run(async (ctx) => await ctx.db.system.get("_storage", img1)),
+    ).toBeNull();
   });
 
   test("remover apaga leituras e imagens", async () => {

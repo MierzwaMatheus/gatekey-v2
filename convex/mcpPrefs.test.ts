@@ -161,7 +161,9 @@ describe("MCP: novidades e notificações (T15)", () => {
       }),
     ) as { recipientCount: number };
     expect(sent.recipientCount).toBe(1);
-    const notifs = json(await call(root, adminKey, "notifications_list", { clientId })) as unknown[];
+    const notifs = json(
+      await call(root, adminKey, "notifications_list", { clientId }),
+    ) as unknown[];
     expect(notifs).toHaveLength(1);
 
     const noConfirm = await call(root, adminKey, "announcements_remove", {
