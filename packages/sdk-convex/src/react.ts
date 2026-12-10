@@ -44,20 +44,20 @@ type BoundaryProps = {
 };
 
 class AccessBoundary extends Component<BoundaryProps, { error: unknown }> {
-  state: { error: unknown } = { error: null };
+  override state: { error: unknown } = { error: null };
 
   static getDerivedStateFromError(error: unknown) {
     return { error };
   }
 
-  componentDidCatch(error: unknown) {
+  override componentDidCatch(error: unknown) {
     if (!isGateKeyAccessError(error)) return;
     // Renova à força: com o acesso cortado a renovação falha e o app volta à tela de entrada;
     // com o acesso só alterado, chega um token novo e o app segue.
     void this.props.onAccessError().finally(() => this.setState({ error: null }));
   }
 
-  render() {
+  override render() {
     const { error } = this.state;
     if (error && !isGateKeyAccessError(error)) throw error;
     if (error) return null;
