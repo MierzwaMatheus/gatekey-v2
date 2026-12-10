@@ -147,4 +147,22 @@ describe("negação de acesso: mensagem amigável e tela do GateKey", () => {
     expect(silentLoc.searchParams.get("error")).toBe("access_denied");
     expect(silentLoc.searchParams.get("error_description")).toContain("MY·SHORT");
   });
+
+  test("app desativado: o navegador cai na tela /erro do GateKey, não em JSON", async () => {
+    const harness = createOidcTest();
+    const { clientId, clientDocId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      name: "MY·SHORT",
+      redirectUris: [REDIRECT],
+    });
+    await harness.root.run(async (ctx) => {
+      await ctx.db.patch("clients", clientDocId, { disabled: true });
+    });
+    const res = await harness.root.fetch(await authorizeUrl(clientId));
+    expect(res.status).toBe(302);
+    const loc = new URL(res.headers.get("location")!);
+    expect(loc.pathname).toBe("/erro");
+    expect(loc.searchParams.get("code")).toBe("client_invalido");
+    expect(loc.searchParams.get("tenant")).toBe("mmlo");
+  });
 });
