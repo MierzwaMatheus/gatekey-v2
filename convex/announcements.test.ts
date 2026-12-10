@@ -65,9 +65,12 @@ describe("announcements (núcleo)", () => {
       ...base(),
       imageStorageIds: [img1, img2],
     });
-    const { clientId: _ignored, ...rest } = base();
+    const { actor, description, audience, expiresAt } = base();
     await harness.root.mutation(internal.announcements.update, {
-      ...rest,
+      actor,
+      description,
+      audience,
+      expiresAt,
       announcementId,
       title: "Nova tela 2",
       imageStorageIds: [img2],
