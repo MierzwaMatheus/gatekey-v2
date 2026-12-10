@@ -168,6 +168,47 @@ describe("foto", () => {
     const prefs = await harness.root.run(async (ctx) => await getEffectivePrefs(ctx, user, null));
     expect(prefs.photoUrl).toBeNull();
   });
+
+  test("recusa setPhoto com storageId pertencente a outro usuário e preserva o arquivo", async () => {
+    const { harness, user: ana, storeFile } = await env();
+    const bob = await harness.root.run(async (ctx) =>
+      ctx.db.insert("users", { createdAt: Date.now() }),
+    );
+    const anaFile = await storeFile();
+    await harness.root.run(async (ctx) => await setPhoto(ctx, ana, null, anaFile));
+
+    await expect(
+      harness.root.run(async (ctx) => await setPhoto(ctx, bob, null, anaFile)),
+    ).rejects.toThrow(/FORBIDDEN/);
+
+    // Arquivo da Ana continua intacto no storage
+    const meta = await harness.root.run(
+      async (ctx) => await ctx.db.system.get("_storage", anaFile),
+    );
+    expect(meta).not.toBeNull();
+  });
+
+  test("recusa setPhoto com storageId de imagem de novidade (announcement)", async () => {
+    const { harness, app, user: bob, storeFile } = await env();
+    const img = await storeFile();
+    await harness.root.run(async (ctx) => {
+      await ctx.db.insert("announcements", {
+        tenantId: app.tenantId,
+        clientId: app.clientDocId,
+        title: "Novidade",
+        description: "Descrição",
+        imageStorageIds: [img],
+        audience: { kind: "all" },
+        expiresAt: Date.now() + 86_400_000,
+        createdAt: Date.now(),
+        createdBy: { type: "system" },
+      });
+    });
+
+    await expect(
+      harness.root.run(async (ctx) => await setPhoto(ctx, bob, null, img)),
+    ).rejects.toThrow(/FORBIDDEN/);
+  });
 });
 
 describe("identityForClient (nome e foto do token)", () => {
