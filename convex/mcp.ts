@@ -8,6 +8,7 @@ import { SITE_URL } from "./auth";
 import { userActor } from "./admin/auth";
 import { generateClientSecret, hashClientSecret } from "./lib/clientSecret";
 import { grantInput } from "./lib/grantInput";
+import { themePreference } from "./schema/userPrefs";
 import { sendAdminPasswordReset } from "./lib/passwordReset";
 import { notificationAudience } from "./schema/notifications";
 import {
@@ -63,8 +64,47 @@ export const mcp: McpServer = new McpServer(components.mcp, {
       "Consultar tenants, clients, accessSchema, entidades, grants, convites, acessos pendentes, novidades, notificações, audit log e chaves de assinatura",
     "admin:write":
       "Criar e alterar tenants, clients, accessSchema, entidades, grants, convites, acessos pendentes, novidades, notificações e retenção do audit log",
+    account: "Ver os apps em que você tem acesso e ver ou alterar seu perfil (nome, tema e cor)",
   },
   tools: {
+    // ---- Minha conta (qualquer usuário) -------------------------------------
+    me_list_apps: tool({
+      description:
+        "Lista os apps em que você tem acesso, com o endereço para abrir cada um, seus perfis e se o acesso está suspenso.",
+      args: {},
+      annotations: { readOnlyHint: true },
+      scope: "account",
+      handler: async (ctx, _args, user) =>
+        await ctx.runQuery(internal.mcpOps.meApps, { userId: user.userId as Id<"users"> }),
+    }),
+
+    me_get_profile: tool({
+      description: "Mostra seu perfil no GateKey: nome, e-mail, foto, tema e cor de destaque.",
+      args: {},
+      annotations: { readOnlyHint: true },
+      scope: "account",
+      handler: async (ctx, _args, user) =>
+        await ctx.runQuery(internal.mcpOps.meProfile, { userId: user.userId as Id<"users"> }),
+    }),
+
+    me_update_profile: tool({
+      description:
+        "Altera seu perfil: nome, tema (light, dark ou system) e cor de destaque (#rrggbb). null volta ao padrão. Foto, senha, passkey e MFA só pela tela Minha conta.",
+      args: {
+        name: v.optional(v.union(v.string(), v.null())),
+        theme: v.optional(v.union(themePreference, v.null())),
+        accentColor: v.optional(v.union(v.string(), v.null())),
+      },
+      scope: "account",
+      handler: async (ctx, args, user) => {
+        await ctx.runMutation(internal.mcpOps.meUpdateProfile, {
+          userId: user.userId as Id<"users">,
+          ...args,
+        });
+        return { updated: true };
+      },
+    }),
+
     // ---- Tenants ------------------------------------------------------------
     tenants_me: tool({
       description:

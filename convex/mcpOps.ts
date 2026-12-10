@@ -4,6 +4,9 @@ import { accessSchemaFields } from "./schema/access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
+import { listMyApps, type MyApp } from "./account/apps";
+import { themePreference } from "./schema/userPrefs";
+import { getEffectivePrefs, updatePrefs } from "./userPrefs";
 import { getAccessSchema } from "./accessSchema";
 import { listAllByClient } from "./announcements";
 import {
@@ -655,5 +658,32 @@ export const usersEmailForReset = internalQuery({
     await assertUserIsTenantAdmin(ctx, actorUserId, tenantId);
     await assertUserInTenant(ctx, tenantId, userId);
     return await getPrimaryEmail(ctx, userId);
+  },
+});
+
+// ---- Minha conta (qualquer usuário) ----------------------------------------------
+
+export const meApps = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }): Promise<MyApp[]> => await listMyApps(ctx, userId),
+});
+
+export const meProfile = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => ({
+    ...(await getEffectivePrefs(ctx, userId, null)),
+    email: await getPrimaryEmail(ctx, userId),
+  }),
+});
+
+export const meUpdateProfile = internalMutation({
+  args: {
+    userId: v.id("users"),
+    name: v.optional(v.union(v.string(), v.null())),
+    theme: v.optional(v.union(themePreference, v.null())),
+    accentColor: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, { userId, ...patch }) => {
+    await updatePrefs(ctx, userId, null, patch);
   },
 });
