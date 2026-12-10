@@ -28,8 +28,10 @@ export function initialMfaStatus(args: {
   policy: MfaPolicy;
   hasTotp: boolean;
 }): SessionMfaStatus {
-  if (args.authMethod === "emailPasskey" || args.policy === "off") return "not_required";
+  if (args.authMethod === "emailPasskey") return "not_required";
+  // Quem cadastrou TOTP tem o código pedido sempre, mesmo com a política desligada.
   if (args.hasTotp) return "pending";
+  if (args.policy === "off") return "not_required";
   return args.policy === "required" ? "enroll_required" : "not_required";
 }
 

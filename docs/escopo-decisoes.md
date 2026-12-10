@@ -8,7 +8,7 @@ Origem: conversa "Keycloak com Convex" (PDF) + entrevista de escopo.
 | 2 | Público | Projeto pessoal, sem relação com a InBot. MVP com 1 tenant (o dono) e 2–3 apps próprios; schema multi-tenant desde o início. Conta Convex `pessoal`, domínio mmlo. |
 | 3 | Identidade | Convex Auth v2 (`@convex-dev/auth` 2.x) para identidade global. OIDC, grants e accessSchema são código próprio. Painel admin usa `ctx.auth` direto no MVP. |
 | 4 | Métodos de login | E-mail+senha (verificação e reset) e passkey. |
-| 5 | MFA | TOTP + backup codes (camada própria, base no v1). Política por tenant: desligado/opcional/obrigatório. Super admin sempre obrigatório. Login por passkey dispensa MFA. MFA vale por login na central, não por app. |
+| 5 | MFA | TOTP + backup codes (camada própria, base no v1). Política por tenant: desligado/opcional/obrigatório. Super admin sempre obrigatório. Login por passkey dispensa MFA. MFA vale por login na central, não por app. Quem cadastrou TOTP tem o código pedido sempre, mesmo com a política desligada. |
 | 6 | Acesso ao app | `signupMode` por client: `invite` (padrão) ou `open` (com `defaultProfile`, ou fica pendente). Convite para conta existente só adiciona grant. |
 | 7 | Grants | Vários por usuário por client: `perfil + escopos + modificadores`. Perfis sem dimensão são exclusivos: quem tem um deles não pode ter nenhum outro grant no mesmo client (confirmado em 2026-12-09). |
 | 8 | Entidades | Do tenant, com `type` e `parentId` opcional. Dimensão declara `entityType` e `dependsOn`. |

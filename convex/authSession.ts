@@ -48,7 +48,8 @@ export function extractSessionIdFromJwt(accessToken: string): string {
  * - Login por passkey (`emailPasskey`) SEMPRE dispensa MFA.
  * - Login por senha: vale a política mais restrita entre os tenants do usuário
  *   (membro ou com grant); super admin e `users.mfaRequired` obrigam.
- *   Com TOTP ativo → `pending` (desafio); obrigatório e sem TOTP →
+ *   Com TOTP ativo → `pending` (desafio) mesmo com a política desligada
+ *   (2026-12-09); obrigatório e sem TOTP →
  *   `enroll_required` (a sessão só pode cadastrar o TOTP).
  */
 export async function evaluateMfaRequirement(

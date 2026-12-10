@@ -93,6 +93,52 @@ describe("estado de MFA da sessão no login por senha", () => {
     });
   });
 
+  async function insertTotp(test: AuthTest, userId: Id<"users">, status: "pending" | "active") {
+    await test.root.run(async (ctx) => {
+      await ctx.db.insert("mfaTotp", {
+        userId,
+        status,
+        secret: { iv: "iv", ciphertext: "ct" },
+        createdAt: T0,
+        failedAttempts: 0,
+        ...(status === "pending" ? { expiresAt: T0 + 600_000 } : { activatedAt: T0 }),
+      });
+    });
+  }
+
+  test("tenant desligado com TOTP confirmado: o código é pedido mesmo assim", async () => {
+    const test = createAuthTest();
+    const userId = await registerUser(test, "eva@mmlo.app");
+    await member(test, await tenant(test, "livre", "off"), userId);
+    await insertTotp(test, userId, "active");
+    const { as } = await signIn(test.client, "eva@mmlo.app");
+    expect(await as.query(api.auth.getCurrentSession)).toMatchObject({
+      mfaStatus: "pending",
+      mfaPending: true,
+    });
+  });
+
+  test("tenant opcional com TOTP confirmado: pede o código", async () => {
+    const test = createAuthTest();
+    const userId = await registerUser(test, "fabi@mmlo.app");
+    await member(test, await tenant(test, "opc", "optional"), userId);
+    await insertTotp(test, userId, "active");
+    const { as } = await signIn(test.client, "fabi@mmlo.app");
+    expect(await as.query(api.auth.getCurrentSession)).toMatchObject({ mfaStatus: "pending" });
+  });
+
+  test("TOTP só iniciado (não confirmado) não conta, nem com tenant desligado", async () => {
+    const test = createAuthTest();
+    const userId = await registerUser(test, "gil@mmlo.app");
+    await member(test, await tenant(test, "livre", "off"), userId);
+    await insertTotp(test, userId, "pending");
+    const { as } = await signIn(test.client, "gil@mmlo.app");
+    expect(await as.query(api.auth.getCurrentSession)).toMatchObject({
+      mfaStatus: "not_required",
+      mfaPending: false,
+    });
+  });
+
   test("super admin é sempre obrigatório, mesmo em tenant desligado", async () => {
     const test = createAuthTest();
     const userId = await registerUser(test, "root@mmlo.app");
