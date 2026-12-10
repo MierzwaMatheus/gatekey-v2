@@ -16,7 +16,7 @@ tamanho: `convex/oidc/issueTokens.ts`.
 | `iat`, `exp` | emissão e validade (padrão 5 min) |
 | `jti` | id único do token |
 | `scope` | escopos OAuth pedidos no `/authorize` |
-| `gv` | versão dos grants do usuário no client (sobe a cada mudança de grant ou bloqueio) |
+| `gv` | versão dos grants do usuário no client (sobe a cada mudança de grant ou bloqueio). O token com `gv` menor que o do último aviso de back-channel é recusado pelo app (veja [sdk.md](sdk.md), seção 13) |
 
 ### Base fixa
 
