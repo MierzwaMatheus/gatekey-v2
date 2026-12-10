@@ -1,7 +1,7 @@
 {
   "name": "@gatekey/react",
   "version": "0.1.0",
-  "description": "React SDK for GateKey OIDC authentication, event-driven refresh and access control",
+  "description": "React SDK for GateKey OIDC authentication, event-driven refresh, access control and realtime user prefs/notifications",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -32,7 +32,8 @@
     "prepublishOnly": "pnpm build"
   },
   "dependencies": {
-    "jose": "^6.3.1"
+    "jose": "^6.3.1",
+    "convex": "^1.51.2"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"
