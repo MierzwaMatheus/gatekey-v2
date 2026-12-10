@@ -100,6 +100,58 @@ export async function updatePrefs(
   await upsertRow(ctx, userId, clientId, fields);
 }
 
+async function assertCanUseStorageId(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  storageId: Id<"_storage">,
+): Promise<void> {
+  const owner = await ctx.db
+    .query("storageOwners")
+    .withIndex("by_storageId", (q) => q.eq("storageId", storageId))
+    .unique();
+  if (owner && owner.userId !== userId) {
+    fail("FORBIDDEN", "Arquivo não pertence ao usuário.");
+  }
+
+  const prefsUsingFile = await ctx.db
+    .query("userPrefs")
+    .withIndex("by_photoStorageId", (q) => q.eq("photoStorageId", storageId))
+    .collect();
+  if (prefsUsingFile.some((p) => p.userId !== userId)) {
+    fail("FORBIDDEN", "Arquivo não pertence ao usuário.");
+  }
+
+  const announcements = await ctx.db.query("announcements").collect();
+  if (announcements.some((a) => a.imageStorageIds.includes(storageId))) {
+    fail("FORBIDDEN", "Arquivo não pertence ao usuário.");
+  }
+}
+
+async function deleteOwnedStorage(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  storageId: Id<"_storage">,
+): Promise<void> {
+  const owner = await ctx.db
+    .query("storageOwners")
+    .withIndex("by_storageId", (q) => q.eq("storageId", storageId))
+    .unique();
+  if (owner && owner.userId !== userId) {
+    return;
+  }
+  const otherRefs = await ctx.db
+    .query("userPrefs")
+    .withIndex("by_photoStorageId", (q) => q.eq("photoStorageId", storageId))
+    .collect();
+  if (otherRefs.some((p) => p.userId !== userId)) {
+    return;
+  }
+  if (owner) {
+    await ctx.db.delete("storageOwners", owner._id);
+  }
+  await ctx.storage.delete(storageId);
+}
+
 /**
  * Troca a foto (arquivo já enviado ao storage pelo upload URL). Só imagem até 2 MB. A foto anterior da mesma linha sai do storage. Devolve a URL nova.
  */
@@ -110,6 +162,7 @@ export async function setPhoto(
   storageId: Id<"_storage">,
 ): Promise<string | null> {
   const clientId = targetClientId(client);
+  await assertCanUseStorageId(ctx, userId, storageId);
   const meta = await ctx.db.system.get("_storage", storageId);
   if (!meta) fail("NOT_FOUND", "Arquivo não encontrado.");
   // Erro desfaz a transação inteira: o arquivo recusado fica órfão no storage (sem dono).
@@ -119,9 +172,22 @@ export async function setPhoto(
   if (meta.size > MAX_PHOTO_BYTES) {
     fail("INVALID_PHOTO", "A foto tem de ter até 2 MB.");
   }
+
+  const existingOwner = await ctx.db
+    .query("storageOwners")
+    .withIndex("by_storageId", (q) => q.eq("storageId", storageId))
+    .unique();
+  if (!existingOwner) {
+    await ctx.db.insert("storageOwners", {
+      storageId,
+      userId,
+      createdAt: Date.now(),
+    });
+  }
+
   const row = await prefsRow(ctx, userId, clientId);
   if (row?.photoStorageId && row.photoStorageId !== storageId) {
-    await ctx.storage.delete(row.photoStorageId);
+    await deleteOwnedStorage(ctx, userId, row.photoStorageId);
   }
   await upsertRow(ctx, userId, clientId, { photoStorageId: storageId });
   return await ctx.storage.getUrl(storageId);
@@ -135,7 +201,7 @@ export async function removePhoto(
   const clientId = targetClientId(client);
   const row = await prefsRow(ctx, userId, clientId);
   if (!row?.photoStorageId) return;
-  await ctx.storage.delete(row.photoStorageId);
+  await deleteOwnedStorage(ctx, userId, row.photoStorageId);
   await ctx.db.patch("userPrefs", row._id, { photoStorageId: undefined, updatedAt: Date.now() });
 }
 

@@ -22,7 +22,16 @@ export const userPrefsTables = {
     /** Cor de destaque `#rrggbb`. */
     accentColor: v.optional(v.string()),
     updatedAt: v.number(),
-  }).index("by_user_client", ["userId", "clientId"]),
+  })
+    .index("by_user_client", ["userId", "clientId"])
+    .index("by_photoStorageId", ["photoStorageId"]),
+
+  /** Registro de posse de arquivos de foto no storage para evitar apropriação/remoção cruzada. */
+  storageOwners: defineTable({
+    storageId: v.id("_storage"),
+    userId: v.id("users"),
+    createdAt: v.number(),
+  }).index("by_storageId", ["storageId"]),
 
   /**
    * Novidades ("what's new") exibidas em carrossel no app (`WhatsNew`). Uma novidade é de um
