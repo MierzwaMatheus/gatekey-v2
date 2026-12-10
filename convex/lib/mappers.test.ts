@@ -76,9 +76,9 @@ describe("assertMappers", () => {
   );
 
   test("rename com origem igual ao destino é recusado", () => {
-    expect(errorOf(() => assertMappers([{ kind: "rename", from: "roles", to: "roles" }])).code).toBe(
-      "INVALID_MAPPER",
-    );
+    expect(
+      errorOf(() => assertMappers([{ kind: "rename", from: "roles", to: "roles" }])).code,
+    ).toBe("INVALID_MAPPER");
   });
 
   test.each([
@@ -88,9 +88,7 @@ describe("assertMappers", () => {
     ["campo de dimensão desconhecido", "{dimension.loja.cnpj}"],
     ["chave sem fechar", "{profile"],
   ])("recusa molde de flattenGrants: %s", (_label, template) => {
-    const err = errorOf(() =>
-      assertMappers([{ kind: "flattenGrants", claim: "lista", template }]),
-    );
+    const err = errorOf(() => assertMappers([{ kind: "flattenGrants", claim: "lista", template }]));
     expect(err.code).toBe("INVALID_MAPPER");
     expect(err.message).toContain("molde");
   });
