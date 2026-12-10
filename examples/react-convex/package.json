@@ -1,0 +1,17 @@
+{
+  "name": "gatekey-example-react-convex",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@gatekey/convex": "^0.1.0",
+    "@gatekey/react": "^0.1.0",
+    "convex": "^1.51.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}
