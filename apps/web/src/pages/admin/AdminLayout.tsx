@@ -18,6 +18,7 @@ import {
   Layers,
   LogOut,
   MailPlus,
+  Megaphone,
   ShieldCheck,
   UserCheck,
   UserCog,
@@ -103,6 +104,13 @@ export function AdminLayout() {
       href: "/admin/pending",
       icon: <UserCheck className="h-4 w-4" />,
       active: location.pathname === "/admin/pending",
+    },
+    {
+      id: "announcements",
+      label: "Novidades",
+      href: "/admin/novidades",
+      icon: <Megaphone className="h-4 w-4" />,
+      active: location.pathname === "/admin/novidades",
     },
     {
       id: "audit",
