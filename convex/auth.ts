@@ -1,0 +1,99 @@
+import { setupConvexAuth } from "@convex-dev/auth/server";
+import { setupEmailPassword } from "@convex-dev/auth/methods/email-password/server";
+import { v } from "convex/values";
+import { components, internal } from "./_generated/api";
+import { env, query } from "./_generated/server";
+import {
+  getAuthSession,
+  getVerifiedAuthUserId,
+  withSessionTracking,
+} from "./authSession";
+import { vAuthMethod, vMfaStatus } from "./schema/auth";
+
+export const SITE_URL = env.SITE_URL ?? "http://localhost:5173";
+export const RP_ID = env.RP_ID ?? "localhost";
+
+const SENDER_NAME = env.SENDER_NAME ?? "GateKey";
+const SENDER_EMAIL = env.SENDER_EMAIL ?? "auth@mmlo.app";
+const RESEND_API_KEY = env.RESEND_API_KEY ?? "re_dev_placeholder";
+
+const baseAuth = setupConvexAuth({
+  component: components.auth,
+  usersTable: "users",
+});
+
+export const { signOut, refreshSession, isAuthenticated } = baseAuth;
+
+const auth = withSessionTracking(baseAuth);
+
+export const {
+  signUpWithEmailPassword,
+  completeSignUpWithEmailPassword,
+  signInWithEmailPassword,
+  changePassword,
+  startChangeEmail,
+  completeChangeEmail,
+  startPasswordRecovery,
+  checkPasswordRecovery,
+  completePasswordRecovery,
+} = setupEmailPassword(auth, {
+  component: components.authEmail,
+  passwordComponent: components.authPassword,
+  emailSender: {
+    kind: "resend",
+    sendEmail: components.resend.lib.sendEmail,
+    apiKey: RESEND_API_KEY,
+    from: `${SENDER_NAME} <${SENDER_EMAIL}>`,
+  },
+  urls: {
+    signUp: `${SITE_URL}/validate-email`,
+    changeEmail: `${SITE_URL}/confirm-email-change`,
+    recovery: `${SITE_URL}/reset-password`,
+  },
+}).attachUserCallbacks({
+  createUser: internal.users.createUser,
+  onSignIn: internal.users.onSignIn,
+});
+
+/**
+ * Retorna os metadados da sessão atual (incluindo estado de MFA) ou `null`.
+ */
+export const getCurrentSession = query({
+  args: {},
+  returns: v.union(
+    v.object({
+      sessionId: v.string(),
+      userId: v.id("users"),
+      email: v.union(v.string(), v.null()),
+      authMethod: vAuthMethod,
+      mfaStatus: vMfaStatus,
+      mfaPending: v.boolean(),
+    }),
+    v.null(),
+  ),
+  handler: async (ctx) => {
+    const session = await getAuthSession(ctx);
+    if (session === null) {
+      return null;
+    }
+    const email = await ctx.runQuery(
+      components.authEmail.verifiedEmails.getPrimaryEmail,
+      { userId: session.userId },
+    );
+    return {
+      ...session,
+      email,
+    };
+  },
+});
+
+/**
+ * Retorna `true` apenas quando a sessão está ativa E não pendente de MFA.
+ */
+export const isFullyAuthenticated = query({
+  args: {},
+  returns: v.boolean(),
+  handler: async (ctx) => {
+    return (await getVerifiedAuthUserId(ctx)) !== null;
+  },
+});

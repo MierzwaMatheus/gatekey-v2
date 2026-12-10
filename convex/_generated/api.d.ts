@@ -8,8 +8,11 @@
  * @module
  */
 
+import type * as auth from "../auth.js";
+import type * as authSession from "../authSession.js";
 import type * as health from "../health.js";
 import type * as schema_auth from "../schema/auth.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -18,8 +21,11 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  auth: typeof auth;
+  authSession: typeof authSession;
   health: typeof health;
   "schema/auth": typeof schema_auth;
+  users: typeof users;
 }>;
 
 /**

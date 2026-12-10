@@ -1,0 +1,267 @@
+import type { AuthCore } from "@convex-dev/auth/server";
+import type { Auth, GenericDatabaseReader } from "convex/server";
+import { v } from "convex/values";
+import { components } from "./_generated/api";
+import type { DataModel, Id } from "./_generated/dataModel";
+import {
+  internalMutation,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
+
+export type GateKeyAuthMethod = "emailPassword" | "emailPasskey";
+export type MfaStatus = "pending" | "verified" | "not_required";
+
+export type AuthSessionInfo = {
+  sessionId: string;
+  userId: Id<"users">;
+  authMethod: GateKeyAuthMethod;
+  mfaStatus: MfaStatus;
+  mfaPending: boolean;
+};
+
+/**
+ * Decodifica o claim `sub` (sessionId) do access token JWT emitido pelo
+ * componente `@convex-dev/auth`.
+ */
+export function extractSessionIdFromJwt(accessToken: string): string {
+  const parts = accessToken.split(".");
+  const payloadSegment = parts[1];
+  if (payloadSegment === undefined) {
+    throw new Error("Invalid access token format: missing payload segment.");
+  }
+  const base64 = payloadSegment.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+  const decoded = atob(padded);
+  const payload = JSON.parse(decoded) as { sub?: unknown };
+  if (typeof payload.sub !== "string" || payload.sub.length === 0) {
+    throw new Error("Invalid access token: missing subject claim.");
+  }
+  return payload.sub;
+}
+
+/**
+ * Ponto de extensão de política de MFA (T6).
+ *
+ * - Login por passkey (`emailPasskey`) SEMPRE dispensa MFA (decisão #5).
+ * - Login por senha (`emailPassword`) consulta se MFA é exigido para o usuário.
+ *
+ * Na tarefa T6, este helper deve ser estendido para avaliar também o enrollment
+ * TOTP do usuário e a política do tenant / super admin.
+ */
+export async function evaluateMfaRequirement(
+  db: GenericDatabaseReader<DataModel>,
+  args: { userId: Id<"users">; authMethod: GateKeyAuthMethod },
+): Promise<boolean> {
+  if (args.authMethod === "emailPasskey") {
+    return false;
+  }
+  const user = await db.get("users", args.userId);
+  return user?.mfaRequired === true;
+}
+
+type TokenBundleLike = {
+  accessToken: string;
+  refreshToken: string;
+  refreshTokenExpiresAt: number;
+  userId: string;
+};
+
+type BoundAuthHelpersLike = {
+  completeSignUp: (args: {
+    profile: unknown;
+    authenticatedBy: object;
+  }) => Promise<TokenBundleLike>;
+  completeSignIn: (args: {
+    userId: string;
+    profile: unknown;
+    authenticatedBy: object;
+  }) => Promise<TokenBundleLike>;
+  signUpWithoutSession: (args: {
+    profile: unknown;
+  }) => Promise<{ userId: string }>;
+  revokeOtherSessions: () => Promise<number>;
+  revokeAllSessions: (userId: string) => Promise<number>;
+};
+
+type AuthMutationDef = {
+  args: unknown;
+  returns?: unknown;
+  handler: (
+    ctx: MutationCtx & { convexAuth: BoundAuthHelpersLike },
+    args: unknown,
+  ) => unknown;
+};
+
+type InternalAuthCore = AuthCore<"users"> & {
+  bindMethod: (options: {
+    name: string;
+    createUser: unknown;
+    onSignIn?: unknown;
+  }) => {
+    authMutation: (fn: AuthMutationDef) => unknown;
+  };
+};
+
+/**
+ * Envolve `setupConvexAuth` para registrar o estado de sessão (`authSessionStates`)
+ * na mesma transação atômica de todo sign-up ou sign-in.
+ */
+export function withSessionTracking(
+  core: AuthCore<"users">,
+): AuthCore<"users"> {
+  const internalCore = core as unknown as InternalAuthCore;
+  const wrapped: InternalAuthCore = {
+    ...internalCore,
+    bindMethod(options) {
+      const builders = internalCore.bindMethod(options);
+      const authMethod = options.name as GateKeyAuthMethod;
+      return {
+        authMutation(fn) {
+          return builders.authMutation({
+            ...fn,
+            handler: async (ctx, args) => {
+              const original = ctx.convexAuth;
+              const recordSession = async (
+                accessToken: string,
+                userIdStr: string,
+              ) => {
+                const userId = userIdStr as Id<"users">;
+                const sessionId = extractSessionIdFromJwt(accessToken);
+                const requiresMfa = await evaluateMfaRequirement(ctx.db, {
+                  userId,
+                  authMethod,
+                });
+                await ctx.db.insert("authSessionStates", {
+                  sessionId,
+                  userId,
+                  authMethod,
+                  mfaStatus: requiresMfa ? "pending" : "not_required",
+                  createdAt: Date.now(),
+                });
+              };
+
+              const wrappedCtx: MutationCtx & {
+                convexAuth: BoundAuthHelpersLike;
+              } = {
+                ...ctx,
+                convexAuth: {
+                  ...original,
+                  completeSignUp: async (signUpArgs) => {
+                    const tokens = await original.completeSignUp(signUpArgs);
+                    await recordSession(tokens.accessToken, tokens.userId);
+                    return tokens;
+                  },
+                  completeSignIn: async (signInArgs) => {
+                    const tokens = await original.completeSignIn(signInArgs);
+                    await recordSession(tokens.accessToken, tokens.userId);
+                    return tokens;
+                  },
+                },
+              };
+
+              return await fn.handler(wrappedCtx, args);
+            },
+          });
+        },
+      };
+    },
+  };
+  return wrapped;
+}
+
+/**
+ * Retorna a sessão atual (incluindo estado de MFA), ou `null` se não houver
+ * sessão ativa no componente `auth`.
+ */
+export async function getAuthSession(ctx: {
+  auth: Auth;
+  db: QueryCtx["db"];
+  runQuery: QueryCtx["runQuery"];
+}): Promise<AuthSessionInfo | null> {
+  const identity = await ctx.auth.getUserIdentity();
+  if (identity === null) {
+    return null;
+  }
+  const sessionId = identity.subject;
+  const liveSession = await ctx.runQuery(components.auth.public.getSession, {
+    sessionId,
+  });
+  if (liveSession === null) {
+    return null;
+  }
+  const state = await ctx.db
+    .query("authSessionStates")
+    .withIndex("by_sessionId", (q) => q.eq("sessionId", sessionId))
+    .unique();
+
+  const userId = liveSession.userId as Id<"users">;
+  const authMethod: GateKeyAuthMethod = state?.authMethod ?? "emailPassword";
+  const mfaStatus: MfaStatus = state?.mfaStatus ?? "not_required";
+
+  return {
+    sessionId,
+    userId,
+    authMethod,
+    mfaStatus,
+    mfaPending: mfaStatus === "pending",
+  };
+}
+
+/**
+ * Retorna o `userId` autenticado APENAS se a sessão estiver ativa E não estiver
+ * pendente de MFA. Use este helper em queries/mutations protegidas.
+ */
+export async function getVerifiedAuthUserId(ctx: {
+  auth: Auth;
+  db: QueryCtx["db"];
+  runQuery: QueryCtx["runQuery"];
+}): Promise<Id<"users"> | null> {
+  const session = await getAuthSession(ctx);
+  if (session === null || session.mfaPending) {
+    return null;
+  }
+  return session.userId;
+}
+
+/**
+ * Ponto de extensão chamado pelo T6 após validar TOTP ou backup code:
+ * promove uma sessão `pending` para `verified`.
+ */
+export const markSessionMfaVerified = internalMutation({
+  args: {
+    sessionId: v.string(),
+  },
+  returns: v.boolean(),
+  handler: async (ctx, { sessionId }) => {
+    const state = await ctx.db
+      .query("authSessionStates")
+      .withIndex("by_sessionId", (q) => q.eq("sessionId", sessionId))
+      .unique();
+    if (state === null) {
+      return false;
+    }
+    await ctx.db.patch("authSessionStates", state._id, {
+      mfaStatus: "verified",
+      mfaVerifiedAt: Date.now(),
+    });
+    return true;
+  },
+});
+
+/**
+ * Atualiza a flag de exigência de MFA do usuário (ponto de extensão para T6).
+ */
+export const setUserMfaRequired = internalMutation({
+  args: {
+    userId: v.id("users"),
+    required: v.boolean(),
+  },
+  returns: v.null(),
+  handler: async (ctx, { userId, required }) => {
+    await ctx.db.patch("users", userId, {
+      mfaRequired: required,
+    });
+    return null;
+  },
+});
