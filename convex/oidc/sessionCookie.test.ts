@@ -5,6 +5,17 @@ import { createOidcTest, createTenantAndClient, createVerifiedUser } from "../..
 
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const SYSTEM_ACTOR = { type: "system" as const };
+const GATEKEY_ORIGIN = "http://localhost:5173";
+const BROWSER_BINDING = "browser-nonce-binding-secret-1234567890";
+
+function sameOriginHeaders(binding = BROWSER_BINDING): Record<string, string> {
+  return {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Origin: GATEKEY_ORIGIN,
+    "Sec-Fetch-Site": "same-origin",
+    Cookie: `__Host-gk_handoff=${encodeURIComponent(binding)}`,
+  };
+}
 
 afterEach(() => {
   vi.useRealTimers();
@@ -31,6 +42,7 @@ describe("OIDC POST /t/<slug>/session & branding", () => {
     const completed = await user.asUser.mutation(api.oidc.authorize.completeAuthorization, {
       requestId,
       approveConsent: true,
+      browserBinding: BROWSER_BINDING,
     });
     if (completed.status !== "complete") throw new Error("expected complete");
 
@@ -40,7 +52,7 @@ describe("OIDC POST /t/<slug>/session & branding", () => {
 
     const res = await harness.root.fetch("/t/mmlo/session", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: sameOriginHeaders(),
       body: new URLSearchParams({
         handoffCode,
         // Mesmo que um atacante envie redirectUrl diferente, o servidor usa o do registro
@@ -77,20 +89,21 @@ describe("OIDC POST /t/<slug>/session & branding", () => {
     const completed = await user.asUser.mutation(api.oidc.authorize.completeAuthorization, {
       requestId,
       approveConsent: true,
+      browserBinding: BROWSER_BINDING,
     });
     if (completed.status !== "complete") throw new Error("expected complete");
     const handoffCode = (completed as { handoffCode: string }).handoffCode;
 
     const first = await harness.root.fetch("/t/mmlo/session", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: sameOriginHeaders(),
       body: new URLSearchParams({ handoffCode }).toString(),
     });
     expect(first.status).toBe(303);
 
     const second = await harness.root.fetch("/t/mmlo/session", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: sameOriginHeaders(),
       body: new URLSearchParams({ handoffCode }).toString(),
     });
     expect(second.status).toBe(401);
@@ -119,6 +132,7 @@ describe("OIDC POST /t/<slug>/session & branding", () => {
     const completed = await user.asUser.mutation(api.oidc.authorize.completeAuthorization, {
       requestId,
       approveConsent: true,
+      browserBinding: BROWSER_BINDING,
     });
     if (completed.status !== "complete") throw new Error("expected complete");
     const handoffCode = (completed as { handoffCode: string }).handoffCode;
@@ -127,7 +141,7 @@ describe("OIDC POST /t/<slug>/session & branding", () => {
 
     const res = await harness.root.fetch("/t/mmlo/session", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: sameOriginHeaders(),
       body: new URLSearchParams({ handoffCode }).toString(),
     });
     expect(res.status).toBe(401);
@@ -158,13 +172,14 @@ describe("OIDC POST /t/<slug>/session & branding", () => {
     const completed = await user.asUser.mutation(api.oidc.authorize.completeAuthorization, {
       requestId,
       approveConsent: true,
+      browserBinding: BROWSER_BINDING,
     });
     if (completed.status !== "complete") throw new Error("expected complete");
     const handoffCode = (completed as { handoffCode: string }).handoffCode;
 
     const wrongTenant = await harness.root.fetch("/t/outro/session", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: sameOriginHeaders(),
       body: new URLSearchParams({ handoffCode }).toString(),
     });
     expect(wrongTenant.status).toBe(401);
@@ -181,18 +196,124 @@ describe("OIDC POST /t/<slug>/session & branding", () => {
 
     const missing = await harness.root.fetch("/t/mmlo/session", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: sameOriginHeaders(),
       body: "",
     });
     expect(missing.status).toBe(401);
 
     const unknown = await harness.root.fetch("/t/mmlo/session", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: sameOriginHeaders(),
       body: new URLSearchParams({ handoffCode: "inexistente" }).toString(),
     });
     expect(unknown.status).toBe(401);
     expect(unknown.headers.get("set-cookie")).toBeNull();
+  });
+
+  test("POST /t/<slug>/session recusa Login CSRF (Origin externo, ausente ou Sec-Fetch-Site cross-site)", async () => {
+    const harness = createOidcTest();
+    const { clientId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      name: "SPA App",
+      redirectUris: ["https://app.mmlo.app/callback"],
+    });
+    const user = await createVerifiedUser(harness, "csrf@mmlo.app");
+    const challenge = await computeS256Challenge(VERIFIER);
+
+    const authRes = await harness.root.fetch(
+      `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
+        "https://app.mmlo.app/callback",
+      )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid&state=st1`,
+    );
+    const requestId = new URL(authRes.headers.get("location")!).searchParams.get("auth_request")!;
+    const completed = await user.asUser.mutation(api.oidc.authorize.completeAuthorization, {
+      requestId,
+      approveConsent: true,
+      browserBinding: BROWSER_BINDING,
+    });
+    if (completed.status !== "complete") throw new Error("expected complete");
+    const handoffCode = completed.handoffCode;
+
+    const evilOrigin = await harness.root.fetch("/t/mmlo/session", {
+      method: "POST",
+      headers: {
+        ...sameOriginHeaders(),
+        Origin: "https://evil.example",
+        "Sec-Fetch-Site": "cross-site",
+      },
+      body: new URLSearchParams({ handoffCode }).toString(),
+    });
+    expect(evilOrigin.status).toBe(403);
+    expect(evilOrigin.headers.get("set-cookie")).toBeNull();
+
+    const crossSiteFetch = await harness.root.fetch("/t/mmlo/session", {
+      method: "POST",
+      headers: {
+        ...sameOriginHeaders(),
+        "Sec-Fetch-Site": "cross-site",
+      },
+      body: new URLSearchParams({ handoffCode }).toString(),
+    });
+    expect(crossSiteFetch.status).toBe(403);
+    expect(crossSiteFetch.headers.get("set-cookie")).toBeNull();
+
+    const missingOrigin = await harness.root.fetch("/t/mmlo/session", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Cookie: `__Host-gk_handoff=${encodeURIComponent(BROWSER_BINDING)}`,
+      },
+      body: new URLSearchParams({ handoffCode }).toString(),
+    });
+    expect(missingOrigin.status).toBe(403);
+    expect(missingOrigin.headers.get("set-cookie")).toBeNull();
+  });
+
+  test("POST /t/<slug>/session recusa handoffCode sem cookie do mesmo navegador ou com vínculo diferente", async () => {
+    const harness = createOidcTest();
+    const { clientId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      name: "SPA App",
+      redirectUris: ["https://app.mmlo.app/callback"],
+    });
+    const user = await createVerifiedUser(harness, "fixation@mmlo.app");
+    const challenge = await computeS256Challenge(VERIFIER);
+
+    const authRes = await harness.root.fetch(
+      `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
+        "https://app.mmlo.app/callback",
+      )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid&state=st1`,
+    );
+    const requestId = new URL(authRes.headers.get("location")!).searchParams.get("auth_request")!;
+    const completed = await user.asUser.mutation(api.oidc.authorize.completeAuthorization, {
+      requestId,
+      approveConsent: true,
+      browserBinding: BROWSER_BINDING,
+    });
+    if (completed.status !== "complete") throw new Error("expected complete");
+    const handoffCode = completed.handoffCode;
+
+    // Vítima não tem o cookie do navegador do atacante
+    const withoutCookie = await harness.root.fetch("/t/mmlo/session", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Origin: GATEKEY_ORIGIN,
+        "Sec-Fetch-Site": "same-origin",
+      },
+      body: new URLSearchParams({ handoffCode }).toString(),
+    });
+    expect(withoutCookie.status).toBe(401);
+    expect(withoutCookie.headers.get("set-cookie")).toBeNull();
+
+    // Vítima tem um cookie diferente de outra sessão
+    const wrongCookie = await harness.root.fetch("/t/mmlo/session", {
+      method: "POST",
+      headers: sameOriginHeaders("outro-navegador-diferente-999999"),
+      body: new URLSearchParams({ handoffCode }).toString(),
+    });
+    expect(wrongCookie.status).toBe(401);
+    expect(wrongCookie.headers.get("set-cookie")).toBeNull();
   });
 
   test("getAuthRequest e getPublicTenantBranding retornam branding do tenant/client", async () => {
