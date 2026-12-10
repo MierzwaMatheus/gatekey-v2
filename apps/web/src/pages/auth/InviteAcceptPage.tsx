@@ -3,7 +3,7 @@ import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { CheckCircle2, ExternalLink, MailOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { formatAuthError } from "../../lib/authErrors";
+import { formatError } from "../admin/adminUtils";
 import { api } from "../../lib/convexApi";
 
 /** Token do convite guardado para voltar a esta página depois de criar a conta. */
@@ -115,7 +115,7 @@ export function InviteAcceptPage() {
                 localStorage.removeItem(PENDING_INVITE_KEY);
                 setApps(res.apps);
               } catch (err) {
-                setError(formatAuthError(err));
+                setError(formatError(err));
               } finally {
                 setBusy(false);
               }
