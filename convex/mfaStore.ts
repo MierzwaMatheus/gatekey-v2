@@ -150,3 +150,91 @@ export async function remainingBackupCodes(
     .collect();
   return rows.filter((r) => r.usedAt === undefined).length;
 }
+
+/** A cada quantas falhas seguidas o audit log ganha um `mfa.challenge_failed_repeatedly`. */
+export const MFA_FAILURE_AUDIT_EVERY = 5;
+
+const vProof = v.union(
+  v.object({ kind: v.literal("totp"), step: v.number() }),
+  v.object({ kind: v.literal("backup_code"), codeHash: v.string() }),
+  /** O código não bateu com nada (só conta a falha). */
+  v.object({ kind: v.literal("none") }),
+);
+
+/**
+ * Gasta a prova de MFA, atomicamente: o passo TOTP só vale se for maior que o
+ * último usado (replay), o backup code só se ainda não foi usado. No acerto, zera
+ * as falhas e aplica `onSuccess`; no erro, conta a falha. Não lança: a falha
+ * precisa ficar gravada; quem lança é a action.
+ */
+export const consumeProof = internalMutation({
+  args: {
+    userId: v.id("users"),
+    proof: vProof,
+    ip: v.union(v.string(), v.null()),
+    onSuccess: v.union(
+      v.object({ kind: v.literal("verifySession"), sessionId: v.string() }),
+      v.object({ kind: v.literal("none") }),
+    ),
+  },
+  returns: v.union(
+    v.object({
+      ok: v.literal(true),
+      method: v.union(v.literal("totp"), v.literal("backup_code")),
+      backupCodesRemaining: v.number(),
+    }),
+    v.object({ ok: v.literal(false) }),
+  ),
+  handler: async (ctx, { userId, proof, ip, onSuccess }) => {
+    const totp = await ctx.db
+      .query("mfaTotp")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique();
+    if (!totp || totp.status !== "active") return { ok: false as const };
+    const actor = { type: "user" as const, userId };
+    const target = { type: "user", id: userId };
+
+    let accepted = false;
+    if (proof.kind === "totp" && proof.step > (totp.lastUsedStep ?? -Infinity)) {
+      await ctx.db.patch("mfaTotp", totp._id, { lastUsedStep: proof.step });
+      accepted = true;
+    } else if (proof.kind === "backup_code") {
+      const row = await ctx.db
+        .query("mfaBackupCodes")
+        .withIndex("by_user_hash", (q) => q.eq("userId", userId).eq("codeHash", proof.codeHash))
+        .first();
+      if (row && row.usedAt === undefined) {
+        await ctx.db.patch("mfaBackupCodes", row._id, { usedAt: Date.now() });
+        await recordAudit(ctx, {
+          actor,
+          action: "mfa.backup_code_used",
+          target,
+          details: { remaining: await remainingBackupCodes(ctx, userId), ip },
+        });
+        accepted = true;
+      }
+    }
+
+    if (!accepted) {
+      const failedAttempts = totp.failedAttempts + 1;
+      await ctx.db.patch("mfaTotp", totp._id, { failedAttempts });
+      if (failedAttempts % MFA_FAILURE_AUDIT_EVERY === 0) {
+        await recordAudit(ctx, {
+          actor,
+          action: "mfa.challenge_failed_repeatedly",
+          target,
+          details: { failedAttempts, ip },
+        });
+      }
+      return { ok: false as const };
+    }
+
+    await ctx.db.patch("mfaTotp", totp._id, { failedAttempts: 0 });
+    if (onSuccess.kind === "verifySession") await markSessionVerified(ctx, onSuccess.sessionId);
+    return {
+      ok: true as const,
+      method: proof.kind === "totp" ? ("totp" as const) : ("backup_code" as const),
+      backupCodesRemaining: await remainingBackupCodes(ctx, userId),
+    };
+  },
+});

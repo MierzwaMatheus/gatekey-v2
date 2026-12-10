@@ -10,7 +10,7 @@ export type RateLimitConfig = {
 
 /**
  * Limites nomeados (#19). Único lugar para ajustar valores.
- * Nome = `<operação>.<tipo da chave>`: a chave é o e-mail (minúsculo), o IP ou o clientId.
+ * Nome = `<operação>.<tipo da chave>`: a chave é o e-mail (minúsculo), o IP, o clientId ou o userId.
  */
 export const RATE_LIMITS = {
   "login.email": { limit: 5, windowMs: 15 * MIN },
@@ -20,6 +20,9 @@ export const RATE_LIMITS = {
   "token.client": { limit: 600, windowMs: MIN },
   "token.ip": { limit: 120, windowMs: MIN },
   "invite.accept.ip": { limit: 10, windowMs: HOUR },
+  // Desafio de MFA (TOTP ou backup code): chave = userId / IP.
+  "mfa_challenge.user": { limit: 10, windowMs: 15 * MIN },
+  "mfa_challenge.ip": { limit: 30, windowMs: 15 * MIN },
 } as const satisfies Record<string, RateLimitConfig>;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;

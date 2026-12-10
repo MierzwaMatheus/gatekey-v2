@@ -6,7 +6,8 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, query, type ActionCtx } from "./_generated/server";
 import { getAuthSession } from "./authSession";
-import { generateBackupCodes, hashBackupCode } from "./lib/backupCodes";
+import { enforceRateLimit } from "./rateLimit";
+import { generateBackupCodes, hashBackupCode, looksLikeBackupCode } from "./lib/backupCodes";
 import { fail } from "./lib/errors";
 import { decryptTotpSecret, encryptTotpSecret } from "./lib/mfaCrypto";
 import { loadUserMfaPolicy, hasActiveTotp } from "./lib/mfaPolicy";
@@ -102,6 +103,64 @@ export const confirmTotpEnrollment = action({
       backupCodeHashes,
     });
     return { backupCodes };
+  },
+});
+
+const vMethod = v.union(v.literal("totp"), v.literal("backup_code"));
+type ProofResult = { method: "totp" | "backup_code"; backupCodesRemaining: number };
+type OnSuccess = { kind: "verifySession"; sessionId: string } | { kind: "none" };
+
+/**
+ * Confere um código (TOTP de 6 dígitos ou backup code) do usuário, com rate limit
+ * `mfa_challenge` por usuário e por IP, e gasta a prova numa transação só.
+ */
+async function proveMfa(
+  ctx: ActionCtx,
+  session: SessionContext,
+  code: string,
+  onSuccess: OnSuccess,
+): Promise<ProofResult> {
+  const { ip } = await ctx.meta.getRequestMetadata();
+  await enforceRateLimit(ctx, "mfa_challenge.user", session.userId);
+  await enforceRateLimit(ctx, "mfa_challenge.ip", ip ?? "unknown");
+
+  const totp = await ctx.runQuery(internal.mfaStore.getTotp, { userId: session.userId });
+  if (totp?.status !== "active") fail("MFA_NOT_ENABLED", "O MFA não está ativo.");
+
+  let proof:
+    | { kind: "totp"; step: number }
+    | { kind: "backup_code"; codeHash: string }
+    | { kind: "none" } = { kind: "none" };
+  if (looksLikeBackupCode(code)) {
+    proof = { kind: "backup_code", codeHash: await hashBackupCode(session.userId, code) };
+  } else {
+    const secret = await decryptTotpSecret(session.userId, totp.secret);
+    const step = await matchTotpStep(secret, code, Date.now());
+    if (step !== null) proof = { kind: "totp", step };
+  }
+  const result = await ctx.runMutation(internal.mfaStore.consumeProof, {
+    userId: session.userId,
+    proof,
+    ip,
+    onSuccess,
+  });
+  if (!result.ok) fail("MFA_INVALID_CODE", "Código inválido.");
+  return { method: result.method, backupCodesRemaining: result.backupCodesRemaining };
+}
+
+/** Desafio do login por senha: libera a sessão `pending` com TOTP ou backup code. */
+export const verifyChallenge = action({
+  args: { code: v.string() },
+  returns: v.object({ method: vMethod, backupCodesRemaining: v.number() }),
+  handler: async (ctx, { code }): Promise<ProofResult> => {
+    const session = await requireSession(ctx);
+    if (session.mfaStatus !== "pending") {
+      fail("MFA_NOT_PENDING", "Esta sessão não está aguardando verificação.");
+    }
+    return await proveMfa(ctx, session, code, {
+      kind: "verifySession",
+      sessionId: session.sessionId,
+    });
   },
 });
 
