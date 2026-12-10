@@ -5,7 +5,7 @@ const ISSUER = "https://auth.mmlo.app/t/mmlo";
 const CLIENT_ID = "gk_app_demo";
 const REDIRECT_URI = "https://app.mmlo.app/callback";
 
-function makeClient(extra: { silentSignIn?: boolean } = {}) {
+function makeClient(extra: { silentSignIn?: boolean | ((url: URL) => boolean) } = {}) {
   const navigations: string[] = [];
   const client = new GateKeyClient({
     issuer: ISSUER,
@@ -88,6 +88,16 @@ describe("entrada silenciosa (prompt=none) ao abrir o app sem refresh token", ()
       client.handleCallback(`${REDIRECT_URI}?error=access_denied&state=${state}`),
     ).rejects.toMatchObject({ code: "access_denied" });
     expect(client.getSnapshot().error).not.toBeNull();
+    client.dispose();
+  });
+
+  it("com função, só tenta nas URLs que ela aceitar", async () => {
+    const { client, navigations } = makeClient({ silentSignIn: () => false });
+
+    await client.initialize();
+
+    expect(navigations).toHaveLength(0);
+    expect(client.getSnapshot().status).toBe("unauthenticated");
     client.dispose();
   });
 

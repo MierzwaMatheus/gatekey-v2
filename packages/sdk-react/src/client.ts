@@ -85,6 +85,12 @@ export type GateKeyClientConfig = {
   jwksResolver?: JWTVerifyGetKey;
   fetch?: typeof fetch;
   onNavigate?: (url: string) => void;
+  /**
+   * Ao abrir o app sem refresh token (aba nova, navegador reaberto), confere a sessão
+   * no GateKey com `prompt=none` antes de mostrar a tela de entrada. Padrão: `true`.
+   * Passe uma função para escolher por URL (ex.: não tentar em páginas públicas).
+   */
+  silentSignIn?: boolean | ((url: URL) => boolean);
 };
 
 export type GateKeySnapshot = {
@@ -111,7 +117,20 @@ type PkceTransaction = {
   state: string;
   nonce: string;
   redirectUri: string;
+  /** Tentativa de entrada silenciosa (`prompt=none`). */
+  silent?: boolean;
 };
+
+/** Erros do `prompt=none` que só dizem "precisa entrar": viram tela de entrada, sem erro. */
+const SILENT_SOFT_ERRORS = new Set([
+  "login_required",
+  "consent_required",
+  "interaction_required",
+  "account_selection_required",
+]);
+
+/** Intervalo mínimo entre tentativas silenciosas na mesma aba (evita laço de redirecionamento). */
+const SILENT_RETRY_MS = 60_000;
 
 /**
  * Erro do login. `message` já vem em pt-BR e amigável (pode ir direto para a tela);
@@ -192,6 +211,8 @@ export class GateKeyClient {
   private readonly navigate: (url: string) => void;
   private readonly jwksResolver: JWTVerifyGetKey;
   private readonly txStorageKey: string;
+  private readonly silentStorageKey: string;
+  private silentSignIn: boolean | ((url: URL) => boolean);
   private memoryTx: PkceTransaction | null = null;
 
   private snapshot: GateKeySnapshot = {
@@ -234,6 +255,8 @@ export class GateKeyClient {
       fetch: config.fetch,
     });
     this.txStorageKey = `gatekey:tx:${this.clientId}`;
+    this.silentStorageKey = `gatekey:silent:${this.clientId}`;
+    this.silentSignIn = config.silentSignIn ?? true;
   }
 
   getSnapshot = (): GateKeySnapshot => this.snapshot;
@@ -282,6 +305,37 @@ export class GateKeyClient {
   }
 
   async login(options?: { scope?: string; extraParams?: Record<string, string> }): Promise<void> {
+    await this.startAuthorize(options, false);
+  }
+
+  /** Troca a regra da entrada silenciosa (o `GateKeyProvider` usa isto). */
+  setSilentSignIn(value: boolean | ((url: URL) => boolean)): void {
+    this.silentSignIn = value;
+  }
+
+  /** Marca a tentativa silenciosa nesta aba; devolve `false` se houve uma há pouco. */
+  private claimSilentAttempt(): boolean {
+    if (!this.silentSignIn || typeof window === "undefined") return false;
+    try {
+      if (
+        typeof this.silentSignIn === "function" &&
+        !this.silentSignIn(new URL(window.location.href))
+      ) {
+        return false;
+      }
+      const last = Number(window.sessionStorage.getItem(this.silentStorageKey) ?? 0);
+      if (Date.now() - last < SILENT_RETRY_MS) return false;
+      window.sessionStorage.setItem(this.silentStorageKey, String(Date.now()));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async startAuthorize(
+    options: { scope?: string; extraParams?: Record<string, string> } | undefined,
+    silent: boolean,
+  ): Promise<void> {
     const pkce = await createPkcePair();
     const { state, nonce } = createAuthState();
 
@@ -290,6 +344,7 @@ export class GateKeyClient {
       state,
       nonce,
       redirectUri: this.redirectUri,
+      ...(silent ? { silent: true } : {}),
     });
 
     const authorizeUrl = new URL(`${this.issuer}/authorize`);
@@ -307,6 +362,7 @@ export class GateKeyClient {
         authorizeUrl.searchParams.set(key, value);
       }
     }
+    if (silent) authorizeUrl.searchParams.set("prompt", "none");
 
     this.navigate(authorizeUrl.toString());
   }
@@ -332,7 +388,12 @@ export class GateKeyClient {
     const error = url.searchParams.get("error");
     if (error) {
       const desc = url.searchParams.get("error_description") ?? error;
-      this.consumeTransaction();
+      const failedTx = this.consumeTransaction();
+      if (failedTx?.silent && SILENT_SOFT_ERRORS.has(error)) {
+        // Sem sessão no GateKey: só mostra a tela de entrada.
+        this.updateSnapshot({ status: "unauthenticated", error: null });
+        return this.snapshot;
+      }
       const err = new GateKeyError(error, desc);
       this.updateSnapshot({ status: "unauthenticated", error: err });
       throw err;
@@ -395,6 +456,12 @@ export class GateKeyClient {
     if (this.refreshStorage.get()) {
       this.updateSnapshot({ status: "loading", error: null });
       await this.refresh();
+      return;
+    }
+
+    if (this.claimSilentAttempt()) {
+      this.updateSnapshot({ status: "loading", error: null });
+      await this.startAuthorize(undefined, true);
       return;
     }
 
