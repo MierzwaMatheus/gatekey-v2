@@ -169,34 +169,34 @@ function deletePath(root: Obj, parts: string[]): unknown {
 // Mappers (#13)
 // ---------------------------------------------------------------------------
 
+type PlaceholderPart = Exclude<TemplatePart, { text: string }>;
+
+/** Valor de um marcador do molde para um grant, ou `undefined` se o grant não o tiver. */
+function placeholderValue(g: TokenGrant, part: PlaceholderPart): string | undefined {
+  if ("profile" in part) return g.profile;
+  const d = g.dimensions.find((x) => x.dimension === part.dimension);
+  if (!d) return undefined;
+  switch (part.field) {
+    case "value":
+    case "id":
+      return d.externalId ?? d.entityId;
+    case "externalId":
+      return d.externalId;
+    case "name":
+      return d.name;
+    case "type":
+      return d.entityType;
+  }
+}
+
+/** Um string por grant (sem repetir); grant que não preenche todos os marcadores fica de fora. */
 function flattenGrants(grants: TokenGrant[], parts: TemplatePart[]): string[] {
   const out: string[] = [];
   for (const g of grants) {
-    let value = "";
-    let complete = true;
-    for (const part of parts) {
-      if ("text" in part) value += part.text;
-      else if ("profile" in part) value += g.profile;
-      else {
-        const d = g.dimensions.find((x) => x.dimension === part.dimension);
-        const field =
-          d === undefined
-            ? undefined
-            : part.field === "value" || part.field === "id"
-              ? (d.externalId ?? d.entityId)
-              : part.field === "externalId"
-                ? d.externalId
-                : part.field === "name"
-                  ? d.name
-                  : d.entityType;
-        if (field === undefined || field === "") {
-          complete = false;
-          break;
-        }
-        value += field;
-      }
-    }
-    if (complete && !out.includes(value)) out.push(value);
+    const pieces = parts.map((part) => ("text" in part ? part.text : placeholderValue(g, part)));
+    if (pieces.some((p) => p === undefined || p === "")) continue;
+    const value = pieces.join("");
+    if (!out.includes(value)) out.push(value);
   }
   return out;
 }
