@@ -64,7 +64,9 @@ describe("convite para o tenant com acessos configurados antes do aceite", () =>
     });
     expect(emailSent).toBe(true);
     const mail = (await sentEmails(root)).find((e) => e.to.includes("ana@mmlo.app"));
-    expect(mail?.text ?? mail?.html ?? "").toContain(token);
+    expect(mail?.text ?? "").toContain(token);
+    expect(mail?.html).toContain(">Aceitar convite<");
+    expect(mail?.subject).toContain("mmlo");
 
     await root.mutation(internal.tenantInvites.setPendingAccess, {
       actor: system,
@@ -88,6 +90,10 @@ describe("convite para o tenant com acessos configurados antes do aceite", () =>
     ).rejects.toThrow(/UNKNOWN_PROFILE/);
 
     const ana = await signUp(t, root, "ana@mmlo.app");
+    const validate = (await sentEmails(root)).find(
+      (e) => e.to.includes("ana@mmlo.app") && e.subject === "Confirme seu e-mail",
+    );
+    expect(validate?.html).toContain(">Confirmar e-mail<");
     await t.withIdentity(ana.identity).mutation(api.tenantInvites.accept, { token });
 
     const profiles = async (clientId: Id<"clients">) =>
