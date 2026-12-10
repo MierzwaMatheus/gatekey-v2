@@ -94,13 +94,15 @@ export const signingKey = internalQuery({
 });
 
 /** Chaves públicas aceitas na verificação: ativa e em sobreposição. */
+export async function loadVerificationKeys(ctx: { db: QueryCtx["db"] }) {
+  const keys = await byStatus(ctx, VERIFIABLE);
+  return keys.map((k) => k.publicJwk);
+}
+
 export const verificationKeys = internalQuery({
   args: {},
   returns: v.array(publicJwk),
-  handler: async (ctx) => {
-    const keys = await byStatus(ctx, VERIFIABLE);
-    return keys.map((k) => k.publicJwk);
-  },
+  handler: async (ctx) => await loadVerificationKeys(ctx),
 });
 
 /** Aplica as transições devidas agora e devolve o plano já aplicado. */
