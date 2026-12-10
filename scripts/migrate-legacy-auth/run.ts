@@ -2,7 +2,11 @@
 // com a mesma senha, e dá acesso ao app.
 //
 //   node scripts/migrate-legacy-auth/run.ts --source <pasta do app> --client <id Convex do client>
-//        [--profile usuario] [--source-prod] [--target-prod] [--dry-run]
+//        [--profile usuario | --roles-table userRoles] [--source-prod] [--target-prod] [--dry-run]
+//
+// `--roles-table` lê o papel de cada pessoa de uma tabela do app (`{userId, role, suspendedAt?}`,
+// como a `userRoles` do Rubrica): o papel vira o perfil e quem estava suspenso fica suspenso no
+// app. Quem não tem linha na tabela não é importado.
 //
 // O que faz, por conta com senha no app antigo:
 // 1. cria a conta no GateKey (`migrations:createLegacyUser`); quem já tem conta fica como está;
@@ -15,6 +19,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { luciaScryptToPHC } from "./legacyPassword.ts";
+import { accessFromRoles } from "./roleSource.ts";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -29,6 +34,7 @@ const sourceName = arg("name") ?? "legacy";
 const sourceProd = flag("source-prod");
 const targetProd = flag("target-prod");
 const dryRun = flag("dry-run");
+const rolesTable = arg("roles-table");
 if (!sourceDir || !clientId) {
   console.error("Uso: --source <pasta do app antigo> --client <id Convex do client no GateKey>");
   process.exit(1);
@@ -77,6 +83,14 @@ const oldUsers = new Map(
       ).map((u) => [u._id as string, u]),
 );
 
+const roleAccess = rolesTable
+  ? accessFromRoles(
+      jsonLines(
+        convex(sourceDir, sourceProd, ["data", rolesTable, "--format", "jsonLines", "--limit", "10000"]),
+      ),
+    )
+  : null;
+
 const emails: Record<string, unknown>[] = [];
 const passwords: Record<string, unknown>[] = [];
 const report: string[] = [];
@@ -85,9 +99,15 @@ for (const acc of accounts) {
   const email = String(acc.providerAccountId);
   const old = oldUsers.get(String(acc.userId));
   const name = typeof old?.name === "string" ? old.name : undefined;
+  const legacy = roleAccess?.get(String(acc.userId));
+  if (roleAccess && !legacy) {
+    report.push(`${email}: sem papel no app, não importado`);
+    continue;
+  }
+  const userProfile = legacy?.profile ?? profile;
   const phc = await luciaScryptToPHC(String(acc.secret));
   if (dryRun) {
-    report.push(`${email}: seria importado`);
+    report.push(`${email}: seria importado como ${userProfile}${legacy?.suspended ? " (suspenso)" : ""}`);
     continue;
   }
   const res = JSON.parse(
@@ -124,13 +144,26 @@ for (const acc of accounts) {
         auditOrigin: `migration:${sourceName}`,
         clientId,
         userId: res.userId,
-        grants: [{ profile }],
+        grants: [{ profile: userProfile }],
       }),
     ]);
+    if (legacy?.suspended) {
+      convex(gatekeyDir, targetProd, [
+        "run",
+        "suspension:suspend",
+        JSON.stringify({
+          actor: { type: "system" },
+          auditOrigin: `migration:${sourceName}`,
+          clientId,
+          userId: res.userId,
+          reason: "suspenso no app antigo",
+        }),
+      ]);
+    }
   }
   report.push(
     `${email}: ${res.created ? "conta criada com a senha antiga" : "já tinha conta (senha mantida)"}` +
-      `${grants.length === 0 ? `, acesso ${profile}` : ", acesso já existia"}`,
+      `${grants.length === 0 ? `, acesso ${userProfile}${legacy?.suspended ? " (suspenso)" : ""}` : ", acesso já existia"}`,
   );
 }
 
