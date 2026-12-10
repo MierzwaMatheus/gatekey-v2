@@ -19,7 +19,6 @@ async function setup(clientExtra: Record<string, unknown> = {}) {
   const clientId = await t.mutation(internal.clients.create, {
     actor: system,
     tenantId,
-    clientId: "vendas",
     name: "Vendas",
     type: "public",
     redirectUris: ["https://vendas.test/cb"],
