@@ -65,6 +65,7 @@ export function ClientsSection() {
   const [postLogoutUris, setPostLogoutUris] = useState("");
   const [webOrigins, setWebOrigins] = useState("+");
   const [backchannelLogoutUri, setBackchannelLogoutUri] = useState("");
+  const [backchannelOnGrantChange, setBackchannelOnGrantChange] = useState(false);
   const [signupMode, setSignupMode] = useState<SignupMode>("invite");
   const [defaultProfile, setDefaultProfile] = useState("");
   const [userPrefsMode, setUserPrefsMode] = useState<UserPrefsMode>("shared");
@@ -84,6 +85,7 @@ export function ClientsSection() {
     setPostLogoutUris("");
     setWebOrigins("+");
     setBackchannelLogoutUri("");
+    setBackchannelOnGrantChange(false);
     setSignupMode("invite");
     setDefaultProfile("");
     setUserPrefsMode("shared");
@@ -120,6 +122,7 @@ export function ClientsSection() {
         postLogoutRedirectUris: splitLinesOrCommas(postLogoutUris),
         webOrigins: splitLinesOrCommas(webOrigins),
         backchannelLogoutUri: backchannelLogoutUri.trim() || undefined,
+        backchannelOnGrantChange: backchannelOnGrantChange || undefined,
         signupMode,
         defaultProfile:
           signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : undefined,
@@ -148,6 +151,7 @@ export function ClientsSection() {
     setPostLogoutUris(client.postLogoutRedirectUris.join("\n"));
     setWebOrigins((client.webOrigins ?? []).join("\n"));
     setBackchannelLogoutUri(client.backchannelLogoutUri ?? "");
+    setBackchannelOnGrantChange(client.backchannelOnGrantChange ?? false);
     setSignupMode(client.signupMode);
     setDefaultProfile(client.defaultProfile ?? "");
     setUserPrefsMode(client.userPrefsMode);
@@ -172,6 +176,7 @@ export function ClientsSection() {
         postLogoutRedirectUris: splitLinesOrCommas(postLogoutUris),
         webOrigins: splitLinesOrCommas(webOrigins),
         backchannelLogoutUri: backchannelLogoutUri.trim() || null,
+        backchannelOnGrantChange,
         signupMode,
         defaultProfile:
           signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : null,
@@ -468,6 +473,18 @@ export function ClientsSection() {
                 Opcional. Quando a pessoa perde o acesso ao app (suspensão, remoção do acesso), o
                 GateKey avisa este endereço na hora para o app recusar o token dela. Só https (http
                 em localhost).
+              </p>
+              <label className="flex items-center gap-2 text-sm text-gk-fg">
+                <input
+                  type="checkbox"
+                  checked={backchannelOnGrantChange}
+                  onChange={(e) => setBackchannelOnGrantChange(e.target.checked)}
+                />
+                Avisar também quando o perfil ou os acessos mudam
+              </label>
+              <p className="text-xs text-gk-muted">
+                O app renova o token na hora e a pessoa continua logada. Ligue só depois de o app
+                usar o SDK novo (com reautenticação no GateKeyAccessBoundary).
               </p>
             </div>
 

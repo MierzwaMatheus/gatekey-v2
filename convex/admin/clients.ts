@@ -43,6 +43,7 @@ export const create = action({
     postLogoutRedirectUris: v.optional(v.array(v.string())),
     webOrigins: v.optional(v.array(v.string())),
     backchannelLogoutUri: v.optional(v.string()),
+    backchannelOnGrantChange: v.optional(v.boolean()),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.string()),
     userPrefsMode: v.optional(userPrefsMode),
@@ -85,6 +86,7 @@ export const update = mutation({
     webOrigins: v.optional(v.array(v.string())),
     /** `null` remove. */
     backchannelLogoutUri: v.optional(v.union(v.string(), v.null())),
+    backchannelOnGrantChange: v.optional(v.boolean()),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.union(v.string(), v.null())),
     userPrefsMode: v.optional(userPrefsMode),

@@ -29,11 +29,23 @@ const REQUEST_TIMEOUT_MS = 10_000;
  */
 export async function scheduleBackchannelLogout(
   ctx: MutationCtx,
-  args: { userId: Id<"users">; clientId: Id<"clients">; gv: number },
+  args: {
+    userId: Id<"users">;
+    clientId: Id<"clients">;
+    gv: number;
+    /**
+     * `grants_changed`: a pessoa segue com acesso (só trocou perfil/grants). Só vai para clients
+     * com `backchannelOnGrantChange`; o token do aviso é o mesmo, e o app o trata como um corte
+     * dos tokens antigos (`gv` menor), sem derrubar o refresh.
+     */
+    reason?: "grants_changed";
+  },
 ): Promise<boolean> {
+  const { reason, ...delivery } = args;
   const client = await ctx.db.get("clients", args.clientId);
   if (!client?.backchannelLogoutUri) return false;
-  await ctx.scheduler.runAfter(0, internal.backchannel.deliver, { ...args, attempt: 1 });
+  if (reason === "grants_changed" && !client.backchannelOnGrantChange) return false;
+  await ctx.scheduler.runAfter(0, internal.backchannel.deliver, { ...delivery, attempt: 1 });
   return true;
 }
 

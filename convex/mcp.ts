@@ -234,6 +234,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         webOrigins: v.optional(v.array(v.string())),
         /** Endpoint do app que recebe o back-channel logout (https; http só em localhost). */
         backchannelLogoutUri: v.optional(v.string()),
+        /** Avisa o app também quando os grants mudam e a pessoa segue com acesso (SDK novo). */
+        backchannelOnGrantChange: v.optional(v.boolean()),
         signupMode: v.optional(signupMode),
         defaultProfile: v.optional(v.string()),
         userPrefsMode: v.optional(userPrefsMode),
@@ -269,7 +271,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 
     clients_update: tool({
       description:
-        "Atualiza configurações de um client (nome, ID público, redirectUris, signupMode, defaultProfile, sessão, mappers, branding, backchannelLogoutUri, managementScopes ou disabled).",
+        "Atualiza configurações de um client (nome, ID público, redirectUris, signupMode, defaultProfile, sessão, mappers, branding, backchannelLogoutUri, backchannelOnGrantChange, managementScopes ou disabled).",
       args: {
         clientId: v.id("clients"),
         name: v.optional(v.string()),
@@ -281,6 +283,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         webOrigins: v.optional(v.array(v.string())),
         /** Endpoint do app que recebe o back-channel logout; null remove. */
         backchannelLogoutUri: v.optional(v.union(v.string(), v.null())),
+        /** Avisa o app também quando os grants mudam e a pessoa segue com acesso (SDK novo). */
+        backchannelOnGrantChange: v.optional(v.boolean()),
         signupMode: v.optional(signupMode),
         defaultProfile: v.optional(v.union(v.string(), v.null())),
         userPrefsMode: v.optional(userPrefsMode),

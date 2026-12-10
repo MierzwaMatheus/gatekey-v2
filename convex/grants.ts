@@ -177,7 +177,12 @@ export async function createGrant(
   const gv = await bumpGrantVersion(ctx, userId, client._id);
   // Quem já tinha acesso pode ter um token com o perfil velho: avisa o app para renová-lo.
   if (existing.length > 0)
-    await scheduleBackchannelLogout(ctx, { userId, clientId: client._id, gv });
+    await scheduleBackchannelLogout(ctx, {
+      userId,
+      clientId: client._id,
+      gv,
+      reason: "grants_changed",
+    });
   await markAccessApproved(ctx, client, userId, args.actor);
   await recordAudit(ctx, {
     actor: args.actor,
@@ -226,7 +231,12 @@ export const revoke = internalMutation({
       });
     }
     // Último grant: corte total. Senão, só a troca de perfil: o app renova o token (refresh segue valendo).
-    await scheduleBackchannelLogout(ctx, { userId: g.userId, clientId: g.clientId, gv });
+    await scheduleBackchannelLogout(ctx, {
+      userId: g.userId,
+      clientId: g.clientId,
+      gv,
+      ...(remaining.length > 0 ? { reason: "grants_changed" as const } : {}),
+    });
     await recordAudit(ctx, {
       actor,
       action: "grant.revoked",
@@ -369,7 +379,14 @@ export async function setUserClientGrants(
     }
     // Um único aviso por chamada: corte total (lista vazia) ou só troca de grants. Quem não
     // tinha acesso antes não tem token para renovar.
-    if (existing.length > 0) await scheduleBackchannelLogout(ctx, { userId, clientId, gv });
+    if (existing.length > 0) {
+      await scheduleBackchannelLogout(ctx, {
+        userId,
+        clientId,
+        gv,
+        ...(wanted.length > 0 ? { reason: "grants_changed" as const } : {}),
+      });
+    }
     for (const g of toDelete) {
       const { profile, scopes, modifiers, dimensions } = g;
       await recordAudit(ctx, {
