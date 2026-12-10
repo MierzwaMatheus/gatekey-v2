@@ -164,7 +164,8 @@ export async function createGrant(
   const { client, userId } = args;
   if (!(await ctx.db.get("users", userId))) fail("NOT_FOUND", "Usuário não existe.");
   const { grant, schema } = await validateGrantInput(ctx, client, args.input);
-  const conflict = await checkGrantConflict(ctx, schema, userId, grant);
+  const existing = await listGrants(ctx, userId, client._id);
+  const conflict = findGrantConflict(schema.profiles, grant, existing);
   if (conflict) fail(conflict, CONFLICT_MESSAGES[conflict]);
 
   const grantId = await ctx.db.insert("grants", {
@@ -174,6 +175,9 @@ export async function createGrant(
     ...grant,
   });
   const gv = await bumpGrantVersion(ctx, userId, client._id);
+  // Quem já tinha acesso pode ter um token com o perfil velho: avisa o app para renová-lo.
+  if (existing.length > 0)
+    await scheduleBackchannelLogout(ctx, { userId, clientId: client._id, gv });
   await markAccessApproved(ctx, client, userId, args.actor);
   await recordAudit(ctx, {
     actor: args.actor,
@@ -220,8 +224,9 @@ export const revoke = internalMutation({
         clientId: g.clientId,
         reason: "last_grant_revoked",
       });
-      await scheduleBackchannelLogout(ctx, { userId: g.userId, clientId: g.clientId, gv });
     }
+    // Último grant: corte total. Senão, só a troca de perfil: o app renova o token (refresh segue valendo).
+    await scheduleBackchannelLogout(ctx, { userId: g.userId, clientId: g.clientId, gv });
     await recordAudit(ctx, {
       actor,
       action: "grant.revoked",
@@ -361,8 +366,10 @@ export async function setUserClientGrants(
         clientId,
         reason: "last_grant_revoked",
       });
-      await scheduleBackchannelLogout(ctx, { userId, clientId, gv });
     }
+    // Um único aviso por chamada: corte total (lista vazia) ou só troca de grants. Quem não
+    // tinha acesso antes não tem token para renovar.
+    if (existing.length > 0) await scheduleBackchannelLogout(ctx, { userId, clientId, gv });
     for (const g of toDelete) {
       const { profile, scopes, modifiers, dimensions } = g;
       await recordAudit(ctx, {
