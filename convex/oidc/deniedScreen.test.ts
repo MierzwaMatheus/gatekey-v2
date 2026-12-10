@@ -104,14 +104,21 @@ describe("negação de acesso: mensagem amigável e tela do GateKey", () => {
     const user = await createVerifiedUser(harness, "revogada@mmlo.app");
     const res = await harness.root.fetch(await authorizeUrl(clientId));
     const requestId = new URL(res.headers.get("location")!).searchParams.get("auth_request")!;
+    const browserBinding = "denied-screen-test-browser-binding-123";
     const ok = await user.asUser.mutation(api.oidc.authorize.completeAuthorization, {
       requestId,
       approveConsent: true,
+      browserBinding,
     });
     if (ok.status !== "complete") throw new Error(`expected complete, got ${ok.status}`);
     const sessionRes = await harness.root.fetch("/t/mmlo/session", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Origin: "https://auth.mmlo.app",
+        "Sec-Fetch-Site": "same-origin",
+        Cookie: `__Host-gk_handoff=${encodeURIComponent(browserBinding)}`,
+      },
       body: new URLSearchParams({ handoffCode: ok.handoffCode }).toString(),
     });
     const ssoCookie = (sessionRes.headers.get("set-cookie") ?? "").split(";")[0]!;
