@@ -1,0 +1,105 @@
+export type PasskeyCreationOptionsJSON = {
+  rp: { id: string; name: string };
+  user: { id: string; name: string; displayName: string };
+  challenge: string;
+  pubKeyCredParams: Array<{ alg: number; type: "public-key" }>;
+  timeout: number;
+  excludeCredentials: Array<{ id: string; type: "public-key"; transports?: string[] }>;
+  authenticatorSelection: {
+    residentKey: "required";
+    requireResidentKey: true;
+    userVerification: "required";
+  };
+  attestation: "none";
+  extensions: Record<string, never>;
+};
+
+export type PasskeyRegistrationResponseJSON = {
+  id: string;
+  rawId: string;
+  response: {
+    clientDataJSON: string;
+    attestationObject: string;
+    transports?: string[];
+  };
+  clientExtensionResults: Record<string, never>;
+  type: "public-key";
+};
+
+export function base64UrlToBuffer(value: string): ArrayBuffer {
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+export function bufferToBase64Url(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]!);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export async function registerPasskeyWithBrowser(
+  options: PasskeyCreationOptionsJSON,
+): Promise<PasskeyRegistrationResponseJSON> {
+  if (typeof navigator === "undefined" || !navigator.credentials?.create) {
+    throw new Error("Este navegador não suporta cadastro de passkeys (WebAuthn).");
+  }
+
+  const publicKey: PublicKeyCredentialCreationOptions = {
+    rp: options.rp,
+    user: {
+      id: base64UrlToBuffer(options.user.id),
+      name: options.user.name,
+      displayName: options.user.displayName,
+    },
+    challenge: base64UrlToBuffer(options.challenge),
+    pubKeyCredParams: options.pubKeyCredParams.map((p) => ({
+      alg: p.alg,
+      type: p.type,
+    })),
+    timeout: options.timeout,
+    excludeCredentials: options.excludeCredentials.map((cred) => ({
+      id: base64UrlToBuffer(cred.id),
+      type: cred.type,
+      ...(cred.transports ? { transports: cred.transports as AuthenticatorTransport[] } : {}),
+    })),
+    authenticatorSelection: options.authenticatorSelection,
+    attestation: options.attestation,
+  };
+
+  const credential = (await navigator.credentials.create({
+    publicKey,
+  })) as PublicKeyCredential | null;
+
+  if (!credential) {
+    throw new Error("Cadastro de passkey cancelado.");
+  }
+
+  const attestationResponse = credential.response as AuthenticatorAttestationResponse & {
+    getTransports?: () => string[];
+  };
+  const transports =
+    typeof attestationResponse.getTransports === "function"
+      ? attestationResponse.getTransports()
+      : undefined;
+
+  return {
+    id: credential.id,
+    rawId: bufferToBase64Url(credential.rawId),
+    type: "public-key",
+    response: {
+      clientDataJSON: bufferToBase64Url(attestationResponse.clientDataJSON),
+      attestationObject: bufferToBase64Url(attestationResponse.attestationObject),
+      ...(transports && transports.length > 0 ? { transports } : {}),
+    },
+    clientExtensionResults: {},
+  };
+}
