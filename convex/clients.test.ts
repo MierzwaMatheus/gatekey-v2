@@ -150,7 +150,7 @@ describe("clients.create", () => {
     ).rejects.toThrow(/INVALID_SESSION_CONFIG/);
   });
 
-  test.each(["gv", "iss", "aud", "sub", "exp"])(
+  test.each(["gv", "iss", "aud", "sub", "exp", "iat", "jti"])(
     "recusa mapper que mexe na claim intocável %s",
     async (claim) => {
       const { t, tenantId } = await setup();
@@ -178,7 +178,7 @@ describe("clients.create", () => {
     const mappers = [
       { kind: "preset" as const, preset: "keycloak" as const },
       { kind: "block" as const, block: "roles" as const, enabled: false },
-      { kind: "userAttribute" as const, claim: "empresa", path: "empresa.nome" },
+      { kind: "userAttribute" as const, claim: "empresa", path: "metadata.empresa.nome" },
     ];
     const id = await t.mutation(internal.clients.create, {
       actor: system,
