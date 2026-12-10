@@ -141,7 +141,7 @@ describe("OIDC /token endpoint", () => {
       scopes: ["links:write"],
       modifiers: ["bypass_limit"],
     });
-    expect(atPayload.profile).toEqual({ displayName: "Alice", email: "alice@mmlo.app" });
+    expect(atPayload.profile).toEqual({ email: "alice@mmlo.app", email_verified: true });
     expect((atPayload.exp as number) - (atPayload.iat as number)).toBe(300);
 
     // Verify id_token RS256 against published JWKS + nonce
