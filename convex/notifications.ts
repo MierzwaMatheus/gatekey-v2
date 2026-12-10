@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { getAccessSchema } from "./accessSchema";
@@ -8,11 +8,13 @@ import { userMatchesAudience } from "./lib/notificationAudience";
 import { actor } from "./lib/validators";
 import { notificationAudience } from "./schema/notifications";
 
+type NotificationAudience = Infer<typeof notificationAudience>;
+
 export const MAX_TITLE = 120;
 export const MAX_BODY = 2000;
 export const MAX_AUDIENCE_USERS = 100;
 
-function assertText(title: string, body: string, link: string | undefined) {
+export function assertText(title: string, body: string, link: string | undefined) {
   const t = title.trim();
   if (t.length === 0 || t.length > MAX_TITLE) {
     fail("INVALID_NOTIFICATION", `O título tem de ter de 1 a ${MAX_TITLE} caracteres.`);
@@ -42,6 +44,46 @@ async function grantsByUser(ctx: QueryCtx, clientId: Id<"clients">) {
 }
 
 /**
+ * Valida o público de uma notificação ou novidade dentro do client (#22, #23) e devolve quantos
+ * usuários com grant se encaixam agora.
+ */
+export async function assertAudience(
+  ctx: QueryCtx,
+  client: Doc<"clients">,
+  audience: NotificationAudience,
+): Promise<number> {
+  const byUser = await grantsByUser(ctx, client._id);
+  if (audience.kind === "users") {
+    if (audience.userIds.length === 0 || audience.userIds.length > MAX_AUDIENCE_USERS) {
+      fail("INVALID_AUDIENCE", `Informe de 1 a ${MAX_AUDIENCE_USERS} usuários.`);
+    }
+    const missing = audience.userIds.filter((id) => !byUser.has(id));
+    if (missing.length > 0) {
+      fail("USER_WITHOUT_GRANT", `Usuários sem grant neste client: ${missing.join(", ")}`);
+    }
+  } else if (audience.kind === "grants") {
+    if (audience.profiles.length === 0 && audience.scopes.length === 0) {
+      fail("INVALID_AUDIENCE", "Informe ao menos um perfil ou escopo.");
+    }
+    const schema = await getAccessSchema(ctx, client._id);
+    if (!schema) fail("NO_ACCESS_SCHEMA", "O client ainda não tem accessSchema.");
+    for (const p of audience.profiles) {
+      if (!schema.profiles.some((x) => x.key === p)) {
+        fail("UNKNOWN_PROFILE", `Perfil "${p}" não existe.`);
+      }
+    }
+    for (const s of audience.scopes) {
+      if (!schema.scopes.some((x) => x.key === s)) {
+        fail("UNKNOWN_SCOPE", `Escopo "${s}" não existe.`);
+      }
+    }
+  }
+  return [...byUser.entries()].filter(([userId, grants]) =>
+    userMatchesAudience(audience, userId, grants),
+  ).length;
+}
+
+/**
  * Cria a notificação de um client para usuários que têm grant nele (#23). O app só notifica o
  * próprio client; quem chama (API ou painel) já resolveu qual é. Devolve quantos usuários
  * se encaixam no público agora.
@@ -61,38 +103,8 @@ export const create = internalMutation({
     if (client.disabled) fail("CLIENT_DISABLED", "Client desativado.");
     assertText(args.title, args.body, args.link);
 
-    const byUser = await grantsByUser(ctx, client._id);
     const audience = args.audience;
-
-    if (audience.kind === "users") {
-      if (audience.userIds.length === 0 || audience.userIds.length > MAX_AUDIENCE_USERS) {
-        fail("INVALID_AUDIENCE", `Informe de 1 a ${MAX_AUDIENCE_USERS} usuários.`);
-      }
-      const missing = audience.userIds.filter((id) => !byUser.has(id));
-      if (missing.length > 0) {
-        fail("USER_WITHOUT_GRANT", `Usuários sem grant neste client: ${missing.join(", ")}`);
-      }
-    } else if (audience.kind === "grants") {
-      if (audience.profiles.length === 0 && audience.scopes.length === 0) {
-        fail("INVALID_AUDIENCE", "Informe ao menos um perfil ou escopo.");
-      }
-      const schema = await getAccessSchema(ctx, client._id);
-      if (!schema) fail("NO_ACCESS_SCHEMA", "O client ainda não tem accessSchema.");
-      for (const p of audience.profiles) {
-        if (!schema.profiles.some((x) => x.key === p)) {
-          fail("UNKNOWN_PROFILE", `Perfil "${p}" não existe.`);
-        }
-      }
-      for (const s of audience.scopes) {
-        if (!schema.scopes.some((x) => x.key === s)) {
-          fail("UNKNOWN_SCOPE", `Escopo "${s}" não existe.`);
-        }
-      }
-    }
-
-    const recipientCount = [...byUser.entries()].filter(([userId, grants]) =>
-      userMatchesAudience(audience, userId, grants),
-    ).length;
+    const recipientCount = await assertAudience(ctx, client, audience);
 
     const notificationId = await ctx.db.insert("notifications", {
       tenantId: client.tenantId,
