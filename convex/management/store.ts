@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { isSuspendedIn } from "../suspension";
 import { internalQuery } from "../_generated/server";
 import { getPrimaryEmail } from "../lib/userEmails";
 
@@ -53,6 +54,11 @@ export const grantsOfUser = internalQuery({
       .query("grants")
       .withIndex("by_user_client", (q) => q.eq("userId", userId).eq("clientId", clientId))
       .collect();
-    return { userId, email: await getPrimaryEmail(ctx, userId), grants };
+    return {
+      userId,
+      email: await getPrimaryEmail(ctx, userId),
+      grants,
+      suspended: await isSuspendedIn(ctx, userId, clientId),
+    };
   },
 });

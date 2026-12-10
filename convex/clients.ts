@@ -247,8 +247,11 @@ export const update = internalMutation({
     if (args.managementScopes !== undefined) {
       const scopes = [...new Set(args.managementScopes)];
       assertManagementScopes(scopes);
-      if (scopes.length > 0 && client.type !== "confidential") {
-        fail("MANAGEMENT_SCOPES_NOT_ALLOWED", "Só client confidencial usa a Management API.");
+      if (scopes.length > 0 && client.type !== "confidential" && !client.serverSecretHash) {
+        fail(
+          "MANAGEMENT_SCOPES_NOT_ALLOWED",
+          "Só client confidencial ou app com credencial de servidor usa a Management API.",
+        );
       }
       patch.managementScopes = scopes;
     }
@@ -310,5 +313,34 @@ export const effectiveSession = internalQuery({
     const tenant = await ctx.db.get("tenants", client.tenantId);
     if (!tenant) fail("NOT_FOUND", "Tenant não existe.");
     return resolveSession(tenant.sessionDefaults, client.session);
+  },
+});
+
+/** Define (hash) ou remove (null) a credencial de servidor de um app público. */
+export const setServerSecret = internalMutation({
+  args: {
+    actor,
+    auditOrigin: v.optional(v.string()),
+    clientId: v.id("clients"),
+    serverSecretHash: v.union(v.string(), v.null()),
+  },
+  handler: async (ctx, { actor, auditOrigin, clientId, serverSecretHash }) => {
+    const client = await ctx.db.get("clients", clientId);
+    if (!client) fail("NOT_FOUND", "Client não existe.");
+    if (client.type !== "public") {
+      fail(
+        "NOT_PUBLIC",
+        "Credencial de servidor é só para app público; confidencial usa o secret.",
+      );
+    }
+    await ctx.db.patch("clients", clientId, { serverSecretHash: serverSecretHash ?? undefined });
+    await recordAudit(ctx, {
+      actor,
+      action: serverSecretHash ? "client.server_secret_rotated" : "client.server_secret_removed",
+      target: { type: "client", id: clientId },
+      tenantId: client.tenantId,
+      clientId,
+      details: auditOrigin ? { origin: auditOrigin } : undefined,
+    });
   },
 });

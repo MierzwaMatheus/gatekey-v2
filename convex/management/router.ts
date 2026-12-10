@@ -332,7 +332,12 @@ const routes: Route[] = [
             ].filter((r) => r.grants.length > 0)
           : [];
         return list(
-          rows.map((r) => ({ userId: r.userId, email: r.email, grants: r.grants.map(grantOut) })),
+          rows.map((r) => ({
+            userId: r.userId,
+            email: r.email,
+            suspended: r.suspended,
+            grants: r.grants.map(grantOut),
+          })),
           { isDone: true, continueCursor: "" },
         );
       }

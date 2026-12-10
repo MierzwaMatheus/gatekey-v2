@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { internal } from "../_generated/api";
 import { hashClientSecret } from "../lib/clientSecret";
 import { createOidcTest, createTenantAndClient } from "../../tests/oidc/setup";
-import { api, grantTo, mkUser, setSchema } from "../../tests/management/setup";
+import { api, grantTo, mkUser } from "../../tests/management/setup";
 
 const system = { type: "system" as const };
 const SERVER_SECRET = "segredo-do-servidor-do-app-123456";
@@ -34,7 +34,14 @@ async function spa() {
     signupMode: "invite",
     redirectUris: ["https://short.mmlo.app/callback"],
   });
-  await setSchema(harness, app.clientDocId);
+  await harness.root.mutation(internal.accessSchema.set, {
+    actor: system,
+    clientId: app.clientDocId,
+    profiles: [{ key: "gerente", dimensions: [] }],
+    scopes: [],
+    modifiers: [],
+    dimensions: [],
+  });
   return { harness, app };
 }
 

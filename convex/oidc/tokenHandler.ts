@@ -293,13 +293,33 @@ export async function handleToken(
   }
 
   if (grantType === "client_credentials") {
+    // App público só com credencial de servidor (o secret do confidencial já foi conferido acima).
     if (client.type !== "confidential") {
-      return tokenError(
-        "unauthorized_client",
-        "client_credentials exige um client confidencial.",
-        400,
-        corsHeaders,
-      );
+      if (!client.serverSecretHash) {
+        return tokenError(
+          "unauthorized_client",
+          "client_credentials exige client confidencial ou credencial de servidor.",
+          400,
+          corsHeaders,
+        );
+      }
+      if (
+        !creds.clientSecret ||
+        !(await verifyClientSecret(creds.clientSecret, client.serverSecretHash))
+      ) {
+        await ctx.runMutation(internal.audit.record, {
+          actor: { type: "client", clientId: client._id },
+          action: "oidc.client_auth_failed",
+          target: { type: "client", id: client._id },
+          tenantId: tenant._id,
+          clientId: client._id,
+          details: { grantType },
+        });
+        return tokenError("invalid_client", "Credencial de servidor inválida.", 401, {
+          ...corsHeaders,
+          "WWW-Authenticate": 'Basic realm="gatekey"',
+        });
+      }
     }
 
     // Só escopos da Management API que o client tem permissão de pedir (`managementScopes`).

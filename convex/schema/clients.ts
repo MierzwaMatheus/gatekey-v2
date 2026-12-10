@@ -19,6 +19,11 @@ export const clientsTables = {
     type: clientType,
     /** SHA-256 (base64url) do secret; só em client confidencial. O secret nunca é guardado. */
     secretHash: v.optional(v.string()),
+    /**
+     * Credencial de servidor de app público (SPA): SHA-256 do segredo que só o backend do app
+     * usa, e só no `client_credentials` (Management API). O login do navegador segue sem segredo.
+     */
+    serverSecretHash: v.optional(v.string()),
     /** URIs exatas ou curinga no fim do path; loopback aceita qualquer porta no authorize. */
     redirectUris: v.array(v.string()),
     postLogoutRedirectUris: v.array(v.string()),

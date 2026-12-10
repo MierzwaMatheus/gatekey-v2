@@ -67,7 +67,10 @@ export async function authenticate(
       "A Management API aceita só token de client (client_credentials), não de usuário.",
     );
   }
-  if (client.type !== "confidential") return unauthorized("Token inválido para este client.");
+  // App público só entra com credencial de servidor ativa (tirar a credencial corta o acesso).
+  if (client.type !== "confidential" && !client.serverSecretHash) {
+    return unauthorized("Token inválido para este client.");
+  }
 
   try {
     await enforceRateLimit(ctx, "management_api.client", client.clientId, {

@@ -13,11 +13,14 @@ import {
 } from "../lib/validators";
 import { requireClientAdmin, requireTenantAdmin, userActor } from "./auth";
 
-export type PublicClient = Omit<Doc<"clients">, "secretHash"> & { hasSecret: boolean };
+export type PublicClient = Omit<Doc<"clients">, "secretHash" | "serverSecretHash"> & {
+  hasSecret: boolean;
+  hasServerSecret: boolean;
+};
 
 export function toPublicClient(doc: Doc<"clients">): PublicClient {
-  const { secretHash, ...rest } = doc;
-  return { ...rest, hasSecret: Boolean(secretHash) };
+  const { secretHash, serverSecretHash, ...rest } = doc;
+  return { ...rest, hasSecret: Boolean(secretHash), hasServerSecret: Boolean(serverSecretHash) };
 }
 
 export const listByTenant = query({
