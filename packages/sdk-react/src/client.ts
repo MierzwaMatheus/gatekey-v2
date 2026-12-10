@@ -121,12 +121,15 @@ type PkceTransaction = {
 export class GateKeyError extends Error {
   readonly code: string;
   readonly detail: string;
+  readonly stateVerified: boolean;
 
-  constructor(code: string, message: string) {
-    super(friendlyMessageFor(code, message));
+  constructor(code: string, message: string, options?: { stateVerified?: boolean }) {
+    const stateVerified = options?.stateVerified === true;
+    super(friendlyMessageFor(code, message, { stateVerified }));
     this.name = "GateKeyError";
     this.code = code;
     this.detail = message;
+    this.stateVerified = stateVerified;
   }
 }
 
@@ -330,19 +333,11 @@ export class GateKeyClient {
     const href = urlString ?? (typeof window !== "undefined" ? window.location.href : "");
     const url = new URL(href);
     const error = url.searchParams.get("error");
-    if (error) {
-      const desc = url.searchParams.get("error_description") ?? error;
-      this.consumeTransaction();
-      const err = new GateKeyError(error, desc);
-      this.updateSnapshot({ status: "unauthenticated", error: err });
-      throw err;
-    }
-
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state");
     const tx = this.consumeTransaction();
 
-    if (!code || !state || !tx) {
+    if (!state || !tx) {
       const err = new GateKeyError(
         "invalid_callback",
         "Parâmetros de callback ausentes ou transação PKCE não encontrada.",
@@ -353,6 +348,22 @@ export class GateKeyClient {
 
     if (tx.state !== state) {
       const err = new GateKeyError("state_mismatch", "Parâmetro state do callback não confere.");
+      this.updateSnapshot({ status: "unauthenticated", error: err });
+      throw err;
+    }
+
+    if (error) {
+      const desc = url.searchParams.get("error_description") ?? error;
+      const err = new GateKeyError(error, desc, { stateVerified: true });
+      this.updateSnapshot({ status: "unauthenticated", error: err });
+      throw err;
+    }
+
+    if (!code) {
+      const err = new GateKeyError(
+        "invalid_callback",
+        "Parâmetros de callback ausentes ou transação PKCE não encontrada.",
+      );
       this.updateSnapshot({ status: "unauthenticated", error: err });
       throw err;
     }

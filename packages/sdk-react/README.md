@@ -20,7 +20,10 @@ if (error) {
 ```
 
 `describeGateKeyError(error, { appName? })` aceita qualquer erro (do retorno OIDC, da troca do
-code, da renovação ou de rede) e devolve `{ message, code? }`, sem nunca expor texto técnico.
+code, da renovação ou de rede) e devolve `{ message, code? }`, sem expor texto técnico nem texto
+arbitrário da URL: a descrição do retorno (`error_description`) só é aceita em `access_denied`
+quando o `state` confere com a transação de login iniciada pelo navegador; fora disso, sempre sai a
+frase fixa em pt-BR.
 
 ## Licença
 

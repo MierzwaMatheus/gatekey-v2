@@ -43,7 +43,9 @@ const BY_CODE: Record<string, string> = {
   http_429: "Muitas tentativas. Espere um pouco e tente de novo.",
 };
 
-function isCodedError(error: unknown): error is { code: string; message?: string } {
+function isCodedError(
+  error: unknown,
+): error is { code: string; message?: string; stateVerified?: boolean } {
   return (
     typeof error === "object" &&
     error !== null &&
@@ -60,9 +62,9 @@ export function looksLikeNetworkError(error: unknown): boolean {
  * Transforma o erro do login (o `error` de `useGateKey()`, ou o que `handleCallback` lança)
  * numa frase pt-BR amigável, mantendo o código técnico à parte.
  *
- * `access_denied` usa a frase que o GateKey já manda pronta (suspenso, sem convite, app
- * desativado...) quando houver; os demais códigos têm frase própria e a descrição técnica
- * do servidor nunca aparece.
+ * `access_denied` só usa a frase enviada pelo GateKey quando `stateVerified` for `true`
+ * (ou seja, quando o `state` do callback bateu com a transação pendente); caso contrário,
+ * cai na frase fixa do mapa para impedir injeção de texto via URL.
  */
 export function describeGateKeyError(
   error: unknown,
@@ -71,8 +73,10 @@ export function describeGateKeyError(
   if (isCodedError(error)) {
     const { code } = error;
     if (code === "access_denied") {
-      const text = typeof error.message === "string" ? error.message.trim() : "";
-      if (text && text !== code) return { code, message: text };
+      if (error.stateVerified === true) {
+        const text = typeof error.message === "string" ? error.message.trim() : "";
+        if (text && text !== code) return { code, message: text };
+      }
       const app = options.appName ? `ao ${options.appName}` : "a este app";
       return { code, message: `Você não tem acesso ${app}. ${ADMIN_HINT}` };
     }
@@ -93,9 +97,16 @@ export function describeGateKeyError(
 }
 
 /** Mensagem que o `GateKeyError` carrega: já amigável, com o texto técnico guardado em `detail`. */
-export function friendlyMessageFor(code: string, rawMessage: string): string {
+export function friendlyMessageFor(
+  code: string,
+  rawMessage: string,
+  options?: { stateVerified?: boolean },
+): string {
+  const stateVerified = options?.stateVerified === true;
   const raw = rawMessage.trim();
-  // access_denied sem frase própria fica para o describeGateKeyError (que sabe o nome do app).
-  if (code === "access_denied" && (!raw || raw === code)) return code;
-  return describeGateKeyError({ code, message: rawMessage }).message;
+  // access_denied sem frase própria confiável fica para o describeGateKeyError (que sabe o nome do app).
+  if (code === "access_denied" && (!stateVerified || !raw || raw === code)) {
+    return describeGateKeyError({ code, message: rawMessage, stateVerified: false }).message;
+  }
+  return describeGateKeyError({ code, message: rawMessage, stateVerified }).message;
 }
