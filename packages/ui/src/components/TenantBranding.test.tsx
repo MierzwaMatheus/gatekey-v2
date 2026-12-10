@@ -14,8 +14,9 @@ describe("BrandLogo", () => {
     expect(img).toHaveAttribute("data-tone", "color");
     expect(img.getAttribute("src")).toBeTruthy();
 
-    const { container: mmloContainer } = render(<MmloLogo />);
-    expect(mmloContainer.querySelector("svg")).toBeInTheDocument();
+    render(<MmloLogo />);
+    const mmlo = screen.getByRole("img", { name: "mmlo" });
+    expect(mmlo.getAttribute("src")).toMatch(/mm-lockup-horizontal-dark/);
   });
 
   it("renderiza <img> com o src informado quando sobrescrito", () => {
