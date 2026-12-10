@@ -46,7 +46,9 @@ Defina `ISSUER_BASE_URL=https://auth.mmlo.app` e `SITE_URL=https://auth.mmlo.app
      &state=<state>
      &nonce=<nonce>
    ```
-3. Se não houver sessão SSO válida (ou faltar MFA/consentimento), o GateKey redireciona para `/login` ou `/consent` na SPA da central. Ao concluir, a SPA chama `api.oidc.authorize.completeAuthorization` e redireciona o navegador para `redirect_uri?code=...&state=...`.
+3. Se não houver sessão SSO válida (ou faltar MFA/consentimento), o GateKey redireciona para `/login` ou `/consent` na SPA da central. Ao concluir, o GateKey aplica `resolveAccess` (`pending` → `/t/<slug>/acesso-pendente`, `denied` → `error=access_denied`) e, se permitido, redireciona o navegador para `redirect_uri?code=...&state=...`.
+   - `redirect_uri` e `post_logout_redirect_uri` aceitam comparação exata ou curinga apenas no fim do path (`https://app.mmlo.app/*`, mesmo esquema, host e porta exatos).
+   - Configure `webOrigins` no client (origens exatas e/ou `"+"` para derivar das `redirectUris`) para liberar CORS em `/token`, `/userinfo`, `/revoke` e `/logout`.
 4. No callback, valide `state` e troque o `code` (uso único, 60 s) via `POST /t/<slug>/token` (`application/x-www-form-urlencoded`):
    ```text
    grant_type=authorization_code&client_id=<client_id>&redirect_uri=...&code=...&code_verifier=<code_verifier>
