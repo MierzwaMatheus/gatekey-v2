@@ -8,6 +8,7 @@ import {
   type QueryCtx,
 } from "../_generated/server";
 import { resolveUserClientAccess } from "../access";
+import { identityForClient } from "../userPrefs";
 import { recordAudit } from "../audit";
 import { resolveSession } from "../lib/session";
 import { getPrimaryEmail } from "../lib/userEmails";
@@ -689,6 +690,7 @@ async function loadUserTokenContext(
   return {
     email,
     metadata: (profileRow?.metadata as Record<string, unknown> | undefined) ?? null,
+    prefs: await identityForClient(ctx, userId, clientDocId),
     gv: gvRow?.gv ?? 0,
     grants,
   };
