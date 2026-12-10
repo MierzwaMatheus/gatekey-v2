@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, type QueryCtx } from "./_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { getAccessSchema } from "./accessSchema";
 import { recordAudit } from "./audit";
 import { fail } from "./lib/errors";
@@ -115,3 +115,114 @@ export const create = internalMutation({
     return { notificationId, recipientCount };
   },
 });
+
+// ---------------------------------------------------------------------------
+// Leitura (T15): o público é resolvido aqui, com `userMatchesAudience`.
+// ---------------------------------------------------------------------------
+
+/** Quantas notificações recentes do client entram na conta (sino e contador). */
+export const READ_WINDOW = 200;
+export const DEFAULT_LIST_LIMIT = 50;
+
+export type NotificationReader = {
+  client: Doc<"clients">;
+  userId: Id<"users">;
+  /** Grants do usuário NO client. */
+  grants: Doc<"grants">[];
+};
+
+async function readIds(ctx: QueryCtx, reader: NotificationReader): Promise<Set<string>> {
+  const rows = await ctx.db
+    .query("notificationReads")
+    .withIndex("by_user_client", (q) =>
+      q.eq("userId", reader.userId).eq("clientId", reader.client._id),
+    )
+    .collect();
+  return new Set(rows.map((r) => r.notificationId as string));
+}
+
+/** Notificações do client que são para este usuário, mais novas primeiro. */
+async function visibleFor(
+  ctx: QueryCtx,
+  reader: NotificationReader,
+): Promise<Doc<"notifications">[]> {
+  const recent = await ctx.db
+    .query("notifications")
+    .withIndex("by_client_createdAt", (q) => q.eq("clientId", reader.client._id))
+    .order("desc")
+    .take(READ_WINDOW);
+  return recent.filter((n) => userMatchesAudience(n.audience, reader.userId, reader.grants));
+}
+
+export async function listForUser(
+  ctx: QueryCtx,
+  reader: NotificationReader,
+  limit = DEFAULT_LIST_LIMIT,
+) {
+  const [visible, read] = await Promise.all([visibleFor(ctx, reader), readIds(ctx, reader)]);
+  const items = visible.slice(0, Math.min(Math.max(limit, 1), READ_WINDOW)).map((n) => ({
+    _id: n._id,
+    title: n.title,
+    body: n.body,
+    link: n.link,
+    createdAt: n.createdAt,
+    isRead: read.has(n._id),
+  }));
+  const unreadCount = visible.filter((n) => !read.has(n._id)).length;
+  return { items, unreadCount };
+}
+
+export async function unreadCountFor(ctx: QueryCtx, reader: NotificationReader): Promise<number> {
+  const [visible, read] = await Promise.all([visibleFor(ctx, reader), readIds(ctx, reader)]);
+  return visible.filter((n) => !read.has(n._id)).length;
+}
+
+/** Marca (ou desmarca) uma notificação do client que é para o usuário. Idempotente. */
+export async function setReadFor(
+  ctx: MutationCtx,
+  reader: NotificationReader,
+  notificationId: Id<"notifications">,
+  isRead: boolean,
+): Promise<void> {
+  const n = await ctx.db.get("notifications", notificationId);
+  if (
+    !n ||
+    n.clientId !== reader.client._id ||
+    !userMatchesAudience(n.audience, reader.userId, reader.grants)
+  ) {
+    fail("NOT_FOUND", "Notificação não encontrada.");
+  }
+  const existing = await ctx.db
+    .query("notificationReads")
+    .withIndex("by_user_notification", (q) =>
+      q.eq("userId", reader.userId).eq("notificationId", notificationId),
+    )
+    .unique();
+  if (isRead && !existing) {
+    await ctx.db.insert("notificationReads", {
+      notificationId,
+      clientId: reader.client._id,
+      userId: reader.userId,
+      readAt: Date.now(),
+    });
+  } else if (!isRead && existing) {
+    await ctx.db.delete("notificationReads", existing._id);
+  }
+}
+
+export async function markAllReadFor(ctx: MutationCtx, reader: NotificationReader): Promise<number> {
+  const [visible, read] = await Promise.all([visibleFor(ctx, reader), readIds(ctx, reader)]);
+  const now = Date.now();
+  let marked = 0;
+  for (const n of visible) {
+    if (read.has(n._id)) continue;
+    await ctx.db.insert("notificationReads", {
+      notificationId: n._id,
+      clientId: reader.client._id,
+      userId: reader.userId,
+      readAt: now,
+    });
+    marked++;
+  }
+  return marked;
+}
