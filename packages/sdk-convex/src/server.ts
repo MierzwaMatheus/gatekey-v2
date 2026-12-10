@@ -1,3 +1,5 @@
+import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+
 export type GateKeyAuthProviderOptions = {
   /** Issuer do tenant, ex.: `https://auth.mmlo.app/t/<slug>`. */
   issuer: string;
@@ -302,4 +304,118 @@ export async function requireAccess(
   }
 
   return { identity, access };
+}
+
+// ---- Corte imediato: OIDC Back-Channel Logout ---------------------------------------------
+
+const BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout";
+
+export type VerifyLogoutTokenOptions = {
+  /** O `logout_token` recebido no POST (campo `logout_token` do formulário). */
+  token: string;
+  /** Issuer do tenant, ex.: `https://auth.mmlo.app/t/<slug>`. */
+  issuer: string;
+  /** `clientId` do app no GateKey (precisa bater com o `aud`). */
+  clientId: string;
+  /** Opcional: sobrescreve a URL do JWKS (padrão: `<issuer>/jwks`). */
+  jwksUrl?: string;
+  /** Tolerância de relógio em segundos (padrão 5). */
+  clockToleranceSeconds?: number;
+};
+
+export type GateKeyLogoutClaims = {
+  /** Id da pessoa no GateKey (o mesmo `identity.subject` do Convex). */
+  sub: string;
+  /** Versão do acesso da pessoa neste app; tokens com `gv` menor devem ser recusados. */
+  gv: number;
+  iat: number;
+  jti: string;
+};
+
+export class GateKeyLogoutTokenError extends Error {
+  readonly code = "INVALID_LOGOUT_TOKEN" as const;
+
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "GateKeyLogoutTokenError";
+  }
+}
+
+type RemoteJwks = ReturnType<typeof createRemoteJWKSet>;
+const jwksCache = new Map<string, RemoteJwks>();
+
+function remoteJwks(url: string): RemoteJwks {
+  let jwks = jwksCache.get(url);
+  if (!jwks) {
+    jwks = createRemoteJWKSet(new URL(url));
+    jwksCache.set(url, jwks);
+  }
+  return jwks;
+}
+
+/**
+ * Valida o `logout_token` do GateKey (OIDC Back-Channel Logout 1.0): assinatura RS256 pelo JWKS
+ * do tenant, `iss`, `aud`, `exp`, `typ: logout+jwt`, o evento de logout e a ausência de `nonce`.
+ * Devolve `{ sub, gv, iat, jti }` ou lança `GateKeyLogoutTokenError`.
+ */
+export async function verifyLogoutToken(
+  options: VerifyLogoutTokenOptions,
+): Promise<GateKeyLogoutClaims> {
+  const issuer = normalizeIssuer(options.issuer);
+  const jwksUrl = options.jwksUrl ?? `${issuer}/jwks`;
+
+  let payload: JWTPayload;
+  try {
+    ({ payload } = await jwtVerify(options.token, remoteJwks(jwksUrl), {
+      issuer,
+      audience: options.clientId,
+      algorithms: ["RS256"],
+      typ: "logout+jwt",
+      requiredClaims: ["iss", "aud", "sub", "iat", "exp", "jti"],
+      clockTolerance: options.clockToleranceSeconds ?? 5,
+    }));
+  } catch (cause) {
+    throw new GateKeyLogoutTokenError("logout_token inválido.", { cause });
+  }
+
+  const events = asRecord(payload.events);
+  if (!events || !asRecord(events[BACKCHANNEL_LOGOUT_EVENT])) {
+    throw new GateKeyLogoutTokenError("logout_token sem o evento de back-channel logout.");
+  }
+  if ("nonce" in payload) {
+    throw new GateKeyLogoutTokenError("logout_token não pode ter nonce.");
+  }
+  const { sub, iat, jti, gv } = payload as JWTPayload & { gv?: unknown };
+  if (
+    typeof sub !== "string" ||
+    typeof jti !== "string" ||
+    typeof iat !== "number" ||
+    typeof gv !== "number" ||
+    !Number.isFinite(gv)
+  ) {
+    throw new GateKeyLogoutTokenError("logout_token sem sub, jti, iat ou gv válidos.");
+  }
+  return { sub, gv, iat, jti };
+}
+
+export type RevocationRecord = {
+  /** `gv` do último logout_token recebido para a pessoa. */
+  gv: number;
+  /** Quando o app gravou o aviso (ms, `Date.now()`). */
+  revokedAt: number;
+};
+
+/**
+ * Conferência pura para o app: `true` quando o access token da pessoa deve ser recusado.
+ * `tokenGv` vem do token (`getAccessFromIdentity(identity).gv`); `tokenIat` (segundos) só
+ * entra quando o token não traz `gv`. Sem aviso gravado (`revocation` vazio), nada é recusado.
+ */
+export function isTokenRevoked(
+  token: { tokenGv?: number | null; tokenIat?: number | null },
+  revocation: RevocationRecord | null | undefined,
+): boolean {
+  if (!revocation) return false;
+  if (typeof token.tokenGv === "number") return token.tokenGv < revocation.gv;
+  if (typeof token.tokenIat === "number") return token.tokenIat * 1000 <= revocation.revokedAt;
+  return true;
 }

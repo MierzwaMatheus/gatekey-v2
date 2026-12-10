@@ -132,6 +132,31 @@ describe("Painel /admin — seções", () => {
     expect(screen.getByText(/não será exibido novamente/i)).toBeInTheDocument();
   });
 
+  it("ClientsSection envia a URL de back-channel logout (e vazio vira nada)", async () => {
+    queryResolver = (name) => (name === "admin/clients:listByTenant" ? [] : undefined);
+    mockActionFn.mockResolvedValue({ id: CLIENT_ID, clientId: "gk_abc123", secret: null });
+
+    render(<ClientsSection />);
+
+    fireEvent.click(screen.getByRole("button", { name: /novo client/i }));
+    fireEvent.change(screen.getByLabelText(/^nome$/i), { target: { value: "Tucano" } });
+    fireEvent.change(screen.getByLabelText(/^redirect uris/i), {
+      target: { value: "https://tucano.mmlo.app/cb" },
+    });
+    fireEvent.change(screen.getByLabelText(/back-channel logout/i), {
+      target: { value: " https://tucano.convex.site/gatekey/logout " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /criar client/i }));
+
+    await waitFor(() => {
+      expect(mockActionFn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          backchannelLogoutUri: "https://tucano.convex.site/gatekey/logout",
+        }),
+      );
+    });
+  });
+
   it("AccessSchemaSection adiciona perfil e salva schema", async () => {
     queryResolver = (name) => {
       if (name === "admin/clients:listByTenant") {

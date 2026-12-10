@@ -29,6 +29,11 @@ export const clientsTables = {
     postLogoutRedirectUris: v.array(v.string()),
     /** Origens CORS permitidas (estilo Keycloak): origens exatas e/ou `"+"` (deriva das redirectUris). */
     webOrigins: v.optional(v.array(v.string())),
+    /**
+     * Endpoint do app que recebe o OIDC Back-Channel Logout (POST `logout_token`) quando a
+     * pessoa perde o acesso ao app (suspensão, remoção do último grant).
+     */
+    backchannelLogoutUri: v.optional(v.string()),
     signupMode,
     /** Perfil dado a quem se cadastra num client `open`. Sem ele, o acesso fica pendente. */
     defaultProfile: v.optional(v.string()),

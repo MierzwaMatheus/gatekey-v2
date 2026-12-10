@@ -75,6 +75,17 @@ grant_type=client_credentials&scope=entities:write%20notifications:write
 
 Retorna apenas `access_token` JWT (sem `refresh_token` nem `id_token`), com `iss` do tenant e `aud = client_id`.
 
+## Back-Channel Logout (OIDC Back-Channel Logout 1.0, adaptado)
+
+O discovery publica `backchannel_logout_supported: true` e `backchannel_logout_session_supported: false`.
+Um client com `backchannelLogoutUri` recebe um `POST` (`application/x-www-form-urlencoded`,
+`logout_token=<JWT>`) quando a pessoa perde o acesso a ele (suspensão, remoção do último grant,
+bloqueio geral da conta). O `logout_token` é RS256 pelo mesmo JWKS, `typ: logout+jwt`, com `iss`,
+`aud` (clientId), `sub`, `iat`, `exp` (2 min), `jti`, `events` e o claim extra `gv`; sem `nonce` e
+sem `sid`. Entrega com até 3 tentativas (imediato, +30 s, +5 min) e registro no audit log
+(`backchannel.sent` / `backchannel.failed`). O que o app faz com ele está em
+[sdk.md](sdk.md), seção 13.
+
 ## Management API
 
 O `client_credentials` emite o token da Management API (`/t/<slug>/api/v1/`). Escopos, endpoints e exemplos em `docs/management-api.md`.

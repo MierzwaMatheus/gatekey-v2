@@ -9,36 +9,18 @@ import {
 } from "./_generated/server";
 import { getAccessSchema } from "./accessSchema";
 import { recordAudit, withAuditOrigin } from "./audit";
+import { scheduleBackchannelLogout } from "./backchannel";
 import { markAccessApproved } from "./clientAccess";
 import { isSelfOrDescendant } from "./entities";
 import { CONFLICT_MESSAGES, findGrantConflict, type GrantConflict } from "./lib/accessSchemaRules";
 import { fail } from "./lib/errors";
+import { bumpGrantVersion, readGrantVersion } from "./lib/grantVersion";
 import { getPrimaryEmail } from "./lib/userEmails";
 import { actor, type Actor } from "./lib/validators";
 import { revokeUserClientRefreshTokens } from "./oidc/store";
 
-async function readVersion(ctx: QueryCtx, userId: Id<"users">, clientId: Id<"clients">) {
-  return await ctx.db
-    .query("grantVersions")
-    .withIndex("by_user_client", (q) => q.eq("userId", userId).eq("clientId", clientId))
-    .unique();
-}
-
-/** Sobe o `gv` do usuário no client. Chame em toda mudança que deve invalidar o token. */
-export async function bumpGrantVersion(
-  ctx: MutationCtx,
-  userId: Id<"users">,
-  clientId: Id<"clients">,
-): Promise<number> {
-  const row = await readVersion(ctx, userId, clientId);
-  if (row) {
-    const gv = row.gv + 1;
-    await ctx.db.patch("grantVersions", row._id, { gv });
-    return gv;
-  }
-  await ctx.db.insert("grantVersions", { userId, clientId, gv: 1 });
-  return 1;
-}
+const readVersion = readGrantVersion;
+export { bumpGrantVersion };
 
 async function listGrants(ctx: QueryCtx, userId: Id<"users">, clientId: Id<"clients">) {
   return await ctx.db
@@ -238,6 +220,7 @@ export const revoke = internalMutation({
         clientId: g.clientId,
         reason: "last_grant_revoked",
       });
+      await scheduleBackchannelLogout(ctx, { userId: g.userId, clientId: g.clientId, gv });
     }
     await recordAudit(ctx, {
       actor,
@@ -378,6 +361,7 @@ export async function setUserClientGrants(
         clientId,
         reason: "last_grant_revoked",
       });
+      await scheduleBackchannelLogout(ctx, { userId, clientId, gv });
     }
     for (const g of toDelete) {
       const { profile, scopes, modifiers, dimensions } = g;
