@@ -54,27 +54,39 @@ export const tokenBlock = v.union(
   v.literal("profile"),
 );
 
+/** Onde um mapper age: access token (padrão), id_token ou resposta do `/userinfo`. */
+export const mapperTarget = v.union(
+  v.literal("access_token"),
+  v.literal("id_token"),
+  v.literal("userinfo"),
+);
+export type MapperTarget = Infer<typeof mapperTarget>;
+
+const targets = v.optional(v.array(mapperTarget));
+
 /**
- * Mappers declarativos do token (#13): dado, nunca código. A interpretação é da T9;
- * aqui só se guarda e se recusa o que mexe em claim intocável.
+ * Mappers declarativos do token (#13): dado, nunca código. Validação em `lib/mappers.ts`,
+ * aplicação em `oidc/claims.ts`. Sem `targets`, o mapper vale só no access token.
  */
 export const mapper = v.union(
-  v.object({ kind: v.literal("block"), block: tokenBlock, enabled: v.boolean() }),
-  v.object({ kind: v.literal("rename"), from: v.string(), to: v.string() }),
+  v.object({ kind: v.literal("block"), block: tokenBlock, enabled: v.boolean(), targets }),
+  v.object({ kind: v.literal("rename"), from: v.string(), to: v.string(), targets }),
   v.object({
     kind: v.literal("flattenGrants"),
     claim: v.string(),
     /** Molde, ex.: "{profile}:{dimension.loja}". */
     template: v.string(),
+    targets,
   }),
-  v.object({ kind: v.literal("fixedClaim"), claim: v.string(), value: v.any() }),
+  v.object({ kind: v.literal("fixedClaim"), claim: v.string(), value: v.any(), targets }),
   v.object({
     kind: v.literal("userAttribute"),
     claim: v.string(),
-    /** Caminho no `metadata` do userProfile, ex.: "empresa.cnpj". */
+    /** Caminho no `metadata` do userProfile, ex.: "metadata.empresa.cnpj". */
     path: v.string(),
+    targets,
   }),
-  v.object({ kind: v.literal("preset"), preset: v.literal("keycloak") }),
+  v.object({ kind: v.literal("preset"), preset: v.literal("keycloak"), targets }),
 );
 export type Mapper = Infer<typeof mapper>;
 
