@@ -1,0 +1,275 @@
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { getFunctionName, type FunctionReference } from "convex/server";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Id } from "../../lib/convexApi";
+import { AccessSchemaSection } from "./AccessSchemaSection";
+import { AdminLayout } from "./AdminLayout";
+import { ClientsSection } from "./ClientsSection";
+import { InvitesSection } from "./InvitesSection";
+import { PendingAccessSection } from "./PendingAccessSection";
+import { TenantsSection } from "./TenantsSection";
+
+const mockNotify = vi.fn();
+const mockSetSelectedTenantId = vi.fn();
+const mockSetSelectedClientId = vi.fn();
+const mockSignOut = vi.fn();
+
+const TENANT_ID = "tenant_1" as Id<"tenants">;
+const CLIENT_ID = "client_1" as Id<"clients">;
+
+const mockContext = {
+  isSuperAdmin: true,
+  tenants: [
+    {
+      _id: TENANT_ID,
+      _creationTime: 1,
+      slug: "mmlo",
+      name: "MMLO",
+      mfaPolicy: "optional" as const,
+      sessionDefaults: {
+        accessTokenTtlSec: 300,
+        refreshIdleSec: 604800,
+        refreshMaxSec: 2592000,
+        ssoIdleSec: 604800,
+        ssoMaxSec: 2592000,
+      },
+    },
+  ],
+  selectedTenant: {
+    _id: TENANT_ID,
+    _creationTime: 1,
+    slug: "mmlo",
+    name: "MMLO",
+    mfaPolicy: "optional" as const,
+    sessionDefaults: {
+      accessTokenTtlSec: 300,
+      refreshIdleSec: 604800,
+      refreshMaxSec: 2592000,
+      ssoIdleSec: 604800,
+      ssoMaxSec: 2592000,
+    },
+  },
+  selectedTenantId: TENANT_ID,
+  setSelectedTenantId: mockSetSelectedTenantId,
+  selectedClientId: CLIENT_ID,
+  setSelectedClientId: mockSetSelectedClientId,
+  notify: mockNotify,
+};
+
+vi.mock("./AdminContext", () => ({
+  useAdminContext: () => mockContext,
+}));
+
+const mockActionFn = vi.fn();
+const mockMutationFn = vi.fn();
+let queryResolver: (name: string) => unknown = () => undefined;
+
+vi.mock("convex/react", () => ({
+  useConvexAuth: () => ({ isAuthenticated: true, isLoading: false }),
+  useQuery: (ref: FunctionReference<"query">, args: unknown) => {
+    if (args === "skip") return undefined;
+    return queryResolver(getFunctionName(ref));
+  },
+  useMutation: () => mockMutationFn,
+  useAction: () => mockActionFn,
+}));
+
+vi.mock("@convex-dev/auth/react", () => ({
+  useAuthActions: () => ({ signOut: mockSignOut }),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  queryResolver = () => undefined;
+});
+
+describe("Painel /admin — seções", () => {
+  it("TenantsSection cria novo tenant quando super admin", async () => {
+    mockMutationFn.mockResolvedValueOnce("tenant_2");
+    render(<TenantsSection />);
+
+    expect(screen.getByText("MMLO")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /novo tenant/i }));
+    fireEvent.change(screen.getByLabelText(/slug/i), { target: { value: "tucano" } });
+    fireEvent.change(screen.getByLabelText(/nome/i), { target: { value: "Tucano" } });
+    fireEvent.click(screen.getByRole("button", { name: /criar tenant/i }));
+
+    await waitFor(() => {
+      expect(mockMutationFn).toHaveBeenCalledWith({
+        slug: "tucano",
+        name: "Tucano",
+        mfaPolicy: "optional",
+      });
+    });
+  });
+
+  it("ClientsSection cria client confidencial e exibe secret uma única vez", async () => {
+    queryResolver = (name) => (name === "admin/clients:listByTenant" ? [] : undefined);
+    mockActionFn.mockResolvedValueOnce({
+      id: CLIENT_ID,
+      clientId: "gk_abc123",
+      secret: "super-secret-value-once",
+    });
+
+    render(<ClientsSection />);
+
+    fireEvent.click(screen.getByRole("button", { name: /novo client/i }));
+    fireEvent.change(screen.getByLabelText(/^nome$/i), { target: { value: "MY·SHORT" } });
+    fireEvent.change(screen.getByLabelText(/tipo/i), { target: { value: "confidential" } });
+    fireEvent.change(screen.getByLabelText(/^redirect uris/i), {
+      target: { value: "https://myshort.mmlo.app/cb" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /criar client/i }));
+
+    expect(await screen.findByText("super-secret-value-once")).toBeInTheDocument();
+    expect(screen.getByText(/não será exibido novamente/i)).toBeInTheDocument();
+  });
+
+  it("AccessSchemaSection adiciona perfil e salva schema", async () => {
+    queryResolver = (name) => {
+      if (name === "admin/clients:listByTenant") {
+        return [{ _id: CLIENT_ID, name: "Portal", clientId: "gk_1", tenantId: TENANT_ID }];
+      }
+      if (name === "admin/entities:listTypes") return [];
+      return null;
+    };
+    mockMutationFn.mockResolvedValueOnce(1);
+
+    render(<AccessSchemaSection />);
+
+    fireEvent.click(screen.getByRole("button", { name: /^perfil$/i }));
+    fireEvent.change(screen.getByPlaceholderText(/key \(ex: admin\)/i), {
+      target: { value: "admin" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /salvar schema/i }));
+
+    await waitFor(() => {
+      expect(mockMutationFn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clientId: CLIENT_ID,
+          profiles: [{ key: "admin", dimensions: [] }],
+        }),
+      );
+    });
+  });
+
+  it("InvitesSection cria convite e exibe link para copiar", async () => {
+    queryResolver = (name) => {
+      if (name === "admin/clients:listByTenant") {
+        return [{ _id: CLIENT_ID, name: "Portal", clientId: "gk_1", tenantId: TENANT_ID }];
+      }
+      if (name === "admin/accessSchema:get") {
+        return {
+          _id: "schema_1",
+          profiles: [{ key: "admin", dimensions: [] }],
+          scopes: [],
+          modifiers: [],
+          dimensions: [],
+        };
+      }
+      if (name === "admin/invites:listPendingByClient") {
+        return { page: [], isDone: true, continueCursor: "" };
+      }
+      return undefined;
+    };
+    mockActionFn.mockResolvedValueOnce({
+      inviteId: "inv_1",
+      token: "tok_abc123",
+      emailSent: true,
+    });
+
+    render(<InvitesSection />);
+
+    fireEvent.click(screen.getByRole("button", { name: /criar convite/i }));
+    fireEvent.change(screen.getByLabelText(/e-mail/i), {
+      target: { value: "convidado@mmlo.app" },
+    });
+    fireEvent.change(screen.getByLabelText(/perfil/i), {
+      target: { value: "admin" },
+    });
+    const submitBtns = screen.getAllByRole("button", { name: /criar convite/i });
+    fireEvent.click(submitBtns[submitBtns.length - 1]!);
+
+    expect(await screen.findByText(/\/login\?invite=tok_abc123/)).toBeInTheDocument();
+  });
+
+  it("PendingAccessSection recusa solicitação pendente", async () => {
+    queryResolver = (name) => {
+      if (name === "admin/clients:listByTenant") {
+        return [{ _id: CLIENT_ID, name: "Portal", clientId: "gk_1", tenantId: TENANT_ID }];
+      }
+      if (name === "admin/access:listPendingByClient") {
+        return {
+          page: [
+            {
+              _id: "acc_1",
+              userId: "u_1",
+              requestedAt: 1700000000000,
+              user: { email: "pendente@mmlo.app" },
+            },
+          ],
+          isDone: true,
+          continueCursor: "",
+        };
+      }
+      return undefined;
+    };
+    mockMutationFn.mockResolvedValueOnce(undefined);
+
+    render(<PendingAccessSection />);
+
+    expect(screen.getByText("pendente@mmlo.app")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /recusar/i }));
+    fireEvent.change(screen.getByLabelText(/motivo/i), {
+      target: { value: "Não autorizado" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /confirmar recusa/i }));
+
+    await waitFor(() => {
+      expect(mockMutationFn).toHaveBeenCalledWith({
+        accessId: "acc_1",
+        reason: "Não autorizado",
+      });
+    });
+  });
+
+  it("AdminLayout renderiza Sidebar com logo GateKey e rodapé mmlo", () => {
+    queryResolver = (name) => {
+      if (name === "auth:getCurrentSession") {
+        return {
+          sessionId: "s1",
+          userId: "u1",
+          email: "matheus@mmlo.app",
+          authMethod: "emailPassword",
+          mfaStatus: "not_required",
+          mfaPending: false,
+        };
+      }
+      if (name === "admin/tenants:me") {
+        return { userId: "u1", isSuperAdmin: true };
+      }
+      if (name === "admin/tenants:list") {
+        return mockContext.tenants;
+      }
+      return undefined;
+    };
+
+    render(
+      <MemoryRouter initialEntries={["/admin/tenants"]}>
+        <Routes>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route path="tenants" element={<div>Conteúdo Tenants</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getAllByAltText("GateKey").length).toBeGreaterThan(0);
+    expect(screen.getByText(/desenvolvido por/i)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "mmlo" })).toBeInTheDocument();
+    expect(screen.getByText("Conteúdo Tenants")).toBeInTheDocument();
+  });
+});
