@@ -22,6 +22,7 @@ import {
   MailPlus,
   Megaphone,
   ShieldCheck,
+  ShieldPlus,
   UserCheck,
   UserCog,
   Users,
@@ -153,6 +154,13 @@ export function AdminLayout() {
             href: "/admin/keys",
             icon: <KeyRound className="h-4 w-4" />,
             active: location.pathname === "/admin/keys",
+          },
+          {
+            id: "super-admins",
+            label: "Super admins",
+            href: "/admin/super-admins",
+            icon: <ShieldPlus className="h-4 w-4" />,
+            active: location.pathname === "/admin/super-admins",
           },
         ]
       : []),

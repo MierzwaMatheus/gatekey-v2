@@ -4,6 +4,7 @@ import { AccountPage } from "./pages/account/AccountPage";
 import { AccessSchemaSection } from "./pages/admin/AccessSchemaSection";
 import { AdminLayout } from "./pages/admin/AdminLayout";
 import { MyAppsSection } from "./pages/admin/MyAppsSection";
+import { SuperAdminsSection } from "./pages/admin/SuperAdminsSection";
 import { AnnouncementsSection } from "./pages/admin/AnnouncementsSection";
 import { AuditLogSection } from "./pages/admin/AuditLogSection";
 import { ClientsSection } from "./pages/admin/ClientsSection";
@@ -58,6 +59,7 @@ export function App() {
           <Route path="mcp" element={<McpSection />} />
           <Route path="audit" element={<AuditLogSection />} />
           <Route path="keys" element={<KeysSection />} />
+          <Route path="super-admins" element={<SuperAdminsSection />} />
         </Route>
         <Route path="/dev/ui" element={<DevUiPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
