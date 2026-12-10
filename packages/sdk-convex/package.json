@@ -48,7 +48,7 @@
     "jose": "^6.3.1"
   },
   "peerDependencies": {
-    "@gatekey/react": "^0.1.0",
+    "@gatekey/react": "^0.2.0",
     "convex": "^1.20.0",
     "react": "^18.0.0 || ^19.0.0"
   },
