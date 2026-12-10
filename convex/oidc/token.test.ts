@@ -422,4 +422,104 @@ describe("OIDC /token endpoint", () => {
     expect(expiredRes.status).toBe(400);
     expect((await expiredRes.json()).error).toBe("invalid_grant");
   });
+
+  test("revoking non-last grant keeps refresh alive (updated gv); revoking last grant revokes refresh immediately", async () => {
+    const harness = createOidcTest();
+    const { tenantId, clientDocId, clientId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      name: "Grants App",
+      redirectUris: ["https://app.mmlo.app/callback"],
+    });
+    const user = await createVerifiedUser(harness, "grants@mmlo.app");
+
+    await harness.root.mutation(internal.entities.createType, {
+      actor: SYSTEM_ACTOR,
+      tenantId,
+      key: "loja",
+      name: "Loja",
+    });
+    const lojaA = await harness.root.mutation(internal.entities.create, {
+      actor: SYSTEM_ACTOR,
+      tenantId,
+      type: "loja",
+      name: "Loja A",
+      externalId: "loja-a",
+    });
+    const lojaB = await harness.root.mutation(internal.entities.create, {
+      actor: SYSTEM_ACTOR,
+      tenantId,
+      type: "loja",
+      name: "Loja B",
+      externalId: "loja-b",
+    });
+    await harness.root.mutation(internal.accessSchema.set, {
+      actor: SYSTEM_ACTOR,
+      clientId: clientDocId,
+      profiles: [{ key: "manager", dimensions: ["loja"] }],
+      scopes: [{ key: "orders:read" }],
+      modifiers: [],
+      dimensions: [{ key: "loja", entityType: "loja" }],
+    });
+    const g1 = await harness.root.mutation(internal.grants.grant, {
+      actor: SYSTEM_ACTOR,
+      clientId: clientDocId,
+      userId: user.userId,
+      profile: "manager",
+      scopes: ["orders:read"],
+      dimensions: [{ dimension: "loja", entityId: lojaA }],
+    });
+    const g2 = await harness.root.mutation(internal.grants.grant, {
+      actor: SYSTEM_ACTOR,
+      clientId: clientDocId,
+      userId: user.userId,
+      profile: "manager",
+      scopes: ["orders:read"],
+      dimensions: [{ dimension: "loja", entityId: lojaB }],
+    });
+
+    const code = await issueAuthCode(harness, {
+      slug: "mmlo",
+      clientId,
+      redirectUri: "https://app.mmlo.app/callback",
+      asUser: user.asUser,
+    });
+    const { refresh_token: r1 } = await (
+      await postToken(harness, "mmlo", {
+        grant_type: "authorization_code",
+        client_id: clientId,
+        redirect_uri: "https://app.mmlo.app/callback",
+        code,
+        code_verifier: VERIFIER,
+      })
+    ).json();
+
+    // Revoke 1st grant -> user still has g2, so refresh MUST still succeed with updated gv
+    await harness.root.mutation(internal.grants.revoke, {
+      actor: SYSTEM_ACTOR,
+      grantId: g1,
+    });
+    const afterFirst = await postToken(harness, "mmlo", {
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: r1,
+    });
+    expect(afterFirst.status).toBe(200);
+    const { refresh_token: r2 } = await afterFirst.json();
+
+    // Revoke last grant (g2) -> active refresh token MUST be revoked immediately
+    await harness.root.mutation(internal.grants.revoke, {
+      actor: SYSTEM_ACTOR,
+      grantId: g2,
+    });
+    const afterLast = await postToken(harness, "mmlo", {
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: r2,
+    });
+    expect(afterLast.status).toBe(400);
+    expect((await afterLast.json()).error).toBe("invalid_grant");
+
+    const logs = await harness.root.query(internal.audit.listByTenant, { tenantId });
+    expect(logs.some((l) => l.action === "oidc.token_revoked")).toBe(true);
+  });
 });
