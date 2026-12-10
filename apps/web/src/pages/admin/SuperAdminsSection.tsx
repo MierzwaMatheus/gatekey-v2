@@ -2,6 +2,7 @@ import { Button, HudPanel, Input, Label, SectionTitle } from "@gatekey/ui";
 import { useMutation, useQuery } from "convex/react";
 import { ShieldPlus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { Navigate } from "react-router";
 import { api, type Id } from "../../lib/convexApi";
 import { useAdminContext } from "./AdminContext";
 import { formatError } from "./adminUtils";
@@ -9,7 +10,9 @@ import { formatError } from "./adminUtils";
 /** Super admins do GateKey: quem administra todos os tenants. Só super admin vê esta tela. */
 export function SuperAdminsSection() {
   const { notify } = useAdminContext();
-  const admins = useQuery(api.admin.superAdmins.list, {});
+  const me = useQuery(api.admin.tenants.me, {});
+  const isSuper = me?.isSuperAdmin === true;
+  const admins = useQuery(api.admin.superAdmins.list, isSuper ? {} : "skip");
   const add = useMutation(api.admin.superAdmins.add);
   const remove = useMutation(api.admin.superAdmins.remove);
   const [email, setEmail] = useState("");
@@ -41,6 +44,9 @@ export function SuperAdminsSection() {
       notify("Não foi possível remover", formatError(e));
     }
   }
+
+  // Só super admin fica aqui; quem abrir o endereço direto volta para o painel.
+  if (me !== undefined && !isSuper) return <Navigate to="/admin" replace />;
 
   return (
     <div className="grid gap-6">
