@@ -3,6 +3,7 @@ import { DevUiPage } from "./pages/DevUiPage";
 import { AccountPage } from "./pages/account/AccountPage";
 import { AccessSchemaSection } from "./pages/admin/AccessSchemaSection";
 import { AdminLayout } from "./pages/admin/AdminLayout";
+import { MyAppsSection } from "./pages/admin/MyAppsSection";
 import { AnnouncementsSection } from "./pages/admin/AnnouncementsSection";
 import { AuditLogSection } from "./pages/admin/AuditLogSection";
 import { ClientsSection } from "./pages/admin/ClientsSection";
@@ -45,6 +46,7 @@ export function App() {
         <Route path="/connect" element={<ConnectPage />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<TenantsSection />} />
+          <Route path="apps" element={<MyAppsSection />} />
           <Route path="tenants" element={<TenantsSection />} />
           <Route path="clients" element={<ClientsSection />} />
           <Route path="access-schema" element={<AccessSchemaSection />} />

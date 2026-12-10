@@ -308,7 +308,7 @@ describe("Painel /admin — seções", () => {
     expect(document.documentElement.style.getPropertyValue("--gk-brand-color")).toBe("#22d3ee");
   });
 
-  it("AdminLayout não mostra o painel para conta sem papel de admin", () => {
+  it("AdminLayout: conta sem papel de admin só vê Meus apps e Minha conta", () => {
     queryResolver = (name) => {
       if (name === "auth:getCurrentSession") {
         return {
@@ -330,14 +330,17 @@ describe("Painel /admin — seções", () => {
         <Routes>
           <Route path="/admin" element={<AdminLayout />}>
             <Route path="tenants" element={<div>Conteúdo Tenants</div>} />
+            <Route path="apps" element={<div>Conteúdo Meus apps</div>} />
           </Route>
         </Routes>
       </MemoryRouter>,
     );
 
     expect(screen.queryByText("Conteúdo Tenants")).not.toBeInTheDocument();
+    expect(screen.getByText("Conteúdo Meus apps")).toBeInTheDocument();
     expect(screen.queryByText("tenant_admin")).not.toBeInTheDocument();
-    expect(screen.getByText(/sem acesso ao painel/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /minha conta/i })).toHaveAttribute("href", "/conta");
+    expect(screen.queryByText("Clients")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Meus apps").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /minha conta/i })).toBeInTheDocument();
   });
 });
