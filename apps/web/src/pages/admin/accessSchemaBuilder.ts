@@ -348,14 +348,6 @@ export function validateSchemaDraft(draft: SchemaDraft): SchemaValidationResult 
     for (const mk of p.multiple) {
       if (!ownDims.has(mk)) {
         pushErr(profiles, idx, `"${mk}" marcada como múltiplas entidades não está no perfil.`);
-      } else if (
-        draft.dimensions.some((d) => d.dependsOn.trim() === mk && ownDims.has(d.key.trim()))
-      ) {
-        pushErr(
-          profiles,
-          idx,
-          `"${mk}" tem dimensão dependente neste perfil e não pode aceitar múltiplas entidades.`,
-        );
       }
     }
     for (const modKey of p.modifiers ?? []) {

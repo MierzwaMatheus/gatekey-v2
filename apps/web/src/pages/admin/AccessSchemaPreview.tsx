@@ -98,42 +98,36 @@ function detectFormatLabel(draft: SchemaDraft): { title: string; hint: string } 
   };
 }
 
-function PreviewDimensionField({
-  dimension,
+function PreviewDimensionGroup({
+  id,
+  label,
   multiple,
   entities,
   isFallback,
   selectedIds,
-  parentSelectedId,
   onChange,
 }: {
-  dimension: DimensionDraft;
+  id: string;
+  label: string;
   multiple: boolean;
   entities: PreviewEntity[];
   isFallback: boolean;
   selectedIds: string[];
-  parentSelectedId?: string;
   onChange: (nextIds: string[]) => void;
 }) {
-  const filtered = useMemo(() => {
-    if (!dimension.dependsOn || !parentSelectedId || isFallback) return entities;
-    const byParent = entities.filter((e) => e.parentId === parentSelectedId);
-    return byParent.length > 0 ? byParent : entities;
-  }, [dimension.dependsOn, entities, isFallback, parentSelectedId]);
-
-  const label = dimension.name.trim() || dimension.key.trim() || "Dimensão";
-
   return (
     <div className="grid gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={`preview-dim-${dimension.key}`}>{label}</Label>
+        <Label htmlFor={id}>{label}</Label>
         {isFallback ? (
           <span className="text-[10px] text-amber-300/90">exemplos (sem itens em Entidades)</span>
         ) : null}
       </div>
-      {multiple ? (
+      {entities.length === 0 ? (
+        <p className="text-xs text-gk-muted">Nenhuma opção cadastrada para este vínculo.</p>
+      ) : multiple ? (
         <div className="flex flex-wrap gap-1.5">
-          {filtered.map((ent) => {
+          {entities.map((ent) => {
             const checked = selectedIds.includes(ent._id);
             return (
               <label
@@ -146,7 +140,7 @@ function PreviewDimensionField({
                   onChange={() =>
                     onChange(
                       checked
-                        ? selectedIds.filter((id) => id !== ent._id)
+                        ? selectedIds.filter((x) => x !== ent._id)
                         : [...selectedIds, ent._id],
                     )
                   }
@@ -158,13 +152,13 @@ function PreviewDimensionField({
         </div>
       ) : (
         <select
-          id={`preview-dim-${dimension.key}`}
+          id={id}
           value={selectedIds[0] ?? ""}
           onChange={(e) => onChange(e.target.value ? [e.target.value] : [])}
           className="h-9 rounded-md border border-white/15 bg-gk-surface px-2.5 text-xs text-gk-fg-strong focus:border-gk-accent focus:outline-none"
         >
           <option value="">Selecione...</option>
-          {filtered.map((ent) => (
+          {entities.map((ent) => (
             <option key={ent._id} value={ent._id}>
               {ent.name}
             </option>
@@ -172,6 +166,73 @@ function PreviewDimensionField({
         </select>
       )}
     </div>
+  );
+}
+
+function PreviewDimensionField({
+  dimension,
+  multiple,
+  entities,
+  isFallback,
+  selectedIds,
+  parentEntities,
+  onChange,
+}: {
+  dimension: DimensionDraft;
+  multiple: boolean;
+  entities: PreviewEntity[];
+  isFallback: boolean;
+  selectedIds: string[];
+  parentEntities: PreviewEntity[];
+  onChange: (nextIds: string[]) => void;
+}) {
+  const label = dimension.name.trim() || dimension.key.trim() || "Dimensão";
+
+  if (dimension.dependsOn && parentEntities.length > 1) {
+    return (
+      <div className="grid gap-2.5">
+        {parentEntities.map((parent) => {
+          const groupEntities = isFallback
+            ? entities
+            : entities.filter((e) => e.parentId === parent._id);
+          const groupIds = new Set(groupEntities.map((e) => e._id));
+          const groupSelected = selectedIds.filter((id) => groupIds.has(id));
+          return (
+            <PreviewDimensionGroup
+              key={parent._id}
+              id={`preview-dim-${dimension.key}-${parent._id}`}
+              label={`${label} · ${parent.name}`}
+              multiple={multiple}
+              entities={groupEntities}
+              isFallback={isFallback}
+              selectedIds={groupSelected}
+              onChange={(nextGroupIds) => {
+                const others = selectedIds.filter((id) => !groupIds.has(id));
+                onChange([...others, ...nextGroupIds]);
+              }}
+            />
+          );
+        })}
+      </div>
+    );
+  }
+
+  const singleParentId = parentEntities[0]?._id;
+  const filtered =
+    !dimension.dependsOn || !singleParentId || isFallback
+      ? entities
+      : entities.filter((e) => e.parentId === singleParentId);
+
+  return (
+    <PreviewDimensionGroup
+      id={`preview-dim-${dimension.key}`}
+      label={label}
+      multiple={multiple}
+      entities={filtered}
+      isFallback={isFallback}
+      selectedIds={selectedIds}
+      onChange={onChange}
+    />
   );
 }
 
@@ -289,7 +350,7 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
   }
 
   return (
-    <HudPanel className="grid gap-4 p-4 xl:sticky xl:top-6">
+    <HudPanel className="grid gap-4 p-4 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
       {uniqueEntityTypes.map((entityType) => (
         <EntityTypeCollector
           key={entityType}
@@ -390,7 +451,19 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
             const entry = entitiesMap[def.entityType];
             const items = entry?.items ?? makeFallbackEntities(def.entityType);
             const isFallback = entry ? entry.isFallback : true;
-            const parentSelectedId = def.dependsOn ? selectedDims[def.dependsOn]?.[0] : undefined;
+
+            let parentEntities: PreviewEntity[] = [];
+            if (def.dependsOn) {
+              const parentDef = draft.dimensions.find((d) => d.key === def.dependsOn);
+              const parentList = parentDef
+                ? (entitiesMap[parentDef.entityType]?.items ??
+                  makeFallbackEntities(parentDef.entityType))
+                : [];
+              const parentSelectedIds =
+                selectedDims[def.dependsOn] ?? (parentList[0] ? [parentList[0]._id] : []);
+              parentEntities = parentList.filter((e) => parentSelectedIds.includes(e._id));
+            }
+
             return (
               <PreviewDimensionField
                 key={dimKey}
@@ -399,7 +472,7 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
                 entities={items}
                 isFallback={isFallback}
                 selectedIds={selectedDims[dimKey] ?? (items[0] ? [items[0]._id] : [])}
-                parentSelectedId={parentSelectedId}
+                parentEntities={parentEntities}
                 onChange={(nextIds) => setSelectedDims({ ...selectedDims, [dimKey]: nextIds })}
               />
             );
