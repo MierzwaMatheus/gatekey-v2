@@ -1,8 +1,10 @@
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
+import { resolveUserClientAccess } from "../access";
 import { recordAudit } from "../audit";
 import { getAuthSession, getVerifiedAuthUserId } from "../authSession";
 import { fail } from "../lib/errors";
+import { getSpaBaseUrl } from "./config";
 import { AUTH_CODE_TTL_MS, isUserBlocked, parseScopes } from "./store";
 import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
 
@@ -101,6 +103,42 @@ export const completeAuthorization = mutation({
 
     if (await isUserBlocked(ctx, verifiedUserId, tenant._id, client._id)) {
       fail("USER_BLOCKED", "Acesso bloqueado para este usuário.");
+    }
+
+    // Controle de acesso (T7): resolveAccess antes de emitir qualquer code
+    const access = await resolveUserClientAccess(ctx, verifiedUserId, client._id);
+    if (access.status === "pending") {
+      await ctx.db.patch("oidcAuthRequests", req._id, { status: "denied" });
+      await recordAudit(ctx, {
+        actor: { type: "user", userId: verifiedUserId },
+        action: "oidc.access_pending",
+        target: { type: "oidcAuthRequest", id: req._id },
+        tenantId: tenant._id,
+        clientId: client._id,
+      });
+      return {
+        status: "pending" as const,
+        redirectUrl: `${getSpaBaseUrl()}/t/${encodeURIComponent(tenant.slug)}/acesso-pendente`,
+      };
+    }
+    if (access.status === "denied") {
+      await ctx.db.patch("oidcAuthRequests", req._id, { status: "denied" });
+      await recordAudit(ctx, {
+        actor: { type: "user", userId: verifiedUserId },
+        action: "oidc.access_denied",
+        target: { type: "oidcAuthRequest", id: req._id },
+        tenantId: tenant._id,
+        clientId: client._id,
+        details: { reason: access.reason },
+      });
+      return {
+        status: "denied" as const,
+        reason: access.reason,
+        redirectUrl: buildRedirectWithParams(req.redirectUri, {
+          error: "access_denied",
+          state: req.state,
+        }),
+      };
     }
 
     const requestedScopes = parseScopes(req.scope);

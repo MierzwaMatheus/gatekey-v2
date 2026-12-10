@@ -63,6 +63,7 @@ describe("OIDC /token endpoint", () => {
     const { tenantId, clientDocId, clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
       name: "MY SHORT Web",
+      signupMode: "invite",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
     const user = await createVerifiedUser(harness, "alice@mmlo.app");
@@ -428,6 +429,7 @@ describe("OIDC /token endpoint", () => {
     const { tenantId, clientDocId, clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
       name: "Grants App",
+      signupMode: "invite",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
     const user = await createVerifiedUser(harness, "grants@mmlo.app");

@@ -223,6 +223,17 @@ export async function handleAuthorize(
         if (issued.ok) {
           return redirectWithParams(redirectUri, { code, state });
         }
+        if (issued.status === "pending") {
+          return redirectResponse(
+            `${getSpaBaseUrl()}/t/${encodeURIComponent(tenant.slug)}/acesso-pendente`,
+          );
+        }
+        if (issued.status === "denied") {
+          return redirectWithParams(redirectUri, {
+            error: "access_denied",
+            state,
+          });
+        }
       } else {
         if (prompt === "none") {
           return redirectWithParams(redirectUri, { error: "consent_required", state });

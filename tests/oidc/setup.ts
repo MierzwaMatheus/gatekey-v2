@@ -52,6 +52,10 @@ export async function createTenantAndClient(
     name: `Tenant ${slug}`,
   });
 
+  const autoOpen = opts.signupMode === undefined && opts.defaultProfile === undefined;
+  const signupMode = opts.signupMode ?? (autoOpen ? "open" : "invite");
+  const defaultProfile = opts.defaultProfile ?? (autoOpen ? "member" : undefined);
+
   const clientDocId: Id<"clients"> = await harness.root.mutation(internal.clients.create, {
     actor: SYSTEM_ACTOR,
     tenantId,
@@ -61,10 +65,21 @@ export async function createTenantAndClient(
     redirectUris: opts.redirectUris ?? ["https://app.mmlo.app/callback"],
     postLogoutRedirectUris: opts.postLogoutRedirectUris ?? ["https://app.mmlo.app/"],
     webOrigins: opts.webOrigins,
-    signupMode: opts.signupMode,
-    defaultProfile: opts.defaultProfile,
+    signupMode,
+    defaultProfile,
     session: opts.session,
   });
+
+  if (autoOpen) {
+    await harness.root.mutation(internal.accessSchema.set, {
+      actor: SYSTEM_ACTOR,
+      clientId: clientDocId,
+      profiles: [{ key: "member", dimensions: [] }],
+      scopes: [],
+      modifiers: [],
+      dimensions: [],
+    });
+  }
 
   const clientDoc = await harness.root.run(async (ctx) => await ctx.db.get("clients", clientDocId));
   if (!clientDoc) throw new Error("client not found after create");

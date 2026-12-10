@@ -74,68 +74,75 @@ async function acceptPendingInvites(
  * - recusado → negado; pendente → pendente;
  * - `invite` → negado; `open` com defaultProfile → ganha o perfil; `open` sem → pendente.
  */
+export async function resolveUserClientAccess(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  clientId: Id<"clients">,
+): Promise<AccessResult> {
+  const client = await ctx.db.get("clients", clientId);
+  if (!client) fail("NOT_FOUND", "Client não existe.");
+  if (!(await ctx.db.get("users", userId))) fail("NOT_FOUND", "Usuário não existe.");
+  if (client.disabled) return { status: "denied", reason: "CLIENT_DISABLED" };
+  const by: Actor = { type: "user", userId };
+
+  const current = await allowed(ctx, userId, clientId);
+  if (current) return current;
+
+  await acceptPendingInvites(ctx, client, userId, by);
+  const invited = await allowed(ctx, userId, clientId);
+  if (invited) return invited;
+
+  const row = await getClientAccess(ctx, userId, clientId);
+  if (row?.status === "approved") {
+    await revokeUserClientRefreshTokens(ctx, {
+      userId,
+      tenantId: client.tenantId,
+      clientId,
+      reason: "access_revoked",
+    });
+    return { status: "denied", reason: "REVOKED" };
+  }
+  if (row?.status === "rejected") return { status: "denied", reason: "REJECTED" };
+  if (row?.status === "pending") return { status: "pending" };
+
+  if (client.signupMode === "invite") return { status: "denied", reason: "NOT_INVITED" };
+  if (!(await getAccessSchema(ctx, clientId))) {
+    return { status: "denied", reason: "NO_ACCESS_SCHEMA" };
+  }
+
+  if (client.defaultProfile !== undefined) {
+    await createGrant(ctx, {
+      actor: by,
+      client,
+      userId,
+      input: { profile: client.defaultProfile },
+      source: "signup_open",
+    });
+    return (await allowed(ctx, userId, clientId))!;
+  }
+
+  const accessId = await ctx.db.insert("clientAccess", {
+    tenantId: client.tenantId,
+    clientId,
+    userId,
+    status: "pending",
+    requestedAt: Date.now(),
+  });
+  await recordAudit(ctx, {
+    actor: by,
+    action: "access.requested",
+    target: { type: "clientAccess", id: accessId },
+    tenantId: client.tenantId,
+    clientId,
+    details: { userId },
+  });
+  return { status: "pending" };
+}
+
 export const resolveAccess = internalMutation({
   args: { userId: v.id("users"), clientId: v.id("clients") },
-  handler: async (ctx, { userId, clientId }): Promise<AccessResult> => {
-    const client = await ctx.db.get("clients", clientId);
-    if (!client) fail("NOT_FOUND", "Client não existe.");
-    if (!(await ctx.db.get("users", userId))) fail("NOT_FOUND", "Usuário não existe.");
-    if (client.disabled) return { status: "denied", reason: "CLIENT_DISABLED" };
-    const by: Actor = { type: "user", userId };
-
-    const current = await allowed(ctx, userId, clientId);
-    if (current) return current;
-
-    await acceptPendingInvites(ctx, client, userId, by);
-    const invited = await allowed(ctx, userId, clientId);
-    if (invited) return invited;
-
-    const row = await getClientAccess(ctx, userId, clientId);
-    if (row?.status === "approved") {
-      await revokeUserClientRefreshTokens(ctx, {
-        userId,
-        tenantId: client.tenantId,
-        clientId,
-        reason: "access_revoked",
-      });
-      return { status: "denied", reason: "REVOKED" };
-    }
-    if (row?.status === "rejected") return { status: "denied", reason: "REJECTED" };
-    if (row?.status === "pending") return { status: "pending" };
-
-    if (client.signupMode === "invite") return { status: "denied", reason: "NOT_INVITED" };
-    if (!(await getAccessSchema(ctx, clientId))) {
-      return { status: "denied", reason: "NO_ACCESS_SCHEMA" };
-    }
-
-    if (client.defaultProfile !== undefined) {
-      await createGrant(ctx, {
-        actor: by,
-        client,
-        userId,
-        input: { profile: client.defaultProfile },
-        source: "signup_open",
-      });
-      return (await allowed(ctx, userId, clientId))!;
-    }
-
-    const accessId = await ctx.db.insert("clientAccess", {
-      tenantId: client.tenantId,
-      clientId,
-      userId,
-      status: "pending",
-      requestedAt: Date.now(),
-    });
-    await recordAudit(ctx, {
-      actor: by,
-      action: "access.requested",
-      target: { type: "clientAccess", id: accessId },
-      tenantId: client.tenantId,
-      clientId,
-      details: { userId },
-    });
-    return { status: "pending" };
-  },
+  handler: async (ctx, { userId, clientId }): Promise<AccessResult> =>
+    await resolveUserClientAccess(ctx, userId, clientId),
 });
 
 async function loadRequest(ctx: MutationCtx, accessId: Id<"clientAccess">) {

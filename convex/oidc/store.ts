@@ -7,6 +7,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "../_generated/server";
+import { resolveUserClientAccess } from "../access";
 import { recordAudit } from "../audit";
 import { resolveSession } from "../lib/session";
 import { getPrimaryEmail } from "../lib/userEmails";
@@ -247,7 +248,32 @@ export const issueCodeFromSso = internalMutation({
       now >= sso.idleExpiresAt ||
       now >= sso.absoluteExpiresAt
     ) {
-      return { ok: false as const };
+      return { ok: false as const, status: "sso_expired" as const };
+    }
+
+    // Controle de acesso (T7): resolveAccess antes de emitir code via SSO direto
+    const access = await resolveUserClientAccess(ctx, args.userId, args.clientDocId);
+    if (access.status === "pending") {
+      await recordAudit(ctx, {
+        actor: { type: "user", userId: args.userId },
+        action: "oidc.access_pending",
+        target: { type: "client", id: args.clientDocId },
+        tenantId: args.tenantId,
+        clientId: args.clientDocId,
+        details: { via: "sso" },
+      });
+      return { ok: false as const, status: "pending" as const };
+    }
+    if (access.status === "denied") {
+      await recordAudit(ctx, {
+        actor: { type: "user", userId: args.userId },
+        action: "oidc.access_denied",
+        target: { type: "client", id: args.clientDocId },
+        tenantId: args.tenantId,
+        clientId: args.clientDocId,
+        details: { via: "sso", reason: access.reason },
+      });
+      return { ok: false as const, status: "denied" as const, reason: access.reason };
     }
     const nextIdle = Math.min(now + args.ssoIdleSec * 1000, sso.absoluteExpiresAt);
     await ctx.db.patch("oidcSsoSessions", sso._id, {
@@ -336,6 +362,18 @@ export const consumeAuthCode = internalMutation({
       .unique();
     if (isMfaBlocked(authState?.mfaStatus)) {
       return { ok: false as const, error: "mfa_required" as const };
+    }
+
+    // Revalida acesso (T7) no /token com authorization_code
+    const access = await resolveUserClientAccess(ctx, row.userId, clientDocId);
+    if (access.status !== "allowed") {
+      await revokeUserClientRefreshTokens(ctx, {
+        userId: row.userId,
+        tenantId,
+        clientId: clientDocId,
+        reason: "access_denied",
+      });
+      return { ok: false as const, error: "access_denied" as const };
     }
 
     return {
@@ -461,6 +499,21 @@ export const rotateRefreshToken = internalMutation({
       .withIndex("by_sessionId", (q) => q.eq("sessionId", existing.sessionId))
       .unique();
     if (isMfaBlocked(authState?.mfaStatus)) {
+      return { ok: false as const, error: "invalid_grant" as const };
+    }
+
+    // Revalida acesso (T7) no /token com refresh_token: sem acesso, revoga a família inteira
+    const access = await resolveUserClientAccess(ctx, existing.userId, clientDocId);
+    if (access.status !== "allowed") {
+      await revokeRefreshFamily(ctx, existing.familyId, "access_denied");
+      await recordAudit(ctx, {
+        actor: { type: "system" },
+        action: "oidc.token_revoked",
+        target: { type: "oidcRefreshFamily", id: existing.familyId },
+        tenantId: existing.tenantId,
+        clientId: existing.clientId,
+        details: { userId: existing.userId, reason: "access_denied" },
+      });
       return { ok: false as const, error: "invalid_grant" as const };
     }
 
