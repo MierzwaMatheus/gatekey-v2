@@ -14,6 +14,7 @@ export default tseslint.config(
       "apps/web/**/*.{ts,tsx}",
       "packages/ui/**/*.{ts,tsx}",
       "packages/sdk-react/**/*.{ts,tsx}",
+      "packages/sdk-convex/**/*.{ts,tsx}",
     ],
     plugins: {
       "react-hooks": reactHooks,

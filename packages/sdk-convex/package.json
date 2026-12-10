@@ -1,12 +1,65 @@
 {
-  "name": "@gatekey/sdk-convex",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@gatekey/convex",
+  "version": "0.1.0",
+  "description": "Convex integration for GateKey: auth.config.ts, ConvexProviderWithAuth hook and server-side access guards",
+  "license": "MIT",
   "type": "module",
+  "sideEffects": false,
+  "files": ["dist", "README.md"],
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts",
+    "./react": "./src/react.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      },
+      "./server": {
+        "types": "./dist/server.d.ts",
+        "import": "./dist/server.js",
+        "default": "./dist/server.js"
+      },
+      "./react": {
+        "types": "./dist/react.d.ts",
+        "import": "./dist/react.js",
+        "default": "./dist/react.js"
+      }
+    }
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "pnpm build"
+  },
+  "peerDependencies": {
+    "@gatekey/react": "^0.1.0",
+    "convex": "^1.20.0",
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@gatekey/react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@gatekey/react": "workspace:*",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.3",
+    "convex": "^1.51.2",
+    "jsdom": "^31.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }
