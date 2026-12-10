@@ -98,7 +98,7 @@ export type UserAppAccess = {
 };
 
 /** Se o usuário tem alguma ligação com o tenant (membro, grant ou pedido). */
-async function belongsToTenant(ctx: QueryCtx, tenantId: Id<"tenants">, userId: Id<"users">) {
+export async function belongsToTenant(ctx: QueryCtx, tenantId: Id<"tenants">, userId: Id<"users">) {
   const member = await ctx.db
     .query("tenantMembers")
     .withIndex("by_tenant_user", (q) => q.eq("tenantId", tenantId).eq("userId", userId))

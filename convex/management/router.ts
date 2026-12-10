@@ -83,6 +83,32 @@ function dimensions(body: Json): { dimension: string; entityId: Id<"entities"> }
   });
 }
 
+type GrantBody = {
+  profile: string;
+  scopes?: string[];
+  modifiers?: string[];
+  dimensions?: { dimension: string; entityId: Id<"entities"> }[];
+};
+
+/** Um grant do corpo: `{profile, scopes?, modifiers?, dimensions?}`. */
+function grantItem(raw: unknown, where: string): GrantBody {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    bad(`Cada item de "${where}" tem de ser um objeto.`);
+  }
+  const item = raw as Json;
+  return {
+    profile: str(item, "profile", true),
+    scopes: strList(item, "scopes"),
+    modifiers: strList(item, "modifiers"),
+    dimensions: dimensions(item),
+  };
+}
+
+function grantList(body: Json): GrantBody[] {
+  if (!Array.isArray(body.grants)) bad('O campo "grants" tem de ser uma lista.');
+  return body.grants.map((g) => grantItem(g, "grants"));
+}
+
 function page(url: URL): { numItems: number; cursor: string | null } {
   const raw = url.searchParams.get("limit");
   let numItems = DEFAULT_LIMIT;
@@ -139,6 +165,9 @@ const grantOut = (g: Doc<"grants">) => ({
   modifiers: g.modifiers,
   dimensions: g.dimensions,
 });
+
+/** Origem gravada no audit log das mudanças que vêm por esta API. */
+const ORIGIN = "management_api";
 
 const actorOf = (auth: ManagementAuth) => ({ type: "client" as const, clientId: auth.client._id });
 
@@ -348,14 +377,53 @@ const routes: Route[] = [
           paginationOpts,
         }),
       );
+      const suspended = new Set<string>(
+        await ctx.runQuery(internal.management.store.suspendedAmong, {
+          clientId: auth.client._id,
+          userIds: result.page.map((r) => r.userId),
+        }),
+      );
       return list(
         result.page.map((r) => ({
           userId: r.userId,
           email: r.email,
+          suspended: suspended.has(r.userId),
           grants: r.grants.map(grantOut),
         })),
         result,
       );
+    },
+  },
+  {
+    method: "PUT",
+    pattern: new RegExp(`^grants/users/${ID}$`),
+    scope: "grants:write",
+    handle: async ({ ctx, auth, request, params }) => {
+      const userId = await ctx.runQuery(internal.management.store.getTenantUser, {
+        tenantId: auth.tenant._id,
+        id: params[0]!,
+      });
+      if (!userId) return notFound("Usuário");
+      const grants = grantList(await readBody(request));
+      await ctx.runMutation(internal.grants.setForUserClient, {
+        actor: actorOf(auth),
+        auditOrigin: ORIGIN,
+        clientId: auth.client._id,
+        userId,
+        grants,
+      });
+      const row = await ctx.runQuery(internal.management.store.grantsOfUser, {
+        clientId: auth.client._id,
+        userId,
+      });
+      return apiJson({
+        data: {
+          userId,
+          email: row.email,
+          suspended: row.suspended,
+          grants: row.grants.map(grantOut),
+        },
+      });
     },
   },
   {
