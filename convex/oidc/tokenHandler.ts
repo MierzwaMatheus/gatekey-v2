@@ -3,9 +3,9 @@ import type { ActionCtx } from "../_generated/server";
 import { signJwt } from "../keyring/actions";
 import { verifyClientSecret } from "../lib/clientSecret";
 import { RateLimitError, enforceRateLimit } from "../rateLimit";
-import { buildAccessClaims } from "./claims";
 import { tenantIssuer } from "./config";
 import { buildStrictCorsHeaders, isOriginAllowed, resolveClientWebOrigins } from "./cors";
+import { issueUserTokens } from "./issueTokens";
 import { verifyPkceS256 } from "./pkce";
 import { parseScopes } from "./store";
 import { generateJti, generateOpaqueToken, hashOpaqueToken } from "./tokens";
@@ -199,47 +199,17 @@ export async function handleToken(
       }
     }
 
-    const userCtx = await ctx.runQuery(internal.oidc.store.getUserTokenContext, {
-      userId: consumed.userId,
-      clientDocId: client._id,
-    });
-
-    const accessClaims = buildAccessClaims({ user: userCtx, clientId: client.clientId });
-
-    const accessSigned = await signJwt(ctx, {
+    const { accessToken, idToken } = await issueUserTokens(ctx, {
       issuer,
-      audience: client.clientId,
-      subject: consumed.userId,
+      client,
       ttlSeconds: session.accessTokenTtlSec,
-      typ: "at+jwt",
-      payload: {
-        jti: generateJti(),
-        scope: consumed.scope,
-        ...accessClaims,
+      userId: consumed.userId,
+      scope: consumed.scope,
+      idTokenProtocolClaims: {
+        auth_time: consumed.authTime,
+        ...(consumed.nonce ? { nonce: consumed.nonce } : {}),
       },
     });
-
-    const scopes = parseScopes(consumed.scope);
-    let idToken: string | undefined;
-    if (scopes.includes("openid")) {
-      const idPayload: Record<string, unknown> = {
-        auth_time: consumed.authTime,
-      };
-      if (consumed.nonce) idPayload.nonce = consumed.nonce;
-      if (scopes.includes("email") && userCtx.email) {
-        idPayload.email = userCtx.email;
-        idPayload.email_verified = true;
-      }
-      const idSigned = await signJwt(ctx, {
-        issuer,
-        audience: client.clientId,
-        subject: consumed.userId,
-        ttlSeconds: session.accessTokenTtlSec,
-        typ: "JWT",
-        payload: idPayload,
-      });
-      idToken = idSigned.token;
-    }
 
     const refreshToken = generateOpaqueToken(32);
     const refreshTokenHash = await hashOpaqueToken(refreshToken);
@@ -260,7 +230,7 @@ export async function handleToken(
 
     return tokenJson(
       {
-        access_token: accessSigned.token,
+        access_token: accessToken,
         token_type: "Bearer",
         expires_in: session.accessTokenTtlSec,
         refresh_token: refreshToken,
@@ -299,48 +269,17 @@ export async function handleToken(
       );
     }
 
-    const userCtx = await ctx.runQuery(internal.oidc.store.getUserTokenContext, {
-      userId: rotated.userId,
-      clientDocId: client._id,
-    });
-
-    const accessClaims = buildAccessClaims({ user: userCtx, clientId: client.clientId });
-
-    const accessSigned = await signJwt(ctx, {
+    const { accessToken, idToken } = await issueUserTokens(ctx, {
       issuer,
-      audience: client.clientId,
-      subject: rotated.userId,
+      client,
       ttlSeconds: session.accessTokenTtlSec,
-      typ: "at+jwt",
-      payload: {
-        jti: generateJti(),
-        scope: rotated.scope,
-        ...accessClaims,
-      },
+      userId: rotated.userId,
+      scope: rotated.scope,
     });
-
-    const scopes = parseScopes(rotated.scope);
-    let idToken: string | undefined;
-    if (scopes.includes("openid")) {
-      const idPayload: Record<string, unknown> = {};
-      if (scopes.includes("email") && userCtx.email) {
-        idPayload.email = userCtx.email;
-        idPayload.email_verified = true;
-      }
-      const idSigned = await signJwt(ctx, {
-        issuer,
-        audience: client.clientId,
-        subject: rotated.userId,
-        ttlSeconds: session.accessTokenTtlSec,
-        typ: "JWT",
-        payload: idPayload,
-      });
-      idToken = idSigned.token;
-    }
 
     return tokenJson(
       {
-        access_token: accessSigned.token,
+        access_token: accessToken,
         token_type: "Bearer",
         expires_in: session.accessTokenTtlSec,
         refresh_token: newRefreshToken,
