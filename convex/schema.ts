@@ -3,6 +3,7 @@ import { accessTables } from "./schema/access";
 import { auditTables } from "./schema/audit";
 import { clientsTables } from "./schema/clients";
 import { keysTables } from "./schema/keys";
+import { rateLimitTables } from "./schema/rateLimit";
 import { tenantsTables } from "./schema/tenants";
 import { userProfilesTables } from "./schema/userProfiles";
 import { usersPlaceholderTables } from "./schema/usersPlaceholder";
@@ -15,4 +16,5 @@ export default defineSchema({
   ...userProfilesTables,
   ...auditTables,
   ...keysTables,
+  ...rateLimitTables,
 });

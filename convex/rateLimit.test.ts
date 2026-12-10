@@ -16,7 +16,8 @@ afterEach(() => vi.useRealTimers());
 
 // Mesma forma do ctx de uma action: só `runMutation` importa para o helper.
 function actionCtx(t: ReturnType<typeof convexTest>) {
-  return { runMutation: (ref: never, args: never) => t.mutation(ref, args) } as never;
+  const mutate = t.mutation as (ref: unknown, args: unknown) => Promise<unknown>;
+  return { runMutation: (ref: unknown, args: unknown) => mutate(ref, args) } as never;
 }
 
 describe("configuração", () => {
