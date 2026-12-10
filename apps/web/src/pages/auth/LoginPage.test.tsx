@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { getFunctionName, type FunctionReference } from "convex/server";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LoginPage } from "./LoginPage";
 
@@ -68,6 +68,13 @@ afterEach(() => {
   sessionStorage.clear();
   vi.clearAllMocks();
 });
+
+const errosVistos: string[] = [];
+function ErroRota() {
+  const loc = useLocation();
+  errosVistos.push(loc.search);
+  return <div>Erro: {loc.search}</div>;
+}
 
 describe("LoginPage", () => {
   it("autentica com e-mail e senha sem OIDC e exibe links para cadastro e esqueci a senha", async () => {
@@ -263,6 +270,67 @@ describe("LoginPage", () => {
     );
 
     expect(await screen.findByText("Tela Consentimento")).toBeInTheDocument();
+  });
+
+  it("conta sem acesso ao app vai para o erro com o motivo, mesmo que o pedido some antes da resposta", async () => {
+    authState = { isAuthenticated: true, isLoading: false };
+    let pedidoAtivo = true;
+    queryResolver = (name) => {
+      if (name === "auth:getCurrentSession") {
+        return {
+          sessionId: "s1",
+          userId: "u1",
+          email: "user@mmlo.app",
+          authMethod: "emailPassword",
+          mfaStatus: "verified",
+          mfaPending: false,
+        };
+      }
+      if (name === "oidc/authorize:getAuthRequest") {
+        if (!pedidoAtivo) return null;
+        return {
+          requestId: "req-3",
+          tenantSlug: "mmlo",
+          tenantName: "MMLO",
+          clientId: "gk_3",
+          clientName: "Portfólio",
+          scopes: ["openid"],
+          isAuthenticated: true,
+          mfaPending: false,
+          consentGranted: false,
+        };
+      }
+      return undefined;
+    };
+    let responder: (v: unknown) => void = () => {};
+    mockCompleteAuthorization.mockReturnValueOnce(
+      new Promise((resolve) => {
+        responder = resolve;
+      }),
+    );
+
+    const arvore = () => (
+      <MemoryRouter initialEntries={["/login?auth_request=req-3&tenant=mmlo"]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/erro"
+            element={<ErroRota />}
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = render(arvore());
+    await waitFor(() => expect(mockCompleteAuthorization).toHaveBeenCalled());
+
+    // O servidor já marcou o pedido como recusado: a consulta reativa devolve null antes da resposta.
+    pedidoAtivo = false;
+    rerender(arvore());
+    responder({ status: "denied", reason: "NO_GRANT", redirectUrl: "http://app/cb?error=access_denied" });
+
+    expect(await screen.findByText(/auth_request=req-3/)).toBeInTheDocument();
+    // Nunca passa pelo erro genérico de "pedido expirado".
+    expect(errosVistos.some((busca) => busca.includes("invalid_request"))).toBe(false);
   });
 
   it("não auto-completa quando authRequest exige reautenticação (prompt=login)", async () => {
