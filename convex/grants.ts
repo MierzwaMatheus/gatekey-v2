@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalMutation,
   internalQuery,
@@ -9,9 +9,13 @@ import {
 import { getAccessSchema } from "./accessSchema";
 import { recordAudit } from "./audit";
 import { isSelfOrDescendant } from "./entities";
-import { CONFLICT_MESSAGES, findGrantConflict } from "./lib/accessSchemaRules";
+import {
+  CONFLICT_MESSAGES,
+  findGrantConflict,
+  type GrantConflict,
+} from "./lib/accessSchemaRules";
 import { fail } from "./lib/errors";
-import { actor } from "./lib/validators";
+import { actor, type Actor } from "./lib/validators";
 import { dimensionValue } from "./schema/access";
 
 async function readVersion(ctx: QueryCtx, userId: Id<"users">, clientId: Id<"clients">) {
@@ -46,99 +50,138 @@ async function listGrants(ctx: QueryCtx, userId: Id<"users">, clientId: Id<"clie
 
 const normalize = (xs: string[] | undefined) => [...new Set(xs ?? [])].sort();
 
-export const grant = internalMutation({
+/** O que se pede num grant (também é o formato do convite e da aprovação). */
+export const grantInput = {
+  profile: v.string(),
+  scopes: v.optional(v.array(v.string())),
+  modifiers: v.optional(v.array(v.string())),
+  dimensions: v.optional(v.array(dimensionValue)),
+};
+export type GrantInput = {
+  profile: string;
+  scopes?: string[];
+  modifiers?: string[];
+  dimensions?: Doc<"grants">["dimensions"];
+};
+/** Grant validado contra o accessSchema, com escopos e modificadores normalizados. */
+export type NormalizedGrant = Pick<
+  Doc<"grants">,
+  "profile" | "scopes" | "modifiers" | "dimensions"
+>;
+
+/**
+ * Valida perfil, escopos, modificadores e dimensões contra o accessSchema do client.
+ * Só lê: pode ser chamada dentro de try/catch sem deixar escrita pela metade.
+ */
+export async function validateGrantInput(
+  ctx: QueryCtx,
+  client: Doc<"clients">,
+  input: GrantInput,
+): Promise<{ grant: NormalizedGrant; schema: Doc<"accessSchemas"> }> {
+  const schema = await getAccessSchema(ctx, client._id);
+  if (!schema) fail("NO_ACCESS_SCHEMA", "O client ainda não tem accessSchema.");
+
+  const profile = schema.profiles.find((p) => p.key === input.profile);
+  if (!profile) fail("UNKNOWN_PROFILE", `Perfil "${input.profile}" não existe.`);
+
+  const scopes = normalize(input.scopes);
+  const scopeKeys = new Set(schema.scopes.map((s) => s.key));
+  for (const s of scopes) {
+    if (!scopeKeys.has(s)) fail("UNKNOWN_SCOPE", `Escopo "${s}" não existe.`);
+  }
+  const modifiers = normalize(input.modifiers);
+  const modifierKeys = new Set(schema.modifiers.map((m) => m.key));
+  for (const m of modifiers) {
+    if (!modifierKeys.has(m)) fail("UNKNOWN_MODIFIER", `Modificador "${m}" não existe.`);
+  }
+
+  // Dimensões: exatamente as do perfil, uma entidade cada, do tipo e tenant certos.
+  const dimensions = input.dimensions ?? [];
+  const byDim = new Map<string, Id<"entities">>();
+  for (const d of dimensions) {
+    if (!profile.dimensions.includes(d.dimension) || byDim.has(d.dimension)) {
+      fail("UNEXPECTED_DIMENSION", `Dimensão "${d.dimension}" não cabe no perfil.`);
+    }
+    byDim.set(d.dimension, d.entityId);
+  }
+  for (const dk of profile.dimensions) {
+    if (!byDim.has(dk)) fail("MISSING_DIMENSION", `Falta a dimensão "${dk}".`);
+  }
+  for (const [dk, entityId] of byDim) {
+    const def = schema.dimensions.find((x) => x.key === dk);
+    const entity = await ctx.db.get("entities", entityId);
+    if (!def || !entity || entity.tenantId !== client.tenantId || entity.type !== def.entityType) {
+      fail("INVALID_DIMENSION_VALUE", `Entidade inválida para a dimensão "${dk}".`);
+    }
+    if (def.dependsOn !== undefined) {
+      const parentEntity = byDim.get(def.dependsOn);
+      if (!parentEntity || !(await isSelfOrDescendant(ctx, entityId, parentEntity))) {
+        fail(
+          "DEPENDENCY_MISMATCH",
+          `A entidade de "${dk}" não está dentro da escolhida em "${def.dependsOn}".`,
+        );
+      }
+    }
+  }
+  return { grant: { profile: input.profile, scopes, modifiers, dimensions }, schema };
+}
+
+/** Conflito do grant com os que o usuário já tem no client (regra em `findGrantConflict`). */
+export async function checkGrantConflict(
+  ctx: QueryCtx,
+  schema: Doc<"accessSchemas">,
+  userId: Id<"users">,
+  grant: NormalizedGrant,
+): Promise<GrantConflict | null> {
+  const existing = await listGrants(ctx, userId, schema.clientId);
+  return findGrantConflict(schema.profiles, grant, existing);
+}
+
+/**
+ * Concede um grant: valida, confere conflito, grava, sobe o `gv` e registra no audit log.
+ * Caminho único para toda concessão (direta, convite, aprovação, cadastro aberto).
+ */
+export async function createGrant(
+  ctx: MutationCtx,
   args: {
-    actor,
-    clientId: v.id("clients"),
-    userId: v.id("users"),
-    profile: v.string(),
-    scopes: v.optional(v.array(v.string())),
-    modifiers: v.optional(v.array(v.string())),
-    dimensions: v.optional(v.array(dimensionValue)),
+    actor: Actor;
+    client: Doc<"clients">;
+    userId: Id<"users">;
+    input: GrantInput;
+    /** Origem, só para o audit log (ex.: "invite", "signup_open"). */
+    source?: string;
   },
-  handler: async (ctx, args) => {
-    const client = await ctx.db.get("clients", args.clientId);
+): Promise<Id<"grants">> {
+  const { client, userId } = args;
+  if (!(await ctx.db.get("users", userId))) fail("NOT_FOUND", "Usuário não existe.");
+  const { grant, schema } = await validateGrantInput(ctx, client, args.input);
+  const conflict = await checkGrantConflict(ctx, schema, userId, grant);
+  if (conflict) fail(conflict, CONFLICT_MESSAGES[conflict]);
+
+  const grantId = await ctx.db.insert("grants", {
+    tenantId: client.tenantId,
+    clientId: client._id,
+    userId,
+    ...grant,
+  });
+  const gv = await bumpGrantVersion(ctx, userId, client._id);
+  await recordAudit(ctx, {
+    actor: args.actor,
+    action: "grant.created",
+    target: { type: "grant", id: grantId },
+    tenantId: client.tenantId,
+    clientId: client._id,
+    details: { userId, ...grant, gv, ...(args.source ? { source: args.source } : {}) },
+  });
+  return grantId;
+}
+
+export const grant = internalMutation({
+  args: { actor, clientId: v.id("clients"), userId: v.id("users"), ...grantInput },
+  handler: async (ctx, { actor, clientId, userId, ...input }) => {
+    const client = await ctx.db.get("clients", clientId);
     if (!client) fail("NOT_FOUND", "Client não existe.");
-    if (!(await ctx.db.get("users", args.userId))) fail("NOT_FOUND", "Usuário não existe.");
-    const schema = await getAccessSchema(ctx, args.clientId);
-    if (!schema) fail("NO_ACCESS_SCHEMA", "O client ainda não tem accessSchema.");
-
-    const profile = schema.profiles.find((p) => p.key === args.profile);
-    if (!profile) fail("UNKNOWN_PROFILE", `Perfil "${args.profile}" não existe.`);
-
-    const scopes = normalize(args.scopes);
-    const scopeKeys = new Set(schema.scopes.map((s) => s.key));
-    for (const s of scopes) {
-      if (!scopeKeys.has(s)) fail("UNKNOWN_SCOPE", `Escopo "${s}" não existe.`);
-    }
-    const modifiers = normalize(args.modifiers);
-    const modifierKeys = new Set(schema.modifiers.map((m) => m.key));
-    for (const m of modifiers) {
-      if (!modifierKeys.has(m)) fail("UNKNOWN_MODIFIER", `Modificador "${m}" não existe.`);
-    }
-
-    // Dimensões: exatamente as do perfil, uma entidade cada, do tipo e tenant certos.
-    const dimensions = args.dimensions ?? [];
-    const byDim = new Map<string, Id<"entities">>();
-    for (const d of dimensions) {
-      if (!profile.dimensions.includes(d.dimension) || byDim.has(d.dimension)) {
-        fail("UNEXPECTED_DIMENSION", `Dimensão "${d.dimension}" não cabe no perfil.`);
-      }
-      byDim.set(d.dimension, d.entityId);
-    }
-    for (const dk of profile.dimensions) {
-      if (!byDim.has(dk)) fail("MISSING_DIMENSION", `Falta a dimensão "${dk}".`);
-    }
-    for (const [dk, entityId] of byDim) {
-      const def = schema.dimensions.find((x) => x.key === dk);
-      const entity = await ctx.db.get("entities", entityId);
-      if (
-        !def ||
-        !entity ||
-        entity.tenantId !== client.tenantId ||
-        entity.type !== def.entityType
-      ) {
-        fail("INVALID_DIMENSION_VALUE", `Entidade inválida para a dimensão "${dk}".`);
-      }
-      if (def.dependsOn !== undefined) {
-        const parentEntity = byDim.get(def.dependsOn);
-        if (!parentEntity || !(await isSelfOrDescendant(ctx, entityId, parentEntity))) {
-          fail(
-            "DEPENDENCY_MISMATCH",
-            `A entidade de "${dk}" não está dentro da escolhida em "${def.dependsOn}".`,
-          );
-        }
-      }
-    }
-
-    // Exclusividade e duplicata contra os grants que o usuário já tem.
-    const existing = await listGrants(ctx, args.userId, args.clientId);
-    const conflict = findGrantConflict(
-      schema.profiles,
-      { profile: args.profile, dimensions },
-      existing,
-    );
-    if (conflict) fail(conflict, CONFLICT_MESSAGES[conflict]);
-
-    const grantId = await ctx.db.insert("grants", {
-      tenantId: client.tenantId,
-      clientId: args.clientId,
-      userId: args.userId,
-      profile: args.profile,
-      scopes,
-      modifiers,
-      dimensions,
-    });
-    const gv = await bumpGrantVersion(ctx, args.userId, args.clientId);
-    await recordAudit(ctx, {
-      actor: args.actor,
-      action: "grant.created",
-      target: { type: "grant", id: grantId },
-      tenantId: client.tenantId,
-      clientId: args.clientId,
-      details: { userId: args.userId, profile: args.profile, scopes, modifiers, dimensions, gv },
-    });
-    return grantId;
+    return await createGrant(ctx, { actor, client, userId, input });
   },
 });
 
