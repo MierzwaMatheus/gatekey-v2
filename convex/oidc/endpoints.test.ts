@@ -237,4 +237,76 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
     const logs = await harness.root.query(internal.audit.listByTenant, { tenantId });
     expect(logs.some((l) => l.action === "rate_limit.blocked")).toBe(true);
   });
+
+  test("enforces per-client webOrigins ('+' and exact) on CORS headers and OPTIONS preflight", async () => {
+    const harness = createOidcTest();
+    const { clientId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      name: "CORS App",
+      redirectUris: ["https://app.mmlo.app/callback"],
+      webOrigins: ["+", "https://extra.mmlo.app"],
+    });
+    const { tokens } = await loginAndGetTokens(harness, {
+      slug: "mmlo",
+      clientId,
+      redirectUri: "https://app.mmlo.app/callback",
+      email: "cors@mmlo.app",
+    });
+
+    // Preflight OPTIONS for derived origin ("+") -> allowed
+    const preflightAllowed = await harness.root.fetch("/t/mmlo/token", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://app.mmlo.app",
+        "Access-Control-Request-Method": "POST",
+      },
+    });
+    expect(preflightAllowed.status).toBe(204);
+    expect(preflightAllowed.headers.get("access-control-allow-origin")).toBe(
+      "https://app.mmlo.app",
+    );
+
+    // Preflight OPTIONS for disallowed origin -> no Access-Control-Allow-Origin
+    const preflightDenied = await harness.root.fetch("/t/mmlo/token", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://evil.example",
+        "Access-Control-Request-Method": "POST",
+      },
+    });
+    expect(preflightDenied.status).toBe(204);
+    expect(preflightDenied.headers.get("access-control-allow-origin")).toBeNull();
+
+    // Actual /userinfo with explicit webOrigin -> allowed
+    const uiAllowed = await harness.root.fetch("/t/mmlo/userinfo", {
+      headers: {
+        Authorization: `Bearer ${tokens.access_token}`,
+        Origin: "https://extra.mmlo.app",
+      },
+    });
+    expect(uiAllowed.status).toBe(200);
+    expect(uiAllowed.headers.get("access-control-allow-origin")).toBe("https://extra.mmlo.app");
+
+    // Actual /userinfo with disallowed origin -> no Access-Control-Allow-Origin
+    const uiDenied = await harness.root.fetch("/t/mmlo/userinfo", {
+      headers: {
+        Authorization: `Bearer ${tokens.access_token}`,
+        Origin: "https://evil.example",
+      },
+    });
+    expect(uiDenied.status).toBe(200);
+    expect(uiDenied.headers.get("access-control-allow-origin")).toBeNull();
+
+    // Actual /revoke with disallowed origin -> no Access-Control-Allow-Origin
+    const revDenied = await harness.root.fetch("/t/mmlo/revoke", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Origin: "https://evil.example",
+      },
+      body: new URLSearchParams({ token: tokens.refresh_token, client_id: clientId }).toString(),
+    });
+    expect(revDenied.status).toBe(200);
+    expect(revDenied.headers.get("access-control-allow-origin")).toBeNull();
+  });
 });
