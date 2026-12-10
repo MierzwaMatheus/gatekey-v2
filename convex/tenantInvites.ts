@@ -38,8 +38,9 @@ const RESEND_API_KEY = env.RESEND_API_KEY ?? "re_dev_placeholder";
 export type PublicTenantInvite = Omit<Doc<"tenantInvites">, "tokenHash">;
 
 export function toPublicTenantInvite(i: Doc<"tenantInvites">): PublicTenantInvite {
-  const { tokenHash: _omit, ...rest } = i;
-  return rest;
+  const rest: Partial<Doc<"tenantInvites">> = { ...i };
+  delete rest.tokenHash;
+  return rest as PublicTenantInvite;
 }
 
 const isOpen = (i: Doc<"tenantInvites">) => i.status === "pending" && i.expiresAt > Date.now();

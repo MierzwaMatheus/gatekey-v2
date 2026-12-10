@@ -14,12 +14,12 @@ describe("generateClientId", () => {
 });
 
 describe("assertPublicClientId", () => {
-  it("aceita id legível em minúsculas, números e hífen", () => {
+  test("aceita id legível em minúsculas, números e hífen", () => {
     for (const id of ["myshort", "tucano", "app-financeiro", "a1"]) {
       expect(() => assertPublicClientId(id)).not.toThrow();
     }
   });
-  it("recusa maiúscula, espaço, hífen nas pontas, curto ou longo demais", () => {
+  test("recusa maiúscula, espaço, hífen nas pontas, curto ou longo demais", () => {
     for (const id of ["MyShort", "my short", "-app", "app-", "a", "x".repeat(41), "app_1"]) {
       expect(() => assertPublicClientId(id)).toThrow();
     }

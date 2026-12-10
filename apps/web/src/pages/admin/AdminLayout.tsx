@@ -88,7 +88,7 @@ export function AdminLayout() {
     },
     {
       id: "users",
-      label: "Usuários & Grants",
+      label: "Usuários",
       href: "/admin/users",
       icon: <Users className="h-4 w-4" />,
       active: location.pathname === "/admin/users",

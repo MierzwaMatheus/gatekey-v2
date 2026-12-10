@@ -112,7 +112,7 @@ function AudienceFields({
             id={`${id}-users`}
             value={value.userIds}
             onChange={(e) => onChange({ ...value, userIds: e.target.value })}
-            placeholder="Um por linha ou separados por vírgula (aba Usuários & Grants)"
+            placeholder="Um por linha ou separados por vírgula (aba Usuários)"
             className={textareaClass}
           />
         </div>

@@ -341,8 +341,8 @@ export function ClientsSection() {
               </p>
               {editing && publicId.trim() !== editing.clientId ? (
                 <p className="text-xs text-amber-300">
-                  Trocar o ID faz os apps configurados com "{editing.clientId}" pararem de logar
-                  até serem atualizados.
+                  Trocar o ID faz os apps configurados com "{editing.clientId}" pararem de logar até
+                  serem atualizados.
                 </p>
               ) : null}
             </div>

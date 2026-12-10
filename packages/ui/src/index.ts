@@ -38,6 +38,7 @@ export {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
+  SheetContent,
 } from "./components/Dialog";
 export { Input, type InputProps } from "./components/Input";
 export { Label } from "./components/Label";

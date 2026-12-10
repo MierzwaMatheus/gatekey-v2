@@ -12,7 +12,7 @@ import { KeysSection } from "./pages/admin/KeysSection";
 import { McpSection } from "./pages/admin/McpSection";
 import { PendingAccessSection } from "./pages/admin/PendingAccessSection";
 import { TenantsSection } from "./pages/admin/TenantsSection";
-import { UsersGrantsSection } from "./pages/admin/UsersGrantsSection";
+import { UsersSection } from "./pages/admin/UsersSection";
 import { ConfirmEmailChangePage } from "./pages/auth/ConfirmEmailChangePage";
 import { ConsentPage } from "./pages/auth/ConsentPage";
 import { ErrorPage } from "./pages/auth/ErrorPage";
@@ -47,7 +47,7 @@ export function App() {
           <Route path="clients" element={<ClientsSection />} />
           <Route path="access-schema" element={<AccessSchemaSection />} />
           <Route path="entities" element={<EntitiesSection />} />
-          <Route path="users" element={<UsersGrantsSection />} />
+          <Route path="users" element={<UsersSection />} />
           <Route path="invites" element={<InvitesSection />} />
           <Route path="pending" element={<PendingAccessSection />} />
           <Route path="novidades" element={<AnnouncementsSection />} />

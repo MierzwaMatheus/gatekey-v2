@@ -83,6 +83,7 @@ vi.mock("convex/react", () => ({
     return undefined;
   },
   useMutation: () => mockMutation,
+  useAction: () => vi.fn(),
 }));
 
 afterEach(() => {

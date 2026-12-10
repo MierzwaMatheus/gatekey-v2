@@ -50,6 +50,33 @@ export const DialogContent = forwardRef<
 ));
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
+/** Painel lateral (à direita), para editar algo sem sair da lista. */
+export const SheetContent = forwardRef<
+  ElementRef<typeof DialogPrimitive.Content>,
+  ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
+>(({ className, children, ...props }, ref) => (
+  <DialogPortal>
+    <DialogOverlay />
+    <DialogPrimitive.Content
+      ref={ref}
+      className={cn(
+        "gk-hud fixed inset-y-0 right-0 z-50 flex h-dvh w-full max-w-xl flex-col gap-4 overflow-y-auto border-l border-white/15 bg-gk-surface p-6 text-gk-fg shadow-[0_0_32px_color-mix(in_srgb,var(--gk-brand-color,#b670f8)_20%,transparent)] focus:outline-none",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      <DialogPrimitive.Close
+        aria-label="Fechar"
+        className="absolute top-4 right-4 rounded-md p-1 text-gk-muted transition-colors hover:bg-white/10 hover:text-gk-fg-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gk-brand-color,#b670f8)]"
+      >
+        <X className="h-4 w-4" />
+      </DialogPrimitive.Close>
+    </DialogPrimitive.Content>
+  </DialogPortal>
+));
+SheetContent.displayName = "SheetContent";
+
 export function DialogHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("flex flex-col gap-1.5 text-left", className)} {...props} />;
 }
