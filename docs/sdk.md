@@ -398,6 +398,160 @@ Tirar a credencial (`clients_remove_server_secret`) corta o acesso do servidor n
 
 ---
 
+## 13. Corte imediato (back-channel logout)
+
+Suspender uma pessoa, ou tirar o acesso dela ao app, revoga os refresh tokens e sobe o `gv`, mas
+o **access token que ela já tem continua assinado e válido até vencer** (5 min por padrão): o
+Convex do app só confere a assinatura. Para a requisição dela falhar na hora, o GateKey avisa o
+app (OIDC Back-Channel Logout 1.0, adaptado) e o app recusa tokens com `gv` menor que o do aviso.
+
+### Como funciona
+
+1. A pessoa perde o acesso ao app: **suspensão**, remoção do **último** grant (`grants_revoke`,
+   `users_set_app_access` com lista vazia, painel) ou **bloqueio geral** da conta. Mudar de
+   perfil e continuar com acesso **não** dispara aviso (o token velho segue valendo até vencer).
+2. O GateKey sobe o `gv` dela no app e faz `POST` (`application/x-www-form-urlencoded`) com o
+   campo `logout_token` para o `backchannelLogoutUri` do client.
+3. O app grava `{ sub, gv, revokedAt }`. A partir daí, todo access token da pessoa com `gv`
+   **menor** que o gravado é recusado. Depois de reativada, os tokens novos já nascem com `gv`
+   maior e passam.
+
+### `logout_token` (JWT RS256, mesmo chaveiro/JWKS dos tokens do tenant)
+
+| Onde | Campo | Valor |
+|---|---|---|
+| header | `alg`, `kid`, `typ` | `RS256`, id da chave no JWKS, `logout+jwt` |
+| claim | `iss` | issuer do tenant (`https://auth.mmlo.app/t/<slug>`) |
+| claim | `aud` | `clientId` do app (o ID público, ex.: `tucano`) |
+| claim | `sub` | id da pessoa no GateKey (igual ao `identity.subject` no Convex) |
+| claim | `iat`, `exp` | emissão e validade de **2 min** |
+| claim | `jti` | id único (cada tentativa de entrega tem um novo) |
+| claim | `events` | `{ "http://schemas.openid.net/event/backchannel-logout": {} }` |
+| claim | `gv` | nova versão do acesso da pessoa **neste app** |
+
+Não tem `nonce` nem `sid` (o discovery publica `backchannel_logout_supported: true` e
+`backchannel_logout_session_supported: false`). O app responde **2xx**; qualquer outra resposta
+(ou falha de rede) é tentada de novo, até 3 vezes (imediato, +30 s, +5 min), e cada tentativa
+aparece no audit log (`backchannel.sent` / `backchannel.failed`, sem token nem query da URL).
+
+### Qual campo ler no token
+
+O `gv` chega na identity do Convex como claim de nível superior: `identity.gv` (número). Use
+`getAccessFromIdentity(identity).gv` (devolve `null` se faltar). Não dependa do `iat` na
+identity: o Convex não o garante.
+
+### O que o app precisa ter
+
+**1. Tabela de revogações** (`convex/schema.ts`):
+
+```ts
+gatekeyRevocations: defineTable({
+  sub: v.string(), // id da pessoa no GateKey
+  gv: v.number(), // maior gv já avisado
+  revokedAt: v.number(), // ms
+}).index("by_sub", ["sub"]),
+```
+
+**2. Gravar o aviso e conferir** (`convex/gatekeyRevocations.ts`):
+
+```ts
+import {
+  GateKeyAuthError,
+  getAccessFromIdentity,
+  isTokenRevoked,
+  requireAuth,
+} from "@gatekey/convex/server";
+import { v } from "convex/values";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
+
+export const record = internalMutation({
+  args: { sub: v.string(), gv: v.number() },
+  handler: async (ctx, { sub, gv }) => {
+    const row = await ctx.db
+      .query("gatekeyRevocations")
+      .withIndex("by_sub", (q) => q.eq("sub", sub))
+      .unique();
+    if (!row) await ctx.db.insert("gatekeyRevocations", { sub, gv, revokedAt: Date.now() });
+    else if (gv > row.gv) await ctx.db.patch(row._id, { gv, revokedAt: Date.now() });
+    // gv menor ou igual: aviso repetido ou fora de ordem, ignora.
+  },
+});
+
+/** Use no lugar de `requireAuth`/antes do `requireAccess`: falha se o token foi revogado. */
+export async function requireNotRevoked(ctx: QueryCtx | MutationCtx) {
+  const identity = await requireAuth(ctx);
+  const { gv } = getAccessFromIdentity(identity);
+  const revocation = await ctx.db
+    .query("gatekeyRevocations")
+    .withIndex("by_sub", (q) => q.eq("sub", identity.subject))
+    .unique();
+  if (isTokenRevoked({ tokenGv: gv }, revocation)) {
+    throw new GateKeyAuthError("UNAUTHENTICATED", "Acesso revogado.");
+  }
+  return identity;
+}
+```
+
+Chame `requireNotRevoked(ctx)` no helper que resolve o usuário do app (o mesmo que hoje chama
+`requireAccess`/`requireAuth`), para toda query, mutation e action passar por ela. Como é uma
+leitura do banco, as queries que a tela mantém abertas recalculam sozinhas quando o aviso chega:
+a tela da pessoa suspensa falha na hora, sem esperar o token vencer.
+
+**3. Rota HTTP que recebe o aviso** (`convex/http.ts`):
+
+```ts
+import { GateKeyLogoutTokenError, verifyLogoutToken } from "@gatekey/convex/server";
+import { httpRouter } from "convex/server";
+import { internal } from "./_generated/api";
+import { httpAction } from "./_generated/server";
+
+const http = httpRouter();
+
+http.route({
+  path: "/gatekey/logout",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const token = (await request.formData()).get("logout_token");
+    if (typeof token !== "string") return new Response("logout_token ausente", { status: 400 });
+    try {
+      const { sub, gv } = await verifyLogoutToken({
+        token,
+        issuer: "https://auth.mmlo.app/t/mmlo", // o mesmo do auth.config.ts
+        clientId: "meuapp", // o mesmo do auth.config.ts
+      });
+      await ctx.runMutation(internal.gatekeyRevocations.record, { sub, gv });
+    } catch (err) {
+      if (err instanceof GateKeyLogoutTokenError) return new Response("invalid", { status: 400 });
+      throw err; // falha nossa: o GateKey tenta de novo
+    }
+    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  }),
+});
+
+export default http;
+```
+
+`verifyLogoutToken({ token, issuer, clientId, jwksUrl? })` confere assinatura pelo JWKS do tenant
+(guardado em cache), `iss`, `aud`, `exp`, `typ: logout+jwt`, o evento de logout e a ausência de
+`nonce`, e devolve `{ sub, gv, iat, jti }`. Lança `GateKeyLogoutTokenError` se algo falhar.
+
+**4. Cadastrar a URL no GateKey**: `https://<deployment>.convex.site/gatekey/logout` em
+**Admin > Clients > URL de back-channel logout**, ou `clients_update` com
+`backchannelLogoutUri` (tool MCP; `null` remove). Só https (http em `127.0.0.1`/`localhost`).
+
+### Detalhes que valem saber
+
+- A chave é o `gv`, não a hora: aviso repetido ou fora de ordem não faz mal (guarde o maior).
+- `isTokenRevoked({ tokenGv, tokenIat }, revocation)` devolve `true` quando `tokenGv <
+  revocation.gv`. Token sem `gv` cai no `tokenIat` (em segundos) contra `revokedAt`; sem os dois,
+  é recusado.
+- As linhas de `gatekeyRevocations` podem ser apagadas depois do TTL do access token (5 min por
+  padrão) mais uma folga: tokens mais antigos que isso já venceram.
+- Se o aviso se perder (as 3 tentativas falharam), o token velho vale até vencer, e o refresh
+  continua cortado. O audit log mostra `backchannel.failed` com `final: true`.
+
+---
+
 ## Exemplo completo
 
 Veja um exemplo mínimo pronto em [`examples/react-convex/`](../examples/react-convex/).
