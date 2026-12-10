@@ -34,6 +34,12 @@ export {
 } from "./GateKeyProvider";
 
 export {
+  describeGateKeyError,
+  type DescribeGateKeyErrorOptions,
+  type GateKeyErrorDescription,
+} from "./errors";
+
+export {
   createJwksKeyResolver,
   decodeTokenClaims,
   verifyIdToken,

@@ -1,4 +1,5 @@
 import type { JSONWebKeySet, JWTVerifyGetKey } from "jose";
+import { friendlyMessageFor, looksLikeNetworkError } from "./errors";
 import { EMPTY_ACCESS, extractAccessFromClaims, type ParsedAccess } from "./access";
 import { createJwksKeyResolver, decodeTokenClaims, verifyIdToken } from "./idToken";
 import { createAuthState, createPkcePair } from "./pkce";
@@ -112,14 +113,27 @@ type PkceTransaction = {
   redirectUri: string;
 };
 
+/**
+ * Erro do login. `message` já vem em pt-BR e amigável (pode ir direto para a tela);
+ * `code` é o código técnico e `detail` guarda o texto técnico original (só para log).
+ * Para um texto com o nome do app, use `describeGateKeyError(error, { appName })`.
+ */
 export class GateKeyError extends Error {
   readonly code: string;
+  readonly detail: string;
 
   constructor(code: string, message: string) {
-    super(message);
+    super(friendlyMessageFor(code, message));
     this.name = "GateKeyError";
     this.code = code;
+    this.detail = message;
   }
+}
+
+function toGateKeyError(cause: unknown, fallbackCode: string): GateKeyError {
+  if (cause instanceof GateKeyError) return cause;
+  const detail = cause instanceof Error ? cause.message : String(cause ?? "");
+  return new GateKeyError(looksLikeNetworkError(cause) ? "network_error" : fallbackCode, detail);
 }
 
 const DEFAULT_SCOPES = ["openid", "profile", "email", "offline_access"];
@@ -358,8 +372,7 @@ export class GateKeyClient {
       await this.applyTokenResponse(tokens, tx.nonce);
       return this.snapshot;
     } catch (cause) {
-      const err =
-        cause instanceof Error ? cause : new GateKeyError("token_error", "Falha ao trocar code.");
+      const err = toGateKeyError(cause, "token_error");
       this.clearLocalSession(err);
       throw err;
     }
@@ -420,10 +433,7 @@ export class GateKeyClient {
         if (this.inFlightRefresh === promise) {
           this.inFlightRefresh = null;
         }
-        const err =
-          cause instanceof Error
-            ? cause
-            : new GateKeyError("refresh_failed", "Falha ao renovar sessão.");
+        const err = toGateKeyError(cause, "refresh_failed");
         this.clearLocalSession(err);
         return null;
       }
