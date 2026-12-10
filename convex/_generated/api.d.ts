@@ -51,6 +51,7 @@ import type * as mfaStore from "../mfaStore.js";
 import type * as oidc_authorize from "../oidc/authorize.js";
 import type * as oidc_claims from "../oidc/claims.js";
 import type * as oidc_config from "../oidc/config.js";
+import type * as oidc_cors from "../oidc/cors.js";
 import type * as oidc_httpHandlers from "../oidc/httpHandlers.js";
 import type * as oidc_pkce from "../oidc/pkce.js";
 import type * as oidc_redirect from "../oidc/redirect.js";
@@ -123,6 +124,7 @@ declare const fullApi: ApiFromModules<{
   "oidc/authorize": typeof oidc_authorize;
   "oidc/claims": typeof oidc_claims;
   "oidc/config": typeof oidc_config;
+  "oidc/cors": typeof oidc_cors;
   "oidc/httpHandlers": typeof oidc_httpHandlers;
   "oidc/pkce": typeof oidc_pkce;
   "oidc/redirect": typeof oidc_redirect;

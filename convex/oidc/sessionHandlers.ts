@@ -5,8 +5,8 @@ import type { ActionCtx } from "../_generated/server";
 import { verifyJwt } from "../keyring/actions";
 import { verifyClientSecret } from "../lib/clientSecret";
 import { getSpaBaseUrl, tenantIssuer } from "./config";
+import { buildStrictCorsHeaders, isOriginAllowed, resolveClientWebOrigins } from "./cors";
 import {
-  CORS_HEADERS,
   SSO_COOKIE_NAME,
   jsonResponse,
   oauthErrorResponse,
@@ -35,9 +35,13 @@ export async function handleUserInfo(
   slug: string,
   request: Request,
 ): Promise<Response> {
+  const origin = request.headers.get("origin");
+  let corsHeaders = buildStrictCorsHeaders(origin, false);
+
   const token = extractBearerToken(request);
   if (!token) {
     return oauthErrorResponse("invalid_token", "Token Bearer ausente.", 401, {
+      ...corsHeaders,
       "WWW-Authenticate": 'Bearer error="invalid_token"',
     });
   }
@@ -51,12 +55,14 @@ export async function handleUserInfo(
     }
   } catch {
     return oauthErrorResponse("invalid_token", "Token malformado.", 401, {
+      ...corsHeaders,
       "WWW-Authenticate": 'Bearer error="invalid_token"',
     });
   }
 
   if (!aud) {
     return oauthErrorResponse("invalid_token", "Audience ausente no token.", 401, {
+      ...corsHeaders,
       "WWW-Authenticate": 'Bearer error="invalid_token"',
     });
   }
@@ -67,9 +73,15 @@ export async function handleUserInfo(
   });
   if (!resolved || !resolved.client || resolved.client.disabled) {
     return oauthErrorResponse("invalid_token", "Token inválido para este tenant.", 401, {
+      ...corsHeaders,
       "WWW-Authenticate": 'Bearer error="invalid_token"',
     });
   }
+
+  corsHeaders = buildStrictCorsHeaders(
+    origin,
+    isOriginAllowed(origin, resolveClientWebOrigins(resolved.client)),
+  );
 
   const verified = await verifyJwt(ctx, token, {
     issuer: tenantIssuer(resolved.tenant.slug),
@@ -77,6 +89,7 @@ export async function handleUserInfo(
   });
   if (!verified.valid || !verified.payload.sub || verified.payload.client_credentials === true) {
     return oauthErrorResponse("invalid_token", "Token inválido ou expirado.", 401, {
+      ...corsHeaders,
       "WWW-Authenticate": 'Bearer error="invalid_token"',
     });
   }
@@ -88,6 +101,7 @@ export async function handleUserInfo(
   });
   if (!info) {
     return oauthErrorResponse("invalid_token", "Usuário indisponível ou bloqueado.", 401, {
+      ...corsHeaders,
       "WWW-Authenticate": 'Bearer error="invalid_token"',
     });
   }
@@ -104,7 +118,11 @@ export async function handleUserInfo(
     body.profile = info.profile;
   }
 
-  return jsonResponse(body, 200, { "Cache-Control": "no-store", Pragma: "no-cache" });
+  return jsonResponse(body, 200, {
+    ...corsHeaders,
+    "Cache-Control": "no-store",
+    Pragma: "no-cache",
+  });
 }
 
 /**
@@ -116,15 +134,23 @@ export async function handleRevoke(
   slug: string,
   request: Request,
 ): Promise<Response> {
+  const origin = request.headers.get("origin");
+  let corsHeaders = buildStrictCorsHeaders(origin, false);
+
   const tenant = await ctx.runQuery(internal.tenants.getBySlug, { slug });
   if (!tenant) {
-    return oauthErrorResponse("invalid_request", `Tenant "${slug}" não encontrado.`, 404);
+    return oauthErrorResponse(
+      "invalid_request",
+      `Tenant "${slug}" não encontrado.`,
+      404,
+      corsHeaders,
+    );
   }
 
   const form = new URLSearchParams(await request.text());
   const token = form.get("token") ?? "";
   if (!token) {
-    return oauthErrorResponse("invalid_request", "token é obrigatório.");
+    return oauthErrorResponse("invalid_request", "token é obrigatório.", 400, corsHeaders);
   }
 
   const creds = extractClientCredentials(request, form);
@@ -136,13 +162,24 @@ export async function handleRevoke(
       clientId: creds.clientId,
     });
     if (resolved?.client) {
+      if (!resolved.client.disabled) {
+        corsHeaders = buildStrictCorsHeaders(
+          origin,
+          isOriginAllowed(origin, resolveClientWebOrigins(resolved.client)),
+        );
+      }
       if (resolved.client.type === "confidential") {
         if (
           !creds.clientSecret ||
           !resolved.client.secretHash ||
           !(await verifyClientSecret(creds.clientSecret, resolved.client.secretHash))
         ) {
-          return oauthErrorResponse("invalid_client", "Segredo do client inválido.", 401);
+          return oauthErrorResponse(
+            "invalid_client",
+            "Segredo do client inválido.",
+            401,
+            corsHeaders,
+          );
         }
       }
       clientDocId = resolved.client._id;
@@ -158,7 +195,7 @@ export async function handleRevoke(
 
   return new Response(null, {
     status: 200,
-    headers: { ...CORS_HEADERS, "Cache-Control": "no-store", Pragma: "no-cache" },
+    headers: { ...corsHeaders, "Cache-Control": "no-store", Pragma: "no-cache" },
   });
 }
 
@@ -209,6 +246,9 @@ export async function handleLogout(
     }
   }
 
+  const origin = request.headers.get("origin");
+  let corsHeaders = buildStrictCorsHeaders(origin, false);
+
   let clientDocId: Id<"clients"> | undefined;
   if (clientId) {
     const resolved = await ctx.runQuery(internal.oidc.store.getTenantAndClient, {
@@ -217,12 +257,19 @@ export async function handleLogout(
     });
     if (resolved?.client) {
       clientDocId = resolved.client._id;
+      if (!resolved.client.disabled) {
+        corsHeaders = buildStrictCorsHeaders(
+          origin,
+          isOriginAllowed(origin, resolveClientWebOrigins(resolved.client)),
+        );
+      }
       if (postLogoutRedirectUri) {
         if (!matchRedirectUri(postLogoutRedirectUri, resolved.client.postLogoutRedirectUris)) {
           return oauthErrorResponse(
             "invalid_request",
             "post_logout_redirect_uri não autorizado para este client.",
             400,
+            corsHeaders,
           );
         }
       }
@@ -230,12 +277,16 @@ export async function handleLogout(
       return oauthErrorResponse(
         "invalid_request",
         "Client inválido para post_logout_redirect_uri.",
+        400,
+        corsHeaders,
       );
     }
   } else if (postLogoutRedirectUri) {
     return oauthErrorResponse(
       "invalid_request",
       "Informe client_id ou id_token_hint ao usar post_logout_redirect_uri.",
+      400,
+      corsHeaders,
     );
   }
 
@@ -254,13 +305,11 @@ export async function handleLogout(
   if (postLogoutRedirectUri) {
     const target = new URL(postLogoutRedirectUri);
     if (state) target.searchParams.set("state", state);
-    return redirectResponse(target.toString(), { "Set-Cookie": clearCookie });
+    return redirectResponse(target.toString(), { ...corsHeaders, "Set-Cookie": clearCookie });
   }
 
   return redirectResponse(
     `${getSpaBaseUrl()}/login?logged_out=1&tenant=${encodeURIComponent(tenant.slug)}`,
-    {
-      "Set-Cookie": clearCookie,
-    },
+    { ...corsHeaders, "Set-Cookie": clearCookie },
   );
 }

@@ -19,9 +19,11 @@ export const clientsTables = {
     type: clientType,
     /** SHA-256 (base64url) do secret; só em client confidencial. O secret nunca é guardado. */
     secretHash: v.optional(v.string()),
-    /** URIs exatas; loopback (127.0.0.1 / [::1]) aceita qualquer porta na hora do authorize. */
+    /** URIs exatas ou curinga no fim do path; loopback aceita qualquer porta no authorize. */
     redirectUris: v.array(v.string()),
     postLogoutRedirectUris: v.array(v.string()),
+    /** Origens CORS permitidas (estilo Keycloak): origens exatas e/ou `"+"` (deriva das redirectUris). */
+    webOrigins: v.optional(v.array(v.string())),
     signupMode,
     /** Perfil dado a quem se cadastra num client `open`. Sem ele, o acesso fica pendente. */
     defaultProfile: v.optional(v.string()),

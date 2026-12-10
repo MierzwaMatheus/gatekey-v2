@@ -1,6 +1,7 @@
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
 import { buildDiscoveryDocument, getSpaBaseUrl } from "./config";
+import { buildStrictCorsHeaders } from "./cors";
 import { matchRedirectUri } from "./redirect";
 import { parseScopes } from "./store";
 import { handleLogout, handleRevoke, handleUserInfo } from "./sessionHandlers";
@@ -9,9 +10,9 @@ import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
 
 export const SSO_COOKIE_NAME = "gk_sso";
 
-export const CORS_HEADERS: Record<string, string> = {
+export const PUBLIC_CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Authorization, Content-Type",
 };
 
@@ -24,7 +25,6 @@ export function jsonResponse(
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      ...CORS_HEADERS,
       ...extraHeaders,
     },
   });
@@ -100,6 +100,7 @@ export async function handleDiscovery(ctx: ActionCtx, slug: string): Promise<Res
     return oauthErrorResponse("invalid_request", `Tenant "${slug}" não encontrado.`, 404);
   }
   return jsonResponse(buildDiscoveryDocument(tenant.slug), 200, {
+    ...PUBLIC_CORS_HEADERS,
     "Cache-Control": "public, max-age=300",
   });
 }
@@ -111,6 +112,7 @@ export async function handleJwks(ctx: ActionCtx, slug: string): Promise<Response
   }
   const jwks = await ctx.runQuery(internal.keyring.store.jwks, {});
   return jsonResponse(jwks, 200, {
+    ...PUBLIC_CORS_HEADERS,
     "Cache-Control": "public, max-age=300",
   });
 }
@@ -271,10 +273,6 @@ export async function handleAuthorize(
 }
 
 export async function dispatchOidcRequest(ctx: ActionCtx, request: Request): Promise<Response> {
-  if (request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
-  }
-
   const url = new URL(request.url);
   const parsed = parseTenantRoute(url.pathname);
   if (!parsed) {
@@ -283,6 +281,24 @@ export async function dispatchOidcRequest(ctx: ActionCtx, request: Request): Pro
 
   const { slug, subpath } = parsed;
   const method = request.method.toUpperCase();
+
+  if (method === "OPTIONS") {
+    if (
+      subpath === ".well-known/openid-configuration" ||
+      subpath === "jwks" ||
+      subpath === ".well-known/jwks.json"
+    ) {
+      return new Response(null, { status: 204, headers: PUBLIC_CORS_HEADERS });
+    }
+    const origin = request.headers.get("origin");
+    const allowed = origin
+      ? await ctx.runQuery(internal.oidc.store.isTenantOriginAllowed, { slug, origin })
+      : false;
+    return new Response(null, {
+      status: 204,
+      headers: buildStrictCorsHeaders(origin, allowed),
+    });
+  }
 
   if (method === "GET" && subpath === ".well-known/openid-configuration") {
     return await handleDiscovery(ctx, slug);

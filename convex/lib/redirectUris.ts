@@ -41,3 +41,26 @@ export function assertRedirectUris(uris: string[], { required }: { required: boo
     if (!ok) fail("INVALID_REDIRECT_URI", `Redirect não permitido: ${uri}`);
   }
 }
+
+/**
+ * Valida `webOrigins` no estilo Keycloak:
+ * - `"+"`: deriva automaticamente as origens das `redirectUris` do client.
+ * - Origem exata (`https://host[:porta]` ou loopback `http://127.0.0.1[:porta]` / `http://[::1][:porta]`),
+ *   sem path, query, fragmento ou curinga.
+ */
+export function assertWebOrigins(origins: string[]) {
+  for (const origin of origins) {
+    if (origin === "+") continue;
+    let u: URL;
+    try {
+      u = new URL(origin);
+    } catch {
+      fail("INVALID_WEB_ORIGIN", `Web origin inválido: ${origin}`);
+    }
+    const ok =
+      origin === u.origin &&
+      !origin.includes("*") &&
+      (u.protocol === "https:" || (u.protocol === "http:" && LOOPBACK_HOSTS.has(u.hostname)));
+    if (!ok) fail("INVALID_WEB_ORIGIN", `Web origin não permitido: ${origin}`);
+  }
+}

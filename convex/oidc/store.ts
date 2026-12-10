@@ -10,6 +10,7 @@ import {
 import { recordAudit } from "../audit";
 import { resolveSession } from "../lib/session";
 import { getPrimaryEmail } from "../lib/userEmails";
+import { isOriginAllowed, resolveClientWebOrigins } from "./cors";
 
 export const AUTH_REQUEST_TTL_MS = 10 * 60 * 1000; // 10 min
 export const AUTH_CODE_TTL_MS = 60 * 1000; // 60 s
@@ -96,6 +97,28 @@ export async function revokeUserRefreshTokens(
   }
   return count;
 }
+
+export const isTenantOriginAllowed = internalQuery({
+  args: { slug: v.string(), origin: v.string() },
+  handler: async (ctx, { slug, origin }) => {
+    const tenant = await ctx.db
+      .query("tenants")
+      .withIndex("by_slug", (q) => q.eq("slug", slug))
+      .unique();
+    if (!tenant) return false;
+    const clients = await ctx.db
+      .query("clients")
+      .withIndex("by_tenant", (q) => q.eq("tenantId", tenant._id))
+      .take(500);
+    for (const client of clients) {
+      if (client.disabled) continue;
+      if (isOriginAllowed(origin, resolveClientWebOrigins(client))) {
+        return true;
+      }
+    }
+    return false;
+  },
+});
 
 export const getTenantAndClient = internalQuery({
   args: { slug: v.string(), clientId: v.string() },

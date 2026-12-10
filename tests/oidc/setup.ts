@@ -28,6 +28,9 @@ export async function createTenantAndClient(
     secret?: string;
     redirectUris?: string[];
     postLogoutRedirectUris?: string[];
+    webOrigins?: string[];
+    signupMode?: "invite" | "open";
+    defaultProfile?: string;
     session?: {
       accessTokenTtlSec?: number;
       refreshIdleSec?: number;
@@ -57,6 +60,9 @@ export async function createTenantAndClient(
     secretHash,
     redirectUris: opts.redirectUris ?? ["https://app.mmlo.app/callback"],
     postLogoutRedirectUris: opts.postLogoutRedirectUris ?? ["https://app.mmlo.app/"],
+    webOrigins: opts.webOrigins,
+    signupMode: opts.signupMode,
+    defaultProfile: opts.defaultProfile,
     session: opts.session,
   });
 
