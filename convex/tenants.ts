@@ -118,3 +118,64 @@ export const isSuperAdmin = internalQuery({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .unique()) !== null,
 });
+
+export const list = internalQuery({
+  args: {},
+  handler: async (ctx) => await ctx.db.query("tenants").take(500),
+});
+
+export const listAdministeredByUser = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    const isSuper =
+      (await ctx.db
+        .query("superAdmins")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .unique()) !== null;
+    if (isSuper) {
+      return await ctx.db.query("tenants").take(500);
+    }
+    const memberships = await ctx.db
+      .query("tenantMembers")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    const adminIds = memberships.filter((m) => m.role === "admin").map((m) => m.tenantId);
+    const docs = await Promise.all(adminIds.map((id) => ctx.db.get("tenants", id)));
+    return docs.filter((d): d is NonNullable<typeof d> => d !== null);
+  },
+});
+
+export const update = internalMutation({
+  args: {
+    actor,
+    tenantId: v.id("tenants"),
+    name: v.optional(v.string()),
+    branding: v.optional(branding),
+    mfaPolicy: v.optional(mfaPolicy),
+    sessionDefaults: v.optional(sessionConfigPatch),
+  },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db.get("tenants", args.tenantId);
+    if (!existing) fail("NOT_FOUND", "Tenant não existe.");
+    const patch: Partial<typeof existing> = {};
+    if (args.name !== undefined) patch.name = args.name;
+    if (args.branding !== undefined) patch.branding = args.branding;
+    if (args.mfaPolicy !== undefined) patch.mfaPolicy = args.mfaPolicy;
+    if (args.sessionDefaults !== undefined) {
+      patch.sessionDefaults = resolveSession(existing.sessionDefaults, args.sessionDefaults);
+    }
+    await ctx.db.patch("tenants", args.tenantId, patch);
+    await recordAudit(ctx, {
+      actor: args.actor,
+      action: "tenant.updated",
+      target: { type: "tenant", id: args.tenantId },
+      tenantId: args.tenantId,
+      details: {
+        ...(args.name !== undefined ? { name: args.name } : {}),
+        ...(args.mfaPolicy !== undefined ? { mfaPolicy: args.mfaPolicy } : {}),
+        ...(args.branding !== undefined ? { brandingUpdated: true } : {}),
+      },
+    });
+    return args.tenantId;
+  },
+});
