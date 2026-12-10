@@ -192,7 +192,8 @@ describe("MFA extension point (pending session)", () => {
       sessionId: identity.subject,
       userId,
       authMethod: "emailPassword",
-      mfaStatus: "pending",
+      // Exigido e ainda sem TOTP: precisa cadastrar antes de seguir (T6).
+      mfaStatus: "enroll_required",
       mfaPending: true,
     });
 

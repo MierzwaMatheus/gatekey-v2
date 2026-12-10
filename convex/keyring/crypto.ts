@@ -13,6 +13,7 @@ import {
   type JWK,
   type JWTPayload,
 } from "jose";
+import { loadAesGcmKeyFromEnv } from "../lib/aesKey";
 
 export const SIGNING_ALG = "RS256" as const;
 export type SigningAlg = typeof SIGNING_ALG | "ES256";
@@ -79,28 +80,7 @@ const decoder = new TextDecoder();
  * base64url (ou base64 padrão). Gere com `openssl rand -base64 32`.
  */
 export async function loadKeyEncryptionKey(): Promise<CryptoKey> {
-  const raw = process.env[KEK_ENV];
-  if (!raw) {
-    throw new Error(
-      `${KEK_ENV} não configurada: defina 32 bytes aleatórios em base64 (openssl rand -base64 32).`,
-    );
-  }
-  let bytes: Uint8Array;
-  try {
-    bytes = base64url.decode(raw.trim().replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
-  } catch {
-    throw new Error(`${KEK_ENV} inválida: não é base64.`);
-  }
-  if (bytes.length !== 32) {
-    throw new Error(`${KEK_ENV} inválida: precisa ter 32 bytes (AES-256), tem ${bytes.length}.`);
-  }
-  return await crypto.subtle.importKey(
-    "raw",
-    bytes as Uint8Array<ArrayBuffer>,
-    { name: "AES-GCM" },
-    false,
-    ["encrypt", "decrypt"],
-  );
+  return await loadAesGcmKeyFromEnv(KEK_ENV);
 }
 
 async function encryptPrivateJwk(kid: string, privateJwk: JWK): Promise<EncryptedPrivateKey> {

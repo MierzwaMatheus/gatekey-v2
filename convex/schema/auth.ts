@@ -5,6 +5,8 @@ export const vAuthMethod = v.union(v.literal("emailPassword"), v.literal("emailP
 
 export const vMfaStatus = v.union(
   v.literal("pending"),
+  /** MFA obrigatório e sem TOTP cadastrado: a sessão só pode cadastrar (T6). */
+  v.literal("enroll_required"),
   v.literal("verified"),
   v.literal("not_required"),
 );

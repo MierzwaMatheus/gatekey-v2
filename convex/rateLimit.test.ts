@@ -26,6 +26,8 @@ describe("configuração", () => {
       "invite.accept.ip",
       "login.email",
       "login.ip",
+      "mfa_challenge.ip",
+      "mfa_challenge.user",
       "reset.email",
       "reset.ip",
       "token.client",
