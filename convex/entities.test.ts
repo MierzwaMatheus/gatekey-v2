@@ -321,7 +321,7 @@ describe("entities.remove", () => {
       dimensions: [{ key: "loja", entityType: "loja" }],
     });
     await t.run(async (ctx) => {
-      const userId = await ctx.db.insert("users", {});
+      const userId = await ctx.db.insert("users", { createdAt: Date.now() });
       await ctx.db.insert("grants", {
         tenantId,
         clientId: clientDocId,
