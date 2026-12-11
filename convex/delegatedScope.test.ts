@@ -270,7 +270,7 @@ describe("delegatedScope", () => {
       // Admin Azul remove o acesso da Azul (envia lista vazia): Verde continua intacto
       const mergedEmpty = await mergeScopedGrants(ctx, scope, existing, [], schema);
       expect(mergedEmpty).toHaveLength(1);
-      expect(mergedEmpty[0]?.dimensions[0]?.entityId).toBe(empVerde);
+      expect(mergedEmpty[0]?.dimensions?.[0]?.entityId).toBe(empVerde);
 
       // Admin Azul tenta enviar grant da Verde -> falha com FORBIDDEN
       await expect(
