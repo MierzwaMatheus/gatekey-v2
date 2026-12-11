@@ -225,7 +225,9 @@ function UserPanel({
               const nextRole = isTenantAdmin ? "member" : "admin";
               await setTenantRole({ tenantId, userId, role: nextRole });
               notify(
-                nextRole === "admin" ? "Promovido a Admin do tenant" : "Removido de Admin do tenant",
+                nextRole === "admin"
+                  ? "Promovido a Admin do tenant"
+                  : "Removido de Admin do tenant",
               );
             } catch (err) {
               notify("Não foi possível alterar papel", formatError(err));

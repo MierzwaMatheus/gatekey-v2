@@ -15,9 +15,7 @@ export type ManagerGrant = {
 };
 
 export type ClientManagerScope =
-  | { kind: "none" }
-  | { kind: "full" }
-  | { kind: "scoped"; managerGrants: ManagerGrant[] };
+  { kind: "none" } | { kind: "full" } | { kind: "scoped"; managerGrants: ManagerGrant[] };
 
 export type ManagedClientEntry = {
   tenantId: Id<"tenants">;
@@ -86,8 +84,12 @@ async function singleGrantCovers(
   // O perfil alvo precisa ter todas as dimensões do perfil gestor (ex.: Root [] nunca cabe em Admin ["empresa"]).
   for (const dimKey of mProfile.dimensions) {
     if (!tProfile.dimensions.includes(dimKey)) return false;
-    const mEntities = manager.dimensions.filter((d) => d.dimension === dimKey).map((d) => d.entityId);
-    const tEntities = target.dimensions.filter((d) => d.dimension === dimKey).map((d) => d.entityId);
+    const mEntities = manager.dimensions
+      .filter((d) => d.dimension === dimKey)
+      .map((d) => d.entityId);
+    const tEntities = target.dimensions
+      .filter((d) => d.dimension === dimKey)
+      .map((d) => d.entityId);
     if (mEntities.length === 0 || tEntities.length === 0) return false;
     for (const te of tEntities) {
       let covered = false;

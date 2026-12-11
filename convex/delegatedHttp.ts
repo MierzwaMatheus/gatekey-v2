@@ -67,7 +67,12 @@ export async function handleDelegatedUserRequest(
 
   const header = request.headers.get("authorization");
   if (!header || !/^bearer\s+\S+/i.test(header)) {
-    return errJson("unauthorized", "Envie o access token no cabeçalho Authorization: Bearer.", 401, cors);
+    return errJson(
+      "unauthorized",
+      "Envie o access token no cabeçalho Authorization: Bearer.",
+      401,
+      cors,
+    );
   }
   const token = header.replace(/^bearer\s+/i, "").trim();
 

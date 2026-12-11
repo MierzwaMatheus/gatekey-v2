@@ -495,248 +495,248 @@ export function UserAppAccessCard({
         aria-label={client.name}
         className="grid gap-3 rounded-lg border border-white/10 bg-white/[0.03] p-4"
       >
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <div className="grid">
-          <span className="font-semibold text-gk-fg-strong">{client.name}</span>
-          <code className="font-mono text-xs text-gk-muted">{client.clientId}</code>
-        </div>
-        <div className="flex items-center gap-2">
-          {client.disabled ? <Chip>App desativado</Chip> : null}
-          <span className={`rounded border px-2 py-0.5 font-mono text-xs ${status.tone}`}>
-            {status.text}
-          </span>
-          {layout === "simple" && schema ? (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={grants.length > 0}
-              aria-label={`Acesso ao ${client.name}`}
-              disabled={saving}
-              onClick={() =>
-                void save(grants.length > 0 ? [] : [{ profile: schema.profiles[0]!.key }])
-              }
-              className={`relative h-6 w-11 rounded-full border transition-colors ${
-                grants.length > 0
-                  ? "border-gk-accent bg-gk-accent/60"
-                  : "border-white/20 bg-white/10"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${
-                  grants.length > 0 ? "left-6" : "left-0.5"
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <div className="grid">
+            <span className="font-semibold text-gk-fg-strong">{client.name}</span>
+            <code className="font-mono text-xs text-gk-muted">{client.clientId}</code>
+          </div>
+          <div className="flex items-center gap-2">
+            {client.disabled ? <Chip>App desativado</Chip> : null}
+            <span className={`rounded border px-2 py-0.5 font-mono text-xs ${status.tone}`}>
+              {status.text}
+            </span>
+            {layout === "simple" && schema ? (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={grants.length > 0}
+                aria-label={`Acesso ao ${client.name}`}
+                disabled={saving}
+                onClick={() =>
+                  void save(grants.length > 0 ? [] : [{ profile: schema.profiles[0]!.key }])
+                }
+                className={`relative h-6 w-11 rounded-full border transition-colors ${
+                  grants.length > 0
+                    ? "border-gk-accent bg-gk-accent/60"
+                    : "border-white/20 bg-white/10"
                 }`}
-              />
-            </button>
-          ) : null}
-        </div>
-      </header>
+              >
+                <span
+                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${
+                    grants.length > 0 ? "left-6" : "left-0.5"
+                  }`}
+                />
+              </button>
+            ) : null}
+          </div>
+        </header>
 
-      {access?.status === "pending" && grants.length === 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/30 bg-amber-400/5 p-2 text-xs text-amber-200">
-          <span>Pediu acesso. Conceda abaixo para aprovar.</span>
-          {onReject ? (
+        {access?.status === "pending" && grants.length === 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/30 bg-amber-400/5 p-2 text-xs text-amber-200">
+            <span>Pediu acesso. Conceda abaixo para aprovar.</span>
+            {onReject ? (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={saving}
+                onClick={() => void run(onReject)}
+              >
+                Recusar
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {!schema ? (
+          <p className="text-sm text-gk-muted">
+            Este app ainda não tem perfis. Configure em Perfis e Permissões.
+          </p>
+        ) : layout === "levels" ? (
+          <div className="grid gap-3">
+            <div
+              role="radiogroup"
+              aria-label={`Nível no ${client.name}`}
+              className="flex flex-wrap gap-2"
+            >
+              {[{ key: "", name: "Sem acesso", dimensions: [] } as Profile, ...schema.profiles].map(
+                (p) => {
+                  const checked = (current?.profile ?? "") === p.key;
+                  return (
+                    <label
+                      key={p.key || "none"}
+                      title={p.description}
+                      className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${
+                        checked
+                          ? "border-gk-accent bg-gk-accent/15 text-gk-fg-strong"
+                          : "border-white/10"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name={`${idPrefix}-nivel`}
+                        checked={checked}
+                        disabled={saving}
+                        onChange={() => void save(p.key ? [{ profile: p.key }] : [])}
+                        aria-label={profileLabel(p)}
+                      />
+                      {profileLabel(p)}
+                    </label>
+                  );
+                },
+              )}
+            </div>
+            {current && currentProfile ? (
+              <>
+                <CheckList
+                  idPrefix={`${idPrefix}-mod`}
+                  items={modifierItems(schema, allowedModifiers(schema, currentProfile))}
+                  selected={current.modifiers}
+                  onToggle={(k) =>
+                    void save([
+                      {
+                        ...toInput(current),
+                        modifiers: toggleModifier(
+                          allowedModifiers(schema, currentProfile),
+                          current.modifiers,
+                          k,
+                        ),
+                      },
+                    ])
+                  }
+                />
+                <CheckList
+                  idPrefix={`${idPrefix}-scope`}
+                  items={schema.scopes.map((s) => ({ key: s.key, label: itemLabel(s) }))}
+                  selected={current.scopes}
+                  onToggle={(k) =>
+                    void save([{ ...toInput(current), scopes: toggle(current.scopes, k) }])
+                  }
+                />
+              </>
+            ) : null}
+          </div>
+        ) : layout === "matrix" ? (
+          <div className="grid gap-2">
+            {grants.map((g, i) =>
+              editing === i ? (
+                <GrantForm
+                  key={g._id ?? i}
+                  idPrefix={`${idPrefix}-edit-${i}`}
+                  tenantId={tenantId}
+                  schema={schema}
+                  initial={g}
+                  onCancel={() => setEditing(null)}
+                  onSave={(input, exclusive) =>
+                    void save(
+                      exclusive ? [input] : grants.map((x, j) => (j === i ? input : toInput(x))),
+                    )
+                  }
+                />
+              ) : (
+                <div
+                  key={g._id ?? i}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-white/10 p-2"
+                >
+                  <button
+                    type="button"
+                    className="flex flex-wrap items-center gap-1.5 text-left text-sm"
+                    onClick={() => setEditing(i)}
+                    title="Editar"
+                  >
+                    <span className="font-medium text-gk-fg-strong">
+                      {profileLabel(
+                        schema.profiles.find((x) => x.key === g.profile) ?? { key: g.profile },
+                      )}
+                    </span>
+                    {schema.dimensions.map((d) => {
+                      const values = g.dimensions.filter((x) => x.dimension === d.key);
+                      if (values.length === 0)
+                        return <Chip key={d.key}>{`Todos os ${dimLabel(d)}`}</Chip>;
+                      return values.map((value) => (
+                        <Chip key={`${d.key}-${value.entityId}`}>
+                          <EntityName tenantId={tenantId} type={d.entityType} id={value.entityId} />
+                        </Chip>
+                      ));
+                    })}
+                    {g.modifiers.map((m) => {
+                      const def = schema.modifiers.find((x) => x.key === m);
+                      return <Chip key={m}>{def ? itemLabel(def) : m}</Chip>;
+                    })}
+                    {g.scopes.map((sc) => {
+                      const def = schema.scopes.find((x) => x.key === sc);
+                      return <Chip key={sc}>{def ? itemLabel(def) : sc}</Chip>;
+                    })}
+                  </button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={saving}
+                    aria-label="Remover"
+                    onClick={() => void save(grants.filter((_, j) => j !== i).map(toInput))}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              ),
+            )}
+            {editing === "new" ? (
+              <GrantForm
+                idPrefix={idPrefix}
+                tenantId={tenantId}
+                schema={schema}
+                onCancel={() => setEditing(null)}
+                onSave={(input, exclusive) =>
+                  void save(exclusive ? [input] : [...grants.map(toInput), input])
+                }
+              />
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="justify-self-start"
+                onClick={() => setEditing("new")}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" /> Adicionar acesso
+              </Button>
+            )}
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap justify-end gap-2">
+          {layout === "matrix" && grants.length > 1 ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-red-300"
+              disabled={saving}
+              onClick={() => (confirmingRemoval ? void save([]) : setConfirmingRemoval(true))}
+            >
+              {confirmingRemoval ? "Confirmar: tirar todo o acesso" : "Tirar acesso ao app"}
+            </Button>
+          ) : null}
+          {suspended && onReactivate ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() => void run(onReactivate)}
+            >
+              Reativar
+            </Button>
+          ) : null}
+          {!suspended && grants.length > 0 && onSuspend ? (
             <Button
               type="button"
               variant="ghost"
               disabled={saving}
-              onClick={() => void run(onReject)}
+              onClick={() => void run(onSuspend)}
             >
-              Recusar
+              Suspender
             </Button>
           ) : null}
         </div>
-      ) : null}
 
-      {!schema ? (
-        <p className="text-sm text-gk-muted">
-          Este app ainda não tem perfis. Configure em Perfis e Permissões.
-        </p>
-      ) : layout === "levels" ? (
-        <div className="grid gap-3">
-          <div
-            role="radiogroup"
-            aria-label={`Nível no ${client.name}`}
-            className="flex flex-wrap gap-2"
-          >
-            {[{ key: "", name: "Sem acesso", dimensions: [] } as Profile, ...schema.profiles].map(
-              (p) => {
-                const checked = (current?.profile ?? "") === p.key;
-                return (
-                  <label
-                    key={p.key || "none"}
-                    title={p.description}
-                    className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${
-                      checked
-                        ? "border-gk-accent bg-gk-accent/15 text-gk-fg-strong"
-                        : "border-white/10"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name={`${idPrefix}-nivel`}
-                      checked={checked}
-                      disabled={saving}
-                      onChange={() => void save(p.key ? [{ profile: p.key }] : [])}
-                      aria-label={profileLabel(p)}
-                    />
-                    {profileLabel(p)}
-                  </label>
-                );
-              },
-            )}
-          </div>
-          {current && currentProfile ? (
-            <>
-              <CheckList
-                idPrefix={`${idPrefix}-mod`}
-                items={modifierItems(schema, allowedModifiers(schema, currentProfile))}
-                selected={current.modifiers}
-                onToggle={(k) =>
-                  void save([
-                    {
-                      ...toInput(current),
-                      modifiers: toggleModifier(
-                        allowedModifiers(schema, currentProfile),
-                        current.modifiers,
-                        k,
-                      ),
-                    },
-                  ])
-                }
-              />
-              <CheckList
-                idPrefix={`${idPrefix}-scope`}
-                items={schema.scopes.map((s) => ({ key: s.key, label: itemLabel(s) }))}
-                selected={current.scopes}
-                onToggle={(k) =>
-                  void save([{ ...toInput(current), scopes: toggle(current.scopes, k) }])
-                }
-              />
-            </>
-          ) : null}
-        </div>
-      ) : layout === "matrix" ? (
-        <div className="grid gap-2">
-          {grants.map((g, i) =>
-            editing === i ? (
-              <GrantForm
-                key={g._id ?? i}
-                idPrefix={`${idPrefix}-edit-${i}`}
-                tenantId={tenantId}
-                schema={schema}
-                initial={g}
-                onCancel={() => setEditing(null)}
-                onSave={(input, exclusive) =>
-                  void save(
-                    exclusive ? [input] : grants.map((x, j) => (j === i ? input : toInput(x))),
-                  )
-                }
-              />
-            ) : (
-              <div
-                key={g._id ?? i}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-white/10 p-2"
-              >
-                <button
-                  type="button"
-                  className="flex flex-wrap items-center gap-1.5 text-left text-sm"
-                  onClick={() => setEditing(i)}
-                  title="Editar"
-                >
-                  <span className="font-medium text-gk-fg-strong">
-                    {profileLabel(
-                      schema.profiles.find((x) => x.key === g.profile) ?? { key: g.profile },
-                    )}
-                  </span>
-                  {schema.dimensions.map((d) => {
-                    const values = g.dimensions.filter((x) => x.dimension === d.key);
-                    if (values.length === 0)
-                      return <Chip key={d.key}>{`Todos os ${dimLabel(d)}`}</Chip>;
-                    return values.map((value) => (
-                      <Chip key={`${d.key}-${value.entityId}`}>
-                        <EntityName tenantId={tenantId} type={d.entityType} id={value.entityId} />
-                      </Chip>
-                    ));
-                  })}
-                  {g.modifiers.map((m) => {
-                    const def = schema.modifiers.find((x) => x.key === m);
-                    return <Chip key={m}>{def ? itemLabel(def) : m}</Chip>;
-                  })}
-                  {g.scopes.map((sc) => {
-                    const def = schema.scopes.find((x) => x.key === sc);
-                    return <Chip key={sc}>{def ? itemLabel(def) : sc}</Chip>;
-                  })}
-                </button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={saving}
-                  aria-label="Remover"
-                  onClick={() => void save(grants.filter((_, j) => j !== i).map(toInput))}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            ),
-          )}
-          {editing === "new" ? (
-            <GrantForm
-              idPrefix={idPrefix}
-              tenantId={tenantId}
-              schema={schema}
-              onCancel={() => setEditing(null)}
-              onSave={(input, exclusive) =>
-                void save(exclusive ? [input] : [...grants.map(toInput), input])
-              }
-            />
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              className="justify-self-start"
-              onClick={() => setEditing("new")}
-            >
-              <Plus className="mr-1 h-3.5 w-3.5" /> Adicionar acesso
-            </Button>
-          )}
-        </div>
-      ) : null}
-
-      <div className="flex flex-wrap justify-end gap-2">
-        {layout === "matrix" && grants.length > 1 ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-red-300"
-            disabled={saving}
-            onClick={() => (confirmingRemoval ? void save([]) : setConfirmingRemoval(true))}
-          >
-            {confirmingRemoval ? "Confirmar: tirar todo o acesso" : "Tirar acesso ao app"}
-          </Button>
-        ) : null}
-        {suspended && onReactivate ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={saving}
-            onClick={() => void run(onReactivate)}
-          >
-            Reativar
-          </Button>
-        ) : null}
-        {!suspended && grants.length > 0 && onSuspend ? (
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={saving}
-            onClick={() => void run(onSuspend)}
-          >
-            Suspender
-          </Button>
-        ) : null}
-      </div>
-
-      {error ? <p className="text-xs text-red-300">{error}</p> : null}
+        {error ? <p className="text-xs text-red-300">{error}</p> : null}
       </section>
     </ScopedEntitiesContext.Provider>
   );

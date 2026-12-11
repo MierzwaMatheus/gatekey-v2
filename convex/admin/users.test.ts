@@ -225,7 +225,11 @@ describe("admin/users", () => {
     const asAna = t.withIdentity(ana.identity);
 
     await expect(
-      asAna.mutation(api.admin.users.setTenantRole, { tenantId, userId: ana.userId, role: "admin" }),
+      asAna.mutation(api.admin.users.setTenantRole, {
+        tenantId,
+        userId: ana.userId,
+        role: "admin",
+      }),
     ).rejects.toThrow();
 
     await asAdmin.mutation(api.admin.users.setTenantRole, {

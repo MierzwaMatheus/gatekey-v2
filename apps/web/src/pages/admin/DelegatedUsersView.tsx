@@ -28,9 +28,7 @@ import { formatError, formatTimestamp } from "./adminUtils";
 type ManagedApp = FunctionReturnType<typeof api.admin.delegated.myManagedApps>[number];
 
 type Selected =
-  | { kind: "user"; userId: Id<"users"> }
-  | { kind: "invite"; inviteId: Id<"tenantInvites"> }
-  | null;
+  { kind: "user"; userId: Id<"users"> } | { kind: "invite"; inviteId: Id<"tenantInvites"> } | null;
 
 function filterSchemaForManager(app: ManagedApp): ManagedApp["schema"] {
   if (app.scopeKind === "full") return app.schema;
@@ -108,11 +106,11 @@ export function DelegatedUsersView() {
 
   const selectedUser =
     selected?.kind === "user"
-      ? (users ?? []).find((u) => u.userId === selected.userId) ?? null
+      ? ((users ?? []).find((u) => u.userId === selected.userId) ?? null)
       : null;
   const selectedInvite =
     selected?.kind === "invite"
-      ? (invites ?? []).find((i) => i.inviteId === selected.inviteId) ?? null
+      ? ((invites ?? []).find((i) => i.inviteId === selected.inviteId) ?? null)
       : null;
 
   return (

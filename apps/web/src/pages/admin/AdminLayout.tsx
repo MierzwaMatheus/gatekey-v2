@@ -67,8 +67,7 @@ export function AdminLayout() {
   // Quem não administra nada também usa o painel: vê os próprios apps e cuida da conta.
   const isAdmin =
     me === undefined || tenants === undefined || me.isSuperAdmin || tenants.length > 0;
-  const isDelegatedManager =
-    !isAdmin && (managedApps === undefined || managedApps.length > 0);
+  const isDelegatedManager = !isAdmin && (managedApps === undefined || managedApps.length > 0);
   const onIndex = location.pathname === "/admin" || location.pathname === "/admin/";
 
   const myItems: SidebarNavItem[] = [

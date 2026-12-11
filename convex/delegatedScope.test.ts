@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
 import { createAuthTest } from "../tests/auth/setup";
 import {
   grantCoveredByManager,

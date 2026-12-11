@@ -108,7 +108,12 @@ describe("DelegatedUsersView", () => {
   });
 
   it("convida/adiciona usuário pelo e-mail com perfil dentro do escopo", async () => {
-    mockAction.mockResolvedValue({ kind: "invited", inviteId: "inv1", link: null, emailSent: true });
+    mockAction.mockResolvedValue({
+      kind: "invited",
+      inviteId: "inv1",
+      link: null,
+      emailSent: true,
+    });
     render(<DelegatedUsersView />);
     fireEvent.click(screen.getByRole("button", { name: /convidar/i }));
     fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: "maria@azul.com" } });
