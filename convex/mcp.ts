@@ -725,6 +725,23 @@ export const mcp: McpServer = new McpServer(components.mcp, {
       },
     }),
 
+    users_set_tenant_role: tool({
+      description: "Promove ou rebaixa um usuário como Admin do tenant (admin ou member).",
+      args: {
+        tenantId: v.id("tenants"),
+        userId: v.id("users"),
+        role: v.union(v.literal("admin"), v.literal("member")),
+      },
+      scope: "admin:write",
+      handler: async (ctx, args, user) => {
+        await ctx.runMutation(internal.mcpOps.usersSetTenantRole, {
+          actorUserId: user.userId as Id<"users">,
+          ...args,
+        });
+        return { ok: true };
+      },
+    }),
+
     grants_grant: tool({
       description:
         "Concede um grant (perfil, escopos, modificadores e dimensões) a um usuário num client.",

@@ -766,3 +766,26 @@ export const superAdminsRemove = internalMutation({
     await removeSuperAdmin(ctx, userId, targetUserId, "mcp");
   },
 });
+
+export const usersSetTenantRole = internalMutation({
+  args: {
+    actorUserId: v.id("users"),
+    tenantId: v.id("tenants"),
+    userId: v.id("users"),
+    role: v.union(v.literal("admin"), v.literal("member")),
+  },
+  handler: async (ctx, { actorUserId, tenantId, userId, role }) => {
+    const { isSuperAdmin } = await assertUserIsTenantAdmin(ctx, actorUserId, tenantId);
+    await assertUserInTenant(ctx, tenantId, userId);
+    if (!isSuperAdmin && actorUserId === userId && role !== "admin") {
+      throw new Error("Você não pode remover seu próprio acesso de admin do tenant.");
+    }
+    await ctx.runMutation(internal.tenants.setMemberRole, {
+      actor: userActor(actorUserId),
+      auditOrigin: "mcp",
+      tenantId,
+      userId,
+      role,
+    });
+  },
+});
