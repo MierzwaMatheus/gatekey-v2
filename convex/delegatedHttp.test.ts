@@ -94,6 +94,15 @@ describe("HTTP API: /t/<slug>/api/user-management", () => {
       audience: "intable",
       subject: adminAzul,
       ttlSeconds: 300,
+      typ: "at+jwt",
+      payload: { gv: 1 },
+    });
+
+    const { token: idToken } = await root.action(internal.keyring.actions.sign, {
+      issuer: tenantIssuer("inbot"),
+      audience: "intable",
+      subject: adminAzul,
+      ttlSeconds: 300,
       payload: { gv: 1 },
     });
 
@@ -149,5 +158,12 @@ describe("HTTP API: /t/<slug>/api/user-management", () => {
       grants: [{ profile: "operador", dimensions: [{ dimension: "empresa", entityId: empAzul }] }],
     });
     expect(badId.status).toBe(400);
+
+    // id_token (sem typ: "at+jwt") deve ser recusado com 401
+    const idTokenRes = await root.fetch("/t/inbot/api/user-management/users", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    expect(idTokenRes.status).toBe(401);
   });
 });
