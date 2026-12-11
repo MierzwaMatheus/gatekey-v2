@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { createAuthTest, registerUser } from "../tests/auth/setup";
+import { createAuthTest } from "../tests/auth/setup";
 import {
   grantCoveredByManager,
   listManagedClientsByUser,
@@ -11,13 +11,15 @@ import {
 import { getAccessSchema } from "./accessSchema";
 
 const system = { type: "system" as const };
+const registerUser = (root: ReturnType<typeof createAuthTest>["root"]) =>
+  root.mutation(internal.users.createUser, { method: { name: "emailPassword", profile: {} } });
 
 async function setupInTable() {
   const { root } = createAuthTest();
-  const rootUser = await registerUser(root, "root@inbot.com.br");
-  const adminAzul = await registerUser(root, "admin-azul@azul.com");
-  const acessoAzul = await registerUser(root, "acesso-azul@azul.com");
-  const estranho = await registerUser(root, "estranho@outro.com");
+  const rootUser = await registerUser(root);
+  const adminAzul = await registerUser(root);
+  const acessoAzul = await registerUser(root);
+  const estranho = await registerUser(root);
 
   const tenantId = await root.mutation(internal.tenants.create, {
     actor: system,
@@ -63,7 +65,7 @@ async function setupInTable() {
     parentId: empVerde,
   });
 
-  const { clientId } = await root.mutation(internal.clients.create, {
+  const clientId = await root.mutation(internal.clients.create, {
     actor: system,
     tenantId,
     name: "InTable",
