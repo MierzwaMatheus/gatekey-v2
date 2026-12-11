@@ -1,0 +1,139 @@
+import { describe, expect, test } from "vitest";
+import { internal } from "./_generated/api";
+import { createOidcTest } from "../tests/oidc/setup";
+import { tenantIssuer } from "./oidc/config";
+
+const system = { type: "system" as const };
+const registerUser = (root: ReturnType<typeof createOidcTest>["root"]) =>
+  root.mutation(internal.users.createUser, { method: { name: "emailPassword", profile: {} } });
+
+describe("HTTP API: /t/<slug>/api/user-management", () => {
+  test("admin da Empresa Azul lista, convida e atualiza grants só dentro da Empresa Azul", async () => {
+    const { root } = createOidcTest();
+    const adminAzul = await registerUser(root);
+    const userAzul = await registerUser(root);
+    const userVerde = await registerUser(root);
+
+    const tenantId = await root.mutation(internal.tenants.create, {
+      actor: system,
+      slug: "inbot",
+      name: "InBot",
+    });
+    await root.mutation(internal.entities.createType, {
+      actor: system,
+      tenantId,
+      key: "empresa",
+      name: "Empresa",
+    });
+    const empAzul = await root.mutation(internal.entities.create, {
+      actor: system,
+      tenantId,
+      type: "empresa",
+      name: "Empresa Azul",
+    });
+    const empVerde = await root.mutation(internal.entities.create, {
+      actor: system,
+      tenantId,
+      type: "empresa",
+      name: "Empresa Verde",
+    });
+
+    const clientDocId = await root.mutation(internal.clients.create, {
+      actor: system,
+      tenantId,
+      name: "InTable",
+      publicId: "intable",
+      type: "public",
+      redirectUris: ["https://intable.inbot.com.br/callback"],
+      webOrigins: ["https://intable.inbot.com.br"],
+    });
+
+    await root.mutation(internal.accessSchema.set, {
+      actor: system,
+      clientId: clientDocId,
+      profiles: [
+        { key: "root", name: "Root", dimensions: [], exclusive: true, managesUsers: true },
+        {
+          key: "admin",
+          name: "Administrador da empresa",
+          dimensions: ["empresa"],
+          exclusive: false,
+          managesUsers: true,
+        },
+        { key: "operador", name: "Operador", dimensions: ["empresa"], exclusive: false },
+      ],
+      scopes: [],
+      modifiers: [],
+      dimensions: [{ key: "empresa", name: "Empresa", entityType: "empresa" }],
+    });
+
+    await root.mutation(internal.grants.grant, {
+      actor: system,
+      clientId: clientDocId,
+      userId: adminAzul,
+      profile: "admin",
+      dimensions: [{ dimension: "empresa", entityId: empAzul }],
+    });
+    await root.mutation(internal.grants.grant, {
+      actor: system,
+      clientId: clientDocId,
+      userId: userAzul,
+      profile: "operador",
+      dimensions: [{ dimension: "empresa", entityId: empAzul }],
+    });
+    await root.mutation(internal.grants.grant, {
+      actor: system,
+      clientId: clientDocId,
+      userId: userVerde,
+      profile: "operador",
+      dimensions: [{ dimension: "empresa", entityId: empVerde }],
+    });
+
+    const { token } = await root.action(internal.keyring.actions.sign, {
+      issuer: tenantIssuer("inbot"),
+      audience: "intable",
+      subject: adminAzul,
+      ttlSeconds: 300,
+      payload: { gv: 1 },
+    });
+
+    const call = async (method: string, path: string, body?: unknown) => {
+      const res = await root.fetch(`/t/inbot/api/user-management${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Origin: "https://intable.inbot.com.br",
+          ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+      return { status: res.status, headers: res.headers, json: await res.json() };
+    };
+
+    const listRes = await call("GET", "/users");
+    expect(listRes.status).toBe(200);
+    expect(listRes.headers.get("Access-Control-Allow-Origin")).toBe("https://intable.inbot.com.br");
+    const ids = (listRes.json.users as { userId: string }[]).map((u) => u.userId);
+    expect(ids).toContain(userAzul);
+    expect(ids).not.toContain(userVerde);
+
+    const entitiesRes = await call("GET", "/entities");
+    expect(entitiesRes.status).toBe(200);
+    expect((entitiesRes.json.entities as { _id: string }[]).map((e) => e._id)).toEqual([empAzul]);
+
+    // Tentar dar Root via HTTP retorna 403
+    const forbiddenRoot = await call("PUT", `/users/${userAzul}/grants`, {
+      grants: [{ profile: "root" }],
+    });
+    expect(forbiddenRoot.status).toBe(403);
+
+    // Convidar novo usuário dentro da Empresa Azul -> 201
+    const inviteRes = await call("POST", "/users/invite", {
+      email: "novo@azul.com",
+      name: "Novo Azul",
+      grants: [{ profile: "operador", dimensions: [{ dimension: "empresa", entityId: empAzul }] }],
+    });
+    expect(inviteRes.status).toBe(201);
+    expect(inviteRes.json.kind).toBe("invited");
+  });
+});
