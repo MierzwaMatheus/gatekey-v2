@@ -271,6 +271,24 @@ describe("admin/delegated (gestão delegada por managesUsers)", () => {
       }),
     ).rejects.toSatisfy((e: unknown) => errorCode(e) === "FORBIDDEN");
 
+    // Tentativa de editar os próprios acessos falha com FORBIDDEN
+    await expect(
+      asAdminAzul.mutation(api.admin.delegated.setUserAccess, {
+        clientId: intableId,
+        userId: adminAzul.userId,
+        grants: [{ profile: "admin", dimensions: [{ dimension: "empresa", entityId: empAzul }] }],
+      }),
+    ).rejects.toSatisfy((e: unknown) => errorCode(e) === "FORBIDDEN");
+
+    // Tentativa de IDOR: editar usuário fora do escopo (sem grant na Azul) via userId falha com FORBIDDEN
+    await expect(
+      asAdminAzul.mutation(api.admin.delegated.setUserAccess, {
+        clientId: intableId,
+        userId: userVerde.userId,
+        grants: [{ profile: "admin", dimensions: [{ dimension: "empresa", entityId: empAzul }] }],
+      }),
+    ).rejects.toSatisfy((e: unknown) => errorCode(e) === "FORBIDDEN");
+
     // Convidar alguém que já é do tenant (user-inskills@inbot.com.br) pelo e-mail exato concede direto na Azul
     const grantExisting = await asAdminAzul.action(api.admin.delegated.inviteOrGrant, {
       clientId: intableId,

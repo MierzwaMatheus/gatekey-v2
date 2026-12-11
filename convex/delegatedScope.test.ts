@@ -237,6 +237,38 @@ describe("delegatedScope", () => {
           schema,
         ),
       ).toBe(false);
+
+      // Escopos ou modificadores fora do que o gestor possui -> negado
+      expect(
+        await grantCoveredByManager(
+          ctx,
+          scope,
+          {
+            profile: "acesso",
+            scopes: ["faturamento:write"],
+            dimensions: [
+              { dimension: "empresa", entityId: empAzul },
+              { dimension: "area", entityId: areaAzulRh },
+            ],
+          },
+          schema,
+        ),
+      ).toBe(false);
+      expect(
+        await grantCoveredByManager(
+          ctx,
+          scope,
+          {
+            profile: "acesso",
+            modifiers: ["homologador"],
+            dimensions: [
+              { dimension: "empresa", entityId: empAzul },
+              { dimension: "area", entityId: areaAzulRh },
+            ],
+          },
+          schema,
+        ),
+      ).toBe(false);
     });
   });
 
