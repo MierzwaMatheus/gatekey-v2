@@ -93,6 +93,48 @@ export const getMembership = internalQuery({
       .unique(),
 });
 
+export const setMemberRole = internalMutation({
+  args: {
+    actor,
+    auditOrigin: v.optional(v.string()),
+    tenantId: v.id("tenants"),
+    userId: v.id("users"),
+    role: v.union(v.literal("admin"), v.literal("member")),
+  },
+  handler: async (ctx, args) => {
+    if (!(await ctx.db.get("tenants", args.tenantId))) fail("NOT_FOUND", "Tenant não existe.");
+    const existing = await ctx.db
+      .query("tenantMembers")
+      .withIndex("by_tenant_user", (q) => q.eq("tenantId", args.tenantId).eq("userId", args.userId))
+      .unique();
+    if (existing) {
+      if (existing.role === args.role) return existing._id;
+      await ctx.db.patch("tenantMembers", existing._id, { role: args.role });
+      await recordAudit(ctx, {
+        actor: args.actor,
+        action: "tenant.member_role_updated",
+        target: { type: "user", id: args.userId },
+        tenantId: args.tenantId,
+        details: withAuditOrigin({ from: existing.role, to: args.role }, args.auditOrigin),
+      });
+      return existing._id;
+    }
+    const id = await ctx.db.insert("tenantMembers", {
+      tenantId: args.tenantId,
+      userId: args.userId,
+      role: args.role,
+    });
+    await recordAudit(ctx, {
+      actor: args.actor,
+      action: "tenant.member_added",
+      target: { type: "user", id: args.userId },
+      tenantId: args.tenantId,
+      details: withAuditOrigin({ role: args.role }, args.auditOrigin),
+    });
+    return id;
+  },
+});
+
 export const addSuperAdmin = internalMutation({
   args: { actor, userId: v.id("users") },
   handler: async (ctx, { actor, userId }) => {

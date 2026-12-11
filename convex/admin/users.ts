@@ -153,3 +153,24 @@ export const sendPasswordReset = action({
     return { sent: await sendAdminPasswordReset(ctx, email) };
   },
 });
+
+/** Promove ou rebaixa o papel da pessoa no tenant (admin do tenant ou membro comum). */
+export const setTenantRole = mutation({
+  args: {
+    tenantId: v.id("tenants"),
+    userId: v.id("users"),
+    role: v.union(v.literal("admin"), v.literal("member")),
+  },
+  handler: async (ctx, args): Promise<null> => {
+    const { userId: adminUserId, isSuperAdmin } = await requireTenantAdmin(ctx, args.tenantId);
+    await assertUserInTenant(ctx, args.tenantId, args.userId);
+    if (!isSuperAdmin && adminUserId === args.userId && args.role !== "admin") {
+      throw new Error("Você não pode remover seu próprio acesso de admin do tenant.");
+    }
+    await ctx.runMutation(internal.tenants.setMemberRole, {
+      actor: userActor(adminUserId),
+      ...args,
+    });
+    return null;
+  },
+});
