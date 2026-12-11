@@ -218,4 +218,41 @@ describe("admin/users", () => {
       asAdmin.action(api.admin.users.sendPasswordReset, { tenantId, userId: estranho.userId }),
     ).rejects.toThrow();
   });
+
+  test("promove e rebaixa Admin do tenant (e bloqueia não-admin)", async () => {
+    const { t, admin, ana, estranho, tenantId } = await setup();
+    const asAdmin = t.withIdentity(admin.identity);
+    const asAna = t.withIdentity(ana.identity);
+
+    await expect(
+      asAna.mutation(api.admin.users.setTenantRole, { tenantId, userId: ana.userId, role: "admin" }),
+    ).rejects.toThrow();
+
+    await asAdmin.mutation(api.admin.users.setTenantRole, {
+      tenantId,
+      userId: ana.userId,
+      role: "admin",
+    });
+    const listAfterPromote = await asAdmin.query(api.admin.users.listByTenant, { tenantId });
+    expect(listAfterPromote.find((u) => u.userId === ana.userId)?.role).toBe("admin");
+
+    // Ana agora é admin do tenant e pode listar usuários
+    expect(await asAna.query(api.admin.users.listByTenant, { tenantId })).toBeTruthy();
+
+    await asAdmin.mutation(api.admin.users.setTenantRole, {
+      tenantId,
+      userId: ana.userId,
+      role: "member",
+    });
+    const listAfterDemote = await asAdmin.query(api.admin.users.listByTenant, { tenantId });
+    expect(listAfterDemote.find((u) => u.userId === ana.userId)?.role).toBe("member");
+
+    await expect(
+      asAdmin.mutation(api.admin.users.setTenantRole, {
+        tenantId,
+        userId: estranho.userId,
+        role: "admin",
+      }),
+    ).rejects.toThrow();
+  });
 });
