@@ -195,7 +195,7 @@ export async function handleDelegatedUserRequest(
         cors,
       );
     }
-    if (err instanceof Error && /Validator error/i.test(err.message)) {
+    if (err instanceof Error && /Validator error|ArgumentValidationError/i.test(err.message)) {
       return errJson("invalid_request", "Parâmetro ou ID inválido.", 400, cors);
     }
     throw err;

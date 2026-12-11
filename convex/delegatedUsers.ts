@@ -25,7 +25,7 @@ import { grantInput } from "./lib/grantInput";
 import { findUserIdByEmail, getPrimaryEmail } from "./lib/userEmails";
 import { isSuspendedIn } from "./suspension";
 import { pendingAccessOf, pendingTenantInvites } from "./tenantInvites";
-import { belongsToTenant } from "./tenantUsers";
+import { assertUserInTenant, belongsToTenant } from "./tenantUsers";
 import { getEffectivePrefs } from "./userPrefs";
 
 const MAX_ROWS = 5000;
@@ -205,7 +205,10 @@ export async function setScopedUserAccess(
     allowNewInScope?: boolean;
   },
 ): Promise<number> {
-  const { scope, schema } = await requireClientManager(ctx, actorUserId, clientId);
+  const { client, scope, schema } = await requireClientManager(ctx, actorUserId, clientId);
+  if (!allowNewInScope) {
+    await assertUserInTenant(ctx, client.tenantId, userId);
+  }
   if (scope.kind === "scoped" && actorUserId === userId) {
     fail("FORBIDDEN", "Gestores delegados não podem editar os próprios acessos.");
   }
