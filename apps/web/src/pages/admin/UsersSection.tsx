@@ -12,7 +12,7 @@ import {
   SheetContent,
 } from "@gatekey/ui";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { Mail, Search, UserPlus } from "lucide-react";
+import { Mail, Search, Shield, UserPlus } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { api, type Id } from "../../lib/convexApi";
 import { useAdminContext } from "./AdminContext";
@@ -137,7 +137,11 @@ export function UsersSection() {
       <Dialog open={selected !== null} onOpenChange={(open) => !open && setSelected(null)}>
         <SheetContent aria-describedby={undefined}>
           {selected?.kind === "user" ? (
-            <UserPanel tenantId={tenantId} userId={selected.userId} />
+            <UserPanel
+              tenantId={tenantId}
+              userId={selected.userId}
+              role={users?.find((u) => u.userId === selected.userId)?.role ?? null}
+            />
           ) : selected?.kind === "invite" ? (
             <InvitePanel
               inviteId={selected.inviteId}
@@ -160,17 +164,29 @@ export function UsersSection() {
   );
 }
 
-function UserPanel({ tenantId, userId }: { tenantId: Id<"tenants">; userId: Id<"users"> }) {
+function UserPanel({
+  tenantId,
+  userId,
+  role,
+}: {
+  tenantId: Id<"tenants">;
+  userId: Id<"users">;
+  role: "admin" | "member" | null;
+}) {
   const { notify } = useAdminContext();
   const view = useQuery(api.admin.users.overview, { tenantId, userId });
   const setAccess = useMutation(api.admin.users.setAppAccess);
   const suspend = useMutation(api.admin.users.suspend);
   const reactivate = useMutation(api.admin.users.reactivate);
   const reject = useMutation(api.admin.access.reject);
+  const setTenantRole = useMutation(api.admin.users.setTenantRole);
   const sendReset = useAction(api.admin.users.sendPasswordReset);
   const [resetState, setResetState] = useState<"idle" | "sending" | "sent">("idle");
+  const [savingRole, setSavingRole] = useState(false);
 
   if (!view) return <p className="text-sm text-gk-muted">Carregando…</p>;
+
+  const isTenantAdmin = role === "admin";
 
   return (
     <div className="grid gap-4">
@@ -197,6 +213,28 @@ function UserPanel({ tenantId, userId }: { tenantId: Id<"tenants">; userId: Id<"
         >
           <Mail className="mr-1.5 h-4 w-4" />
           {resetState === "sent" ? "Link de senha enviado" : "Enviar link de nova senha"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={savingRole}
+          onClick={async () => {
+            setSavingRole(true);
+            try {
+              const nextRole = isTenantAdmin ? "member" : "admin";
+              await setTenantRole({ tenantId, userId, role: nextRole });
+              notify(
+                nextRole === "admin" ? "Promovido a Admin do tenant" : "Removido de Admin do tenant",
+              );
+            } catch (err) {
+              notify("Não foi possível alterar papel", formatError(err));
+            } finally {
+              setSavingRole(false);
+            }
+          }}
+        >
+          <Shield className="mr-1.5 h-4 w-4" />
+          {isTenantAdmin ? "Remover Admin do tenant" : "Tornar Admin do tenant"}
         </Button>
       </div>
       {view.apps.length === 0 ? (
