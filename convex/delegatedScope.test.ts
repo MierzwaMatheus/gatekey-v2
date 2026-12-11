@@ -1,0 +1,307 @@
+import { describe, expect, test } from "vitest";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { createAuthTest, registerUser } from "../tests/auth/setup";
+import {
+  grantCoveredByManager,
+  listManagedClientsByUser,
+  mergeScopedGrants,
+  resolveClientManagerScope,
+} from "./delegatedScope";
+import { getAccessSchema } from "./accessSchema";
+
+const system = { type: "system" as const };
+
+async function setupInTable() {
+  const { root } = createAuthTest();
+  const rootUser = await registerUser(root, "root@inbot.com.br");
+  const adminAzul = await registerUser(root, "admin-azul@azul.com");
+  const acessoAzul = await registerUser(root, "acesso-azul@azul.com");
+  const estranho = await registerUser(root, "estranho@outro.com");
+
+  const tenantId = await root.mutation(internal.tenants.create, {
+    actor: system,
+    slug: "inbot",
+    name: "InBot",
+  });
+  await root.mutation(internal.entities.createType, {
+    actor: system,
+    tenantId,
+    key: "empresa",
+    name: "Empresa",
+  });
+  await root.mutation(internal.entities.createType, {
+    actor: system,
+    tenantId,
+    key: "area",
+    name: "Área",
+  });
+  const empAzul = await root.mutation(internal.entities.create, {
+    actor: system,
+    tenantId,
+    type: "empresa",
+    name: "Empresa Azul",
+  });
+  const empVerde = await root.mutation(internal.entities.create, {
+    actor: system,
+    tenantId,
+    type: "empresa",
+    name: "Empresa Verde",
+  });
+  const areaAzulRh = await root.mutation(internal.entities.create, {
+    actor: system,
+    tenantId,
+    type: "area",
+    name: "RH Azul",
+    parentId: empAzul,
+  });
+  const areaVerdeRh = await root.mutation(internal.entities.create, {
+    actor: system,
+    tenantId,
+    type: "area",
+    name: "RH Verde",
+    parentId: empVerde,
+  });
+
+  const { clientId } = await root.mutation(internal.clients.create, {
+    actor: system,
+    tenantId,
+    name: "InTable",
+    publicId: "intable",
+    type: "public",
+    redirectUris: ["https://intable.inbot.com.br/callback"],
+  });
+
+  await root.mutation(internal.accessSchema.set, {
+    actor: system,
+    clientId,
+    profiles: [
+      {
+        key: "root",
+        name: "Root",
+        dimensions: [],
+        exclusive: true,
+        atLeastOne: true,
+        managesUsers: true,
+      },
+      {
+        key: "admin",
+        name: "Administrador da empresa",
+        dimensions: ["empresa"],
+        exclusive: false,
+        managesUsers: true,
+      },
+      {
+        key: "acesso",
+        name: "Acesso por área",
+        dimensions: ["empresa", "area"],
+        multiple: ["area"],
+        exclusive: false,
+      },
+    ],
+    scopes: [],
+    modifiers: [],
+    dimensions: [
+      { key: "empresa", name: "Empresa", entityType: "empresa" },
+      { key: "area", name: "Área", entityType: "area", dependsOn: "empresa" },
+    ],
+  });
+
+  await root.mutation(internal.grants.grant, {
+    actor: system,
+    clientId,
+    userId: rootUser,
+    profile: "root",
+  });
+  await root.mutation(internal.grants.grant, {
+    actor: system,
+    clientId,
+    userId: adminAzul,
+    profile: "admin",
+    dimensions: [{ dimension: "empresa", entityId: empAzul }],
+  });
+  await root.mutation(internal.grants.grant, {
+    actor: system,
+    clientId,
+    userId: acessoAzul,
+    profile: "acesso",
+    dimensions: [
+      { dimension: "empresa", entityId: empAzul },
+      { dimension: "area", entityId: areaAzulRh },
+    ],
+  });
+
+  return {
+    root,
+    tenantId,
+    clientId,
+    rootUser,
+    adminAzul,
+    acessoAzul,
+    estranho,
+    empAzul,
+    empVerde,
+    areaAzulRh,
+    areaVerdeRh,
+  };
+}
+
+describe("delegatedScope", () => {
+  test("resolveClientManagerScope distingue full (root/tenantAdmin), scoped (admin de empresa) e none (sem managesUsers ou suspenso)", async () => {
+    const { root, clientId, rootUser, adminAzul, acessoAzul, estranho } = await setupInTable();
+
+    await root.run(async (ctx) => {
+      expect((await resolveClientManagerScope(ctx, rootUser, clientId)).kind).toBe("full");
+      const scoped = await resolveClientManagerScope(ctx, adminAzul, clientId);
+      expect(scoped.kind).toBe("scoped");
+      if (scoped.kind === "scoped") {
+        expect(scoped.managerGrants).toHaveLength(1);
+        expect(scoped.managerGrants[0]?.profile).toBe("admin");
+      }
+      expect((await resolveClientManagerScope(ctx, acessoAzul, clientId)).kind).toBe("none");
+      expect((await resolveClientManagerScope(ctx, estranho, clientId)).kind).toBe("none");
+    });
+
+    // Suspenso no client perde o poder de gestão
+    await root.mutation(internal.suspension.suspend, {
+      actor: system,
+      clientId,
+      userId: adminAzul,
+      reason: "Teste",
+    });
+    await root.run(async (ctx) => {
+      expect((await resolveClientManagerScope(ctx, adminAzul, clientId)).kind).toBe("none");
+    });
+  });
+
+  test("admin da Empresa Azul cobre admin e acesso na Azul, mas nunca Root nem Empresa Verde", async () => {
+    const { root, clientId, adminAzul, empAzul, empVerde, areaAzulRh, areaVerdeRh } =
+      await setupInTable();
+
+    await root.run(async (ctx) => {
+      const scope = await resolveClientManagerScope(ctx, adminAzul, clientId);
+      const schema = (await getAccessSchema(ctx, clientId))!;
+
+      // Próprio perfil na mesma empresa -> permitido
+      expect(
+        await grantCoveredByManager(
+          ctx,
+          scope,
+          { profile: "admin", dimensions: [{ dimension: "empresa", entityId: empAzul }] },
+          schema,
+        ),
+      ).toBe(true);
+
+      // Perfil inferior (acesso por área) dentro da mesma empresa -> permitido
+      expect(
+        await grantCoveredByManager(
+          ctx,
+          scope,
+          {
+            profile: "acesso",
+            dimensions: [
+              { dimension: "empresa", entityId: empAzul },
+              { dimension: "area", entityId: areaAzulRh },
+            ],
+          },
+          schema,
+        ),
+      ).toBe(true);
+
+      // Perfil Root (sem dimensões) -> negado
+      expect(
+        await grantCoveredByManager(ctx, scope, { profile: "root", dimensions: [] }, schema),
+      ).toBe(false);
+
+      // Outra empresa (Empresa Verde) -> negado
+      expect(
+        await grantCoveredByManager(
+          ctx,
+          scope,
+          { profile: "admin", dimensions: [{ dimension: "empresa", entityId: empVerde }] },
+          schema,
+        ),
+      ).toBe(false);
+      expect(
+        await grantCoveredByManager(
+          ctx,
+          scope,
+          {
+            profile: "acesso",
+            dimensions: [
+              { dimension: "empresa", entityId: empVerde },
+              { dimension: "area", entityId: areaVerdeRh },
+            ],
+          },
+          schema,
+        ),
+      ).toBe(false);
+    });
+  });
+
+  test("mergeScopedGrants preserva grants de outra empresa e bloqueia envio fora do escopo", async () => {
+    const { root, clientId, adminAzul, empAzul, empVerde, areaAzulRh, areaVerdeRh } =
+      await setupInTable();
+
+    await root.run(async (ctx) => {
+      const scope = await resolveClientManagerScope(ctx, adminAzul, clientId);
+      const schema = (await getAccessSchema(ctx, clientId))!;
+
+      const existing = [
+        {
+          profile: "acesso",
+          scopes: [] as string[],
+          modifiers: [] as string[],
+          dimensions: [
+            { dimension: "empresa", entityId: empAzul },
+            { dimension: "area", entityId: areaAzulRh },
+          ],
+        },
+        {
+          profile: "admin",
+          scopes: [] as string[],
+          modifiers: [] as string[],
+          dimensions: [{ dimension: "empresa", entityId: empVerde }],
+        },
+      ];
+
+      // Admin Azul remove o acesso da Azul (envia lista vazia): Verde continua intacto
+      const mergedEmpty = await mergeScopedGrants(ctx, scope, existing, [], schema);
+      expect(mergedEmpty).toHaveLength(1);
+      expect(mergedEmpty[0]?.dimensions[0]?.entityId).toBe(empVerde);
+
+      // Admin Azul tenta enviar grant da Verde -> falha com FORBIDDEN
+      await expect(
+        mergeScopedGrants(
+          ctx,
+          scope,
+          existing,
+          [
+            {
+              profile: "acesso",
+              dimensions: [
+                { dimension: "empresa", entityId: empVerde },
+                { dimension: "area", entityId: areaVerdeRh },
+              ],
+            },
+          ],
+          schema,
+        ),
+      ).rejects.toThrow(/escopo/);
+    });
+  });
+
+  test("listManagedClientsByUser lista clients gerenciados pelo usuário fora de tenantMembers admin", async () => {
+    const { root, tenantId, clientId, adminAzul, acessoAzul } = await setupInTable();
+
+    await root.run(async (ctx) => {
+      const managed = await listManagedClientsByUser(ctx, adminAzul);
+      expect(managed).toHaveLength(1);
+      expect(managed[0]?.tenantId).toBe(tenantId);
+      expect(managed[0]?.client._id).toBe(clientId);
+      expect(managed[0]?.scope.kind).toBe("scoped");
+
+      expect(await listManagedClientsByUser(ctx, acessoAzul)).toEqual([]);
+    });
+  });
+});
