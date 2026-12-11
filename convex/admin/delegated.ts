@@ -1,0 +1,90 @@
+import { v } from "convex/values";
+import { internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
+import { action, mutation, query } from "../_generated/server";
+import {
+  listManagedAppsForUser,
+  listScopedEntities as loadScopedEntities,
+  listScopedInvites,
+  listScopedUsers,
+  runInviteOrGrantScoped,
+  setScopedInviteAccess,
+  setScopedUserAccess,
+} from "../delegatedUsers";
+import { grantInput } from "../lib/grantInput";
+import { requireVerifiedUser } from "./auth";
+
+export const myManagedApps = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await requireVerifiedUser(ctx);
+    return await listManagedAppsForUser(ctx, userId);
+  },
+});
+
+export const listUsers = query({
+  args: { clientId: v.id("clients") },
+  handler: async (ctx, { clientId }) => {
+    const userId = await requireVerifiedUser(ctx);
+    return await listScopedUsers(ctx, userId, clientId);
+  },
+});
+
+export const listInvites = query({
+  args: { clientId: v.id("clients") },
+  handler: async (ctx, { clientId }) => {
+    const userId = await requireVerifiedUser(ctx);
+    return await listScopedInvites(ctx, userId, clientId);
+  },
+});
+
+export const listScopedEntities = query({
+  args: { clientId: v.id("clients") },
+  handler: async (ctx, { clientId }) => {
+    const userId = await requireVerifiedUser(ctx);
+    return await loadScopedEntities(ctx, userId, clientId);
+  },
+});
+
+export const setUserAccess = mutation({
+  args: {
+    clientId: v.id("clients"),
+    userId: v.id("users"),
+    grants: v.array(v.object(grantInput)),
+  },
+  handler: async (ctx, args): Promise<number> => {
+    const actorUserId = await requireVerifiedUser(ctx);
+    return await setScopedUserAccess(ctx, { actorUserId, ...args });
+  },
+});
+
+export const setInviteAccess = mutation({
+  args: {
+    inviteId: v.id("tenantInvites"),
+    clientId: v.id("clients"),
+    grants: v.array(v.object(grantInput)),
+  },
+  handler: async (ctx, args): Promise<null> => {
+    const actorUserId = await requireVerifiedUser(ctx);
+    return await setScopedInviteAccess(ctx, { actorUserId, ...args });
+  },
+});
+
+export const inviteOrGrant = action({
+  args: {
+    clientId: v.id("clients"),
+    email: v.string(),
+    name: v.optional(v.string()),
+    grants: v.array(v.object(grantInput)),
+  },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<
+    | { kind: "granted"; userId: Id<"users"> }
+    | { kind: "invited"; inviteId: Id<"tenantInvites">; link: string | null; emailSent: boolean }
+  > => {
+    const actorUserId = await ctx.runQuery(internal.delegatedUsers.verifyCaller, {});
+    return await runInviteOrGrantScoped(ctx, { actorUserId, ...args });
+  },
+});
