@@ -330,7 +330,8 @@ describe("admin/delegated (gestão delegada por managesUsers)", () => {
   });
 
   test("Root (managesUsers sem dimensões) vê e gerencia todas as empresas no InTable", async () => {
-    const { t, intableId, rootUser, userAzul, userVerde, empAzul, empVerde } = await setup();
+    const { t, intableId, rootUser, userAzul, userVerde, estranho, empAzul, empVerde } =
+      await setup();
 
     const asRoot = t.withIdentity(rootUser.identity);
     const listed = await asRoot.query(api.admin.delegated.listUsers, { clientId: intableId });
@@ -344,5 +345,14 @@ describe("admin/delegated (gestão delegada por managesUsers)", () => {
     const entIds = entities.map((e) => e._id);
     expect(entIds).toContain(empAzul);
     expect(entIds).toContain(empVerde);
+
+    // Mesmo Root (full) não pode atribuir acesso direto via userId para alguém de fora do tenant
+    await expect(
+      asRoot.mutation(api.admin.delegated.setUserAccess, {
+        clientId: intableId,
+        userId: estranho.userId,
+        grants: [{ profile: "admin", dimensions: [{ dimension: "empresa", entityId: empAzul }] }],
+      }),
+    ).rejects.toThrow();
   });
 });
