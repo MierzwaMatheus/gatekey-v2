@@ -222,7 +222,10 @@ export async function setScopedUserAccess(
       }
     }
     if (!hasCovered) {
-      fail("FORBIDDEN", "Usuário fora do seu escopo. Use o convite por e-mail para adicionar alguém novo.");
+      fail(
+        "FORBIDDEN",
+        "Usuário fora do seu escopo. Use o convite por e-mail para adicionar alguém novo.",
+      );
     }
   }
   const merged = await mergeScopedGrants(ctx, scope, existing, grants, schema);
