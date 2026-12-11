@@ -141,6 +141,7 @@ describe("Servidor MCP do root", () => {
         "users_set_invite_access",
         "users_revoke_invite",
         "users_send_password_reset",
+        "users_set_tenant_role",
         "invites_list_pending",
         "invites_send",
         "invites_revoke",
@@ -628,5 +629,19 @@ describe("Servidor MCP do root", () => {
     expect(keys[0]?.kid).toBeTruthy();
     expect(keys[0]?.privateKey).toBeUndefined();
     expect(keys[0]?.encryptedPrivateKey).toBeUndefined();
+
+    // 10. Papel no tenant (Admin do tenant via MCP)
+    const setRoleRes = parseToolJson(
+      await rpc(
+        root,
+        "tools/call",
+        {
+          name: "users_set_tenant_role",
+          arguments: { tenantId: tenantA, userId: adminAId, role: "admin" },
+        },
+        adminAKey,
+      ),
+    ) as { ok: boolean };
+    expect(setRoleRes.ok).toBe(true);
   });
 });
