@@ -59,7 +59,7 @@ export async function handleDelegatedUserRequest(
   const allowed = origin
     ? await ctx.runQuery(internal.oidc.store.isTenantOriginAllowed, { slug, origin })
     : false;
-  const cors = buildStrictCorsHeaders(origin, allowed);
+  const cors = buildStrictCorsHeaders(origin, allowed, "GET, POST, PUT, OPTIONS");
 
   if (request.method.toUpperCase() === "OPTIONS") {
     return new Response(null, { status: 204, headers: cors });
@@ -194,6 +194,9 @@ export async function handleDelegatedUserRequest(
         statusForConvexError(data.code),
         cors,
       );
+    }
+    if (err instanceof Error && /Validator error/i.test(err.message)) {
+      return errJson("invalid_request", "Parâmetro ou ID inválido.", 400, cors);
     }
     throw err;
   }

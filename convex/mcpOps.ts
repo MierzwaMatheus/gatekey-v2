@@ -778,7 +778,7 @@ export const usersSetTenantRole = internalMutation({
     const { isSuperAdmin } = await assertUserIsTenantAdmin(ctx, actorUserId, tenantId);
     await assertUserInTenant(ctx, tenantId, userId);
     if (!isSuperAdmin && actorUserId === userId && role !== "admin") {
-      throw new Error("Você não pode remover seu próprio acesso de admin do tenant.");
+      fail("FORBIDDEN", "Você não pode remover seu próprio acesso de admin do tenant.");
     }
     await ctx.runMutation(internal.tenants.setMemberRole, {
       actor: userActor(actorUserId),

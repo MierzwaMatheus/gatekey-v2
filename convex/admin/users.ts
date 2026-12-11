@@ -4,6 +4,7 @@ import { internal } from "../_generated/api";
 import { action, internalQuery, mutation, query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { grantInput } from "../lib/grantInput";
+import { fail } from "../lib/errors";
 import { getPrimaryEmail } from "../lib/userEmails";
 import {
   assertUserInTenant,
@@ -165,7 +166,7 @@ export const setTenantRole = mutation({
     const { userId: adminUserId, isSuperAdmin } = await requireTenantAdmin(ctx, args.tenantId);
     await assertUserInTenant(ctx, args.tenantId, args.userId);
     if (!isSuperAdmin && adminUserId === args.userId && args.role !== "admin") {
-      throw new Error("Você não pode remover seu próprio acesso de admin do tenant.");
+      fail("FORBIDDEN", "Você não pode remover seu próprio acesso de admin do tenant.");
     }
     await ctx.runMutation(internal.tenants.setMemberRole, {
       actor: userActor(adminUserId),

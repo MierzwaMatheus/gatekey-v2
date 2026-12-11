@@ -31,13 +31,14 @@ export function isOriginAllowed(
 export function buildStrictCorsHeaders(
   origin: string | null,
   allowed: boolean,
+  methods = "GET, POST, OPTIONS",
 ): Record<string, string> {
   if (!allowed || !origin) {
     return { Vary: "Origin" };
   }
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": methods,
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Allow-Credentials": "true",
     Vary: "Origin",
