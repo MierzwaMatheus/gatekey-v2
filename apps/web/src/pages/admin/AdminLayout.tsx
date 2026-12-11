@@ -51,6 +51,10 @@ export function AdminLayout() {
     api.admin.tenants.list,
     isAuthenticated && session && !session.mfaPending ? {} : "skip",
   );
+  const managedApps = useQuery(
+    api.admin.delegated.myManagedApps,
+    isAuthenticated && session && !session.mfaPending ? {} : "skip",
+  );
 
   const [selectedTenantId, setSelectedTenantId] = useState<Id<"tenants"> | null>(null);
   const [selectedClientId, setSelectedClientId] = useState<Id<"clients"> | null>(null);
@@ -63,6 +67,8 @@ export function AdminLayout() {
   // Quem não administra nada também usa o painel: vê os próprios apps e cuida da conta.
   const isAdmin =
     me === undefined || tenants === undefined || me.isSuperAdmin || tenants.length > 0;
+  const isDelegatedManager =
+    !isAdmin && (managedApps === undefined || managedApps.length > 0);
   const onIndex = location.pathname === "/admin" || location.pathname === "/admin/";
 
   const myItems: SidebarNavItem[] = [
@@ -165,7 +171,18 @@ export function AdminLayout() {
         ]
       : []),
   ];
-  const navItems = isAdmin ? [...myItems, ...adminItems] : myItems;
+  const delegatedItems: SidebarNavItem[] = isDelegatedManager
+    ? [
+        {
+          id: "users",
+          label: "Usuários",
+          href: "/admin/users",
+          icon: <Users className="h-4 w-4" />,
+          active: location.pathname === "/admin/users",
+        },
+      ]
+    : [];
+  const navItems = isAdmin ? [...myItems, ...adminItems] : [...myItems, ...delegatedItems];
 
   const selectedTenant = tenants?.find((t) => t._id === effectiveTenantId) ?? null;
 
@@ -183,8 +200,11 @@ export function AdminLayout() {
     notify: (title, description) => setToast({ title, description }),
   };
 
-  // Sem papel de admin, só "Meus apps": as telas de administração voltam para ela.
-  if (!isAdmin && location.pathname !== "/admin/apps") {
+  // Sem papel de admin, só "Meus apps" (e "Usuários" para gestor delegado).
+  const allowedNonAdmin =
+    location.pathname === "/admin/apps" ||
+    (isDelegatedManager && location.pathname === "/admin/users");
+  if (!isAdmin && !allowedNonAdmin) {
     return <Navigate to="/admin/apps" replace />;
   }
 
@@ -198,7 +218,13 @@ export function AdminLayout() {
               name: look.name ?? session?.email?.split("@")[0] ?? "Você",
               avatarSrc: look.photoUrl,
               email: session?.email ?? undefined,
-              role: me?.isSuperAdmin ? "super_admin" : isAdmin ? "tenant_admin" : "usuário",
+              role: me?.isSuperAdmin
+                ? "super_admin"
+                : isAdmin
+                  ? "tenant_admin"
+                  : isDelegatedManager
+                    ? "gestor"
+                    : "usuário",
             }}
             onNavigate={(item) => navigate(item.href)}
             footerExtra={

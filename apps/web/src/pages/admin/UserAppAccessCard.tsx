@@ -2,7 +2,7 @@ import { Button, Label } from "@gatekey/ui";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Plus, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { api, type Id } from "../../lib/convexApi";
 import { formatError } from "./adminUtils";
 
@@ -95,8 +95,20 @@ export function toggleModifier(modifiers: Modifier[], selected: string[], key: s
 const toggle = (xs: string[], k: string) =>
   xs.includes(k) ? xs.filter((x) => x !== k) : [...xs, k];
 
+export type ScopedEntity = {
+  _id: Id<"entities">;
+  name: string;
+  type: string;
+  parentId?: Id<"entities">;
+};
+
+const ScopedEntitiesContext = createContext<ScopedEntity[] | null>(null);
+
 function useEntities(tenantId: Id<"tenants">, type: string) {
-  return useQuery(api.admin.entities.listByType, { tenantId, type }) ?? [];
+  const scoped = useContext(ScopedEntitiesContext);
+  const queried = useQuery(api.admin.entities.listByType, scoped ? "skip" : { tenantId, type });
+  if (scoped) return scoped.filter((e) => e.type === type);
+  return queried ?? [];
 }
 
 function EntityName({ tenantId, type, id }: { tenantId: Id<"tenants">; type: string; id: string }) {
@@ -426,6 +438,7 @@ function GrantForm({
 export function UserAppAccessCard({
   tenantId,
   app,
+  scopedEntities,
   onSave,
   onSuspend,
   onReactivate,
@@ -433,6 +446,7 @@ export function UserAppAccessCard({
 }: {
   tenantId: Id<"tenants">;
   app: AppCardData;
+  scopedEntities?: ScopedEntity[];
   onSave: (grants: GrantInput[]) => Promise<unknown>;
   onSuspend?: () => Promise<unknown>;
   onReactivate?: () => Promise<unknown>;
@@ -476,10 +490,11 @@ export function UserAppAccessCard({
   const currentProfile = schema?.profiles.find((p) => p.key === current?.profile);
 
   return (
-    <section
-      aria-label={client.name}
-      className="grid gap-3 rounded-lg border border-white/10 bg-white/[0.03] p-4"
-    >
+    <ScopedEntitiesContext.Provider value={scopedEntities ?? null}>
+      <section
+        aria-label={client.name}
+        className="grid gap-3 rounded-lg border border-white/10 bg-white/[0.03] p-4"
+      >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="grid">
           <span className="font-semibold text-gk-fg-strong">{client.name}</span>
@@ -722,6 +737,7 @@ export function UserAppAccessCard({
       </div>
 
       {error ? <p className="text-xs text-red-300">{error}</p> : null}
-    </section>
+      </section>
+    </ScopedEntitiesContext.Provider>
   );
 }

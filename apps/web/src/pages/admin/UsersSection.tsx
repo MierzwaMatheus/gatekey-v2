@@ -16,6 +16,7 @@ import { Mail, Search, Shield, UserPlus } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { api, type Id } from "../../lib/convexApi";
 import { useAdminContext } from "./AdminContext";
+import { DelegatedUsersView } from "./DelegatedUsersView";
 import { UserAppAccessCard, type GrantInput } from "./UserAppAccessCard";
 import { formatError, formatTimestamp } from "./adminUtils";
 
@@ -49,7 +50,7 @@ export function UsersSection() {
   );
 
   if (!tenantId) {
-    return <p className="text-sm text-gk-muted">Escolha um tenant no topo.</p>;
+    return <DelegatedUsersView />;
   }
 
   return (
