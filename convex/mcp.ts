@@ -57,7 +57,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
   title: "GateKey Root MCP",
   version: "1.0.0",
   instructions:
-    "Servidor MCP administrativo do GateKey. Todas as operações respeitam a autorização do usuário autenticado (super admin ou admin do tenant). Operações destrutivas ou de revogação exigem confirm: true.",
+    "Servidor MCP administrativo do GateKey. Todas as operações respeitam a autorização do usuário autenticado (super admin ou admin do tenant — promovível via users_set_tenant_role). Operações destrutivas ou de revogação exigem confirm: true. Perfis no accessSchema podem habilitar managesUsers: true para delegar gestão de usuários no painel (/admin/users) e via API HTTP autenticada pelo usuário (/t/<slug>/api/user-management/* / createUserManagementClient do @gatekey/sdk-react): sem dimensões (ex.: Root) gerencia todo o app; com dimensões (ex.: empresa) fica travado às entidades do gestor (e filhas via dependsOn) e a um subconjunto dos seus scopes/modifiers, sem auto-edição.",
   consentUrl: `${SITE_URL}/connect`,
   scopes: {
     "admin:read":
@@ -403,7 +403,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 
     access_schema_set: tool({
       description:
-        "Define ou atualiza o accessSchema de um client (perfis, escopos, modificadores e dimensões) e retorna a nova versão.",
+        "Define ou atualiza o accessSchema de um client (perfis, escopos, modificadores e dimensões) e retorna a nova versão. Perfis com managesUsers: true habilitam gestão delegada de usuários no app (painel /admin/users e API /t/<slug>/api/user-management/*): perfis sem dimensões gerenciam o app todo; perfis com dimensões ficam restritos às entidades do gestor (e filhas via dependsOn) e aos seus scopes/modifiers.",
       args: {
         clientId: v.id("clients"),
         ...accessSchemaFields,
