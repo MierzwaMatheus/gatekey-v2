@@ -1,5 +1,5 @@
 import { ConvexError } from "convex/values";
-import { decodeJwt } from "jose";
+import { decodeJwt, decodeProtectedHeader } from "jose";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { ActionCtx } from "./_generated/server";
@@ -77,11 +77,16 @@ export async function handleDelegatedUserRequest(
   const token = header.replace(/^bearer\s+/i, "").trim();
 
   let aud: string | undefined;
+  let typ: unknown;
   try {
     const decoded = decodeJwt(token);
     aud = typeof decoded.aud === "string" ? decoded.aud : decoded.aud?.[0];
+    typ = decodeProtectedHeader(token).typ;
   } catch {
     return errJson("unauthorized", "Token malformado.", 401, cors);
+  }
+  if (typ !== "at+jwt") {
+    return errJson("unauthorized", "Este endpoint exige um access token (at+jwt).", 401, cors);
   }
   if (!aud) return errJson("unauthorized", "Token sem audience.", 401, cors);
 
