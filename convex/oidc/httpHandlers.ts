@@ -1,6 +1,7 @@
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
 import { buildDiscoveryDocument, getSpaBaseUrl } from "./config";
+import { handleDelegatedUserRequest } from "../delegatedHttp";
 import { handleManagementRequest } from "../management/router";
 import { buildStrictCorsHeaders } from "./cors";
 import {
@@ -342,6 +343,16 @@ export async function dispatchOidcRequest(ctx: ActionCtx, request: Request): Pro
   if (subpath === "api/v1" || subpath.startsWith("api/v1/")) {
     if (method === "OPTIONS") return new Response(null, { status: 204 });
     return await handleManagementRequest(ctx, slug, request, subpath.slice("api/v1/".length));
+  }
+
+  // Gestão delegada autenticada pelo usuário: /t/<slug>/api/user-management/...
+  if (subpath === "api/user-management" || subpath.startsWith("api/user-management/")) {
+    return await handleDelegatedUserRequest(
+      ctx,
+      slug,
+      request,
+      subpath.slice("api/user-management".length),
+    );
   }
 
   if (method === "OPTIONS") {

@@ -1,0 +1,195 @@
+import { ConvexError } from "convex/values";
+import { decodeJwt } from "jose";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import type { ActionCtx } from "./_generated/server";
+import { runInviteOrGrantScoped } from "./delegatedUsers";
+import type { GrantInput } from "./grants";
+import { verifyJwt } from "./keyring/actions";
+import { tenantIssuer } from "./oidc/config";
+import { buildStrictCorsHeaders } from "./oidc/cors";
+
+function json(body: unknown, status = 200, cors: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", ...cors },
+  });
+}
+
+function errJson(code: string, message: string, status: number, cors: Record<string, string>) {
+  return json({ error: code, message }, status, cors);
+}
+
+function statusForConvexError(code: string | undefined): number {
+  if (code === "FORBIDDEN") return 403;
+  if (code === "NOT_FOUND") return 404;
+  return 400;
+}
+
+function parseGrants(raw: unknown): GrantInput[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: GrantInput[] = [];
+  for (const item of raw) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) return null;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.profile !== "string") return null;
+    out.push({
+      profile: obj.profile,
+      scopes: Array.isArray(obj.scopes) ? (obj.scopes as string[]) : undefined,
+      modifiers: Array.isArray(obj.modifiers) ? (obj.modifiers as string[]) : undefined,
+      dimensions: Array.isArray(obj.dimensions)
+        ? (obj.dimensions as { dimension: string; entityId: Id<"entities"> }[])
+        : undefined,
+    });
+  }
+  return out;
+}
+
+/**
+ * Endpoints HTTP autenticados pelo access token OIDC do usuário (`/t/<slug>/api/user-management/...`),
+ * permitindo que o app embarque gestão de usuários respeitando `managesUsers` e as dimensões do gestor.
+ */
+export async function handleDelegatedUserRequest(
+  ctx: ActionCtx,
+  slug: string,
+  request: Request,
+  subpath: string,
+): Promise<Response> {
+  const origin = request.headers.get("origin");
+  const allowed = origin
+    ? await ctx.runQuery(internal.oidc.store.isTenantOriginAllowed, { slug, origin })
+    : false;
+  const cors = buildStrictCorsHeaders(origin, allowed);
+
+  if (request.method.toUpperCase() === "OPTIONS") {
+    return new Response(null, { status: 204, headers: cors });
+  }
+
+  const header = request.headers.get("authorization");
+  if (!header || !/^bearer\s+\S+/i.test(header)) {
+    return errJson("unauthorized", "Envie o access token no cabeçalho Authorization: Bearer.", 401, cors);
+  }
+  const token = header.replace(/^bearer\s+/i, "").trim();
+
+  let aud: string | undefined;
+  try {
+    const decoded = decodeJwt(token);
+    aud = typeof decoded.aud === "string" ? decoded.aud : decoded.aud?.[0];
+  } catch {
+    return errJson("unauthorized", "Token malformado.", 401, cors);
+  }
+  if (!aud) return errJson("unauthorized", "Token sem audience.", 401, cors);
+
+  const resolved = await ctx.runQuery(internal.oidc.store.getTenantAndClient, {
+    slug,
+    clientId: aud,
+  });
+  if (!resolved) return errJson("not_found", `Tenant "${slug}" não encontrado.`, 404, cors);
+  const { tenant, client } = resolved;
+  if (!client || client.disabled) {
+    return errJson("unauthorized", "Token inválido para este tenant.", 401, cors);
+  }
+
+  const verified = await verifyJwt(ctx, token, {
+    issuer: tenantIssuer(tenant.slug),
+    audience: client.clientId,
+  });
+  if (!verified.valid) return errJson("unauthorized", "Token inválido ou expirado.", 401, cors);
+
+  const payload = verified.payload;
+  if (payload.client_credentials === true || typeof payload.sub !== "string") {
+    return errJson("forbidden", "Este endpoint exige um access token de usuário.", 403, cors);
+  }
+
+  const actorUserId = payload.sub as Id<"users">;
+  const method = request.method.toUpperCase();
+  const clean = subpath.replace(/^\/+/, "").replace(/\/+$/, "");
+
+  try {
+    if (method === "GET" && clean === "users") {
+      const users = await ctx.runQuery(internal.delegatedUsers.listScopedUsersInternal, {
+        actorUserId,
+        clientId: client._id,
+      });
+      return json({ users }, 200, cors);
+    }
+
+    if (method === "GET" && clean === "invites") {
+      const invites = await ctx.runQuery(internal.delegatedUsers.listScopedInvitesInternal, {
+        actorUserId,
+        clientId: client._id,
+      });
+      return json({ invites }, 200, cors);
+    }
+
+    if (method === "GET" && clean === "entities") {
+      const entities = await ctx.runQuery(internal.delegatedUsers.listScopedEntitiesInternal, {
+        actorUserId,
+        clientId: client._id,
+      });
+      return json({ entities }, 200, cors);
+    }
+
+    if (method === "POST" && clean === "users/invite") {
+      const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+      const grants = body ? parseGrants(body.grants) : null;
+      if (!body || typeof body.email !== "string" || !grants) {
+        return errJson("invalid_request", 'Informe "email" e "grants".', 400, cors);
+      }
+      const res = await runInviteOrGrantScoped(ctx, {
+        actorUserId,
+        clientId: client._id,
+        email: body.email,
+        name: typeof body.name === "string" ? body.name : undefined,
+        grants,
+        auditOrigin: "delegated_api",
+      });
+      return json(res, 201, cors);
+    }
+
+    const userGrantsMatch = /^users\/([^/]+)\/grants$/.exec(clean);
+    if (method === "PUT" && userGrantsMatch) {
+      const userId = userGrantsMatch[1] as Id<"users">;
+      const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+      const grants = body ? parseGrants(body.grants) : null;
+      if (!grants) return errJson("invalid_request", 'O campo "grants" é obrigatório.', 400, cors);
+      const gv = await ctx.runMutation(internal.delegatedUsers.setScopedUserAccessInternal, {
+        actorUserId,
+        clientId: client._id,
+        userId,
+        grants,
+        auditOrigin: "delegated_api",
+      });
+      return json({ gv }, 200, cors);
+    }
+
+    const inviteGrantsMatch = /^invites\/([^/]+)\/grants$/.exec(clean);
+    if (method === "PUT" && inviteGrantsMatch) {
+      const inviteId = inviteGrantsMatch[1] as Id<"tenantInvites">;
+      const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+      const grants = body ? parseGrants(body.grants) : null;
+      if (!grants) return errJson("invalid_request", 'O campo "grants" é obrigatório.', 400, cors);
+      await ctx.runMutation(internal.delegatedUsers.setScopedInviteAccessInternal, {
+        actorUserId,
+        inviteId,
+        clientId: client._id,
+        grants,
+        auditOrigin: "delegated_api",
+      });
+      return json({ ok: true }, 200, cors);
+    }
+
+    return errJson("not_found", `Rota não encontrada: /${clean}`, 404, cors);
+  } catch (err) {
+    if (err instanceof ConvexError) {
+      const data = err.data as { code?: string; message?: string };
+      return errJson(
+        (data.code ?? "bad_request").toLowerCase(),
+        data.message ?? "Requisição inválida.",
+        statusForConvexError(data.code),
+        cors,
+      );
+    }
+    throw err;
+  }
+}
