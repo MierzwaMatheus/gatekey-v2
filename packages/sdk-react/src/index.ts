@@ -58,6 +58,15 @@ export {
 } from "./pkce";
 
 export {
+  createUserManagementClient,
+  type DelegatedEntity,
+  type DelegatedGrantInput,
+  type DelegatedInvite,
+  type DelegatedUser,
+  type UserManagementClientConfig,
+} from "./userManagement";
+
+export {
   GateKeyRealtimeProvider,
   useAnnouncements,
   useGateKeyMutation,

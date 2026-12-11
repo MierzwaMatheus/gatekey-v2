@@ -39,6 +39,9 @@ describe("createUserManagementClient", () => {
       getAccessToken: async () => "tok-123",
       fetch: fetchMock,
     });
-    await expect(api.setUserGrants("u1", [{ profile: "root" }])).rejects.toThrow("Fora do escopo.");
+    await expect(api.setUserGrants("u1", [{ profile: "root" }])).rejects.toMatchObject({
+      code: "forbidden",
+      detail: "Fora do escopo.",
+    });
   });
 });
