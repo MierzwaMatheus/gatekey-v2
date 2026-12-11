@@ -135,5 +135,19 @@ describe("HTTP API: /t/<slug>/api/user-management", () => {
     });
     expect(inviteRes.status).toBe(201);
     expect(inviteRes.json.kind).toBe("invited");
+
+    // Preflight CORS deve incluir PUT
+    const preflight = await root.fetch(`/t/inbot/api/user-management/users/${userAzul}/grants`, {
+      method: "OPTIONS",
+      headers: { Origin: "https://intable.inbot.com.br" },
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("Access-Control-Allow-Methods")).toContain("PUT");
+
+    // ID malformado deve retornar 400 (não 500)
+    const badId = await call("PUT", "/users/not-a-valid-convex-id/grants", {
+      grants: [{ profile: "operador", dimensions: [{ dimension: "empresa", entityId: empAzul }] }],
+    });
+    expect(badId.status).toBe(400);
   });
 });
