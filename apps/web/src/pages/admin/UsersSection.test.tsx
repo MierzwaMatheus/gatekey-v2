@@ -197,4 +197,17 @@ describe("UsersSection (tela central de usuários)", () => {
       expect(mockMutation).toHaveBeenCalledWith({ clientId: "c_gestao", userId: "u1", grants: [] }),
     );
   });
+
+  it("permite promover usuário para Admin do tenant pelo painel lateral", async () => {
+    overview = makeOverview([]);
+    openAna();
+    fireEvent.click(screen.getByRole("button", { name: /tornar admin do tenant/i }));
+    await waitFor(() =>
+      expect(mockMutation).toHaveBeenCalledWith({
+        tenantId: "t1",
+        userId: "u1",
+        role: "admin",
+      }),
+    );
+  });
 });
