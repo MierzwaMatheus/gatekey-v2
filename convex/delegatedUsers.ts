@@ -195,19 +195,36 @@ export async function setScopedUserAccess(
     userId,
     grants,
     auditOrigin,
+    allowNewInScope = false,
   }: {
     actorUserId: Id<"users">;
     clientId: Id<"clients">;
     userId: Id<"users">;
     grants: GrantInput[];
     auditOrigin?: string;
+    allowNewInScope?: boolean;
   },
 ): Promise<number> {
   const { scope, schema } = await requireClientManager(ctx, actorUserId, clientId);
+  if (scope.kind === "scoped" && actorUserId === userId) {
+    fail("FORBIDDEN", "Gestores delegados não podem editar os próprios acessos.");
+  }
   const existing = await ctx.db
     .query("grants")
     .withIndex("by_user_client", (q) => q.eq("userId", userId).eq("clientId", clientId))
     .collect();
+  if (scope.kind === "scoped" && !allowNewInScope) {
+    let hasCovered = false;
+    for (const g of existing) {
+      if (await grantCoveredByManager(ctx, scope, g, schema)) {
+        hasCovered = true;
+        break;
+      }
+    }
+    if (!hasCovered) {
+      fail("FORBIDDEN", "Usuário fora do seu escopo. Use o convite por e-mail para adicionar alguém novo.");
+    }
+  }
   const merged = await mergeScopedGrants(ctx, scope, existing, grants, schema);
   return await setUserClientGrants(ctx, {
     actor: userActor(actorUserId),
@@ -280,7 +297,12 @@ export const prepareInviteOrGrant = internalMutation({
       const ok = await grantCoveredByManager(
         ctx,
         scope,
-        { profile: g.profile, dimensions: g.dimensions ?? [] },
+        {
+          profile: g.profile,
+          scopes: g.scopes,
+          modifiers: g.modifiers,
+          dimensions: g.dimensions ?? [],
+        },
         schema,
       );
       if (!ok) fail("FORBIDDEN", "Você só pode conceder acessos dentro do seu escopo.");
@@ -295,6 +317,7 @@ export const prepareInviteOrGrant = internalMutation({
         userId: existingUserId,
         grants,
         auditOrigin,
+        allowNewInScope: true,
       });
       return { kind: "granted", userId: existingUserId };
     }

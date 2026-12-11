@@ -5,12 +5,15 @@ import { isSuperAdminUser } from "./admin/auth";
 import { isSelfOrDescendant } from "./entities";
 import type { GrantInput } from "./grants";
 import { fail } from "./lib/errors";
+import { isUserBlocked } from "./oidc/store";
 import { isSuspendedIn } from "./suspension";
 
 export type DimensionEntry = { dimension: string; entityId: Id<"entities"> };
 
 export type ManagerGrant = {
   profile: string;
+  scopes: string[];
+  modifiers: string[];
   dimensions: DimensionEntry[];
 };
 
@@ -46,7 +49,12 @@ export async function resolveClientManagerScope(
   const client = await ctx.db.get("clients", clientId);
   if (!client) return { kind: "none" };
   if (await isTenantAdmin(ctx, userId, client.tenantId)) return { kind: "full" };
-  if (await isSuspendedIn(ctx, userId, clientId)) return { kind: "none" };
+  if (
+    (await isSuspendedIn(ctx, userId, clientId)) ||
+    (await isUserBlocked(ctx, userId, client.tenantId, client._id))
+  ) {
+    return { kind: "none" };
+  }
 
   const schema = await getAccessSchema(ctx, clientId);
   if (!schema) return { kind: "none" };
@@ -65,7 +73,12 @@ export async function resolveClientManagerScope(
     const profile = managingProfiles.get(g.profile);
     if (!profile) continue;
     if (profile.dimensions.length === 0) return { kind: "full" };
-    managerGrants.push({ profile: g.profile, dimensions: g.dimensions });
+    managerGrants.push({
+      profile: g.profile,
+      scopes: g.scopes,
+      modifiers: g.modifiers,
+      dimensions: g.dimensions,
+    });
   }
   return managerGrants.length > 0 ? { kind: "scoped", managerGrants } : { kind: "none" };
 }
@@ -73,13 +86,26 @@ export async function resolveClientManagerScope(
 async function singleGrantCovers(
   ctx: QueryCtx,
   manager: ManagerGrant,
-  target: { profile: string; dimensions: DimensionEntry[] },
+  target: {
+    profile: string;
+    scopes?: string[];
+    modifiers?: string[];
+    dimensions: DimensionEntry[];
+  },
   schema: Doc<"accessSchemas">,
 ): Promise<boolean> {
   const mProfile = schema.profiles.find((p) => p.key === manager.profile);
   const tProfile = schema.profiles.find((p) => p.key === target.profile);
   if (!mProfile || !tProfile) return false;
   if (mProfile.dimensions.length === 0) return true;
+
+  const allowedScopes = new Set(manager.scopes);
+  const effectiveScopes = target.scopes ?? tProfile.defaultScopes ?? [];
+  if (effectiveScopes.some((s) => !allowedScopes.has(s))) return false;
+
+  const allowedModifiers = new Set(manager.modifiers);
+  const effectiveModifiers = target.modifiers ?? [];
+  if (effectiveModifiers.some((m) => !allowedModifiers.has(m))) return false;
 
   // O perfil alvo precisa ter todas as dimensões do perfil gestor (ex.: Root [] nunca cabe em Admin ["empresa"]).
   for (const dimKey of mProfile.dimensions) {
@@ -109,7 +135,12 @@ async function singleGrantCovers(
 export async function grantCoveredByManager(
   ctx: QueryCtx,
   scope: ClientManagerScope,
-  target: { profile: string; dimensions: DimensionEntry[] },
+  target: {
+    profile: string;
+    scopes?: string[];
+    modifiers?: string[];
+    dimensions: DimensionEntry[];
+  },
   schema: Doc<"accessSchemas">,
 ): Promise<boolean> {
   if (scope.kind === "none") return false;
@@ -145,7 +176,12 @@ export async function mergeScopedGrants(
     const ok = await grantCoveredByManager(
       ctx,
       scope,
-      { profile: g.profile, dimensions: g.dimensions ?? [] },
+      {
+        profile: g.profile,
+        scopes: g.scopes,
+        modifiers: g.modifiers,
+        dimensions: g.dimensions ?? [],
+      },
       schema,
     );
     if (!ok) {
