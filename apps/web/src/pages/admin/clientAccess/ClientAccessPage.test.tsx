@@ -59,7 +59,7 @@ const rows = [
     name: null,
     suspended: true,
     profile: "gerente",
-    scopes: [],
+    scopes: ["pedidos:read"],
     modifiers: ["homologa"],
     dimensions: [{ dimension: "regional", entityId: "e_norte" }],
   },
@@ -138,6 +138,7 @@ describe("ClientAccessPage (acesso em lote)", () => {
     expect(within(atuais).getByText("bia@x.com")).toBeInTheDocument();
     expect(within(atuais).getByText("Norte")).toBeInTheDocument();
     expect(within(atuais).getByText(/suspenso/i)).toBeInTheDocument();
+    expect(within(atuais).getByText("Ler pedidos")).toBeInTheDocument();
   });
 
   it("monta o lote, ajusta uma linha, resolve o conflito e salva tudo de uma vez", async () => {
@@ -161,6 +162,7 @@ describe("ClientAccessPage (acesso em lote)", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: /salvar lote/i }));
+    expect(screen.getByText(/1 pessoa\(s\) trocam o acesso atual/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() =>
       expect(mockMutation).toHaveBeenCalledWith({
