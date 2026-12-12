@@ -100,3 +100,43 @@ describe("admin.bulkAccess", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("mcpOps do acesso em lote", () => {
+  test("aplica com origem mcp e recusa quem não é admin", async () => {
+    const { root, admin, membro, clientId } = await setup();
+    const lines = [{ target: { userId: membro.userId }, grant: { profile: "usuario" } }];
+    await expect(
+      root.mutation(internal.mcpOps.accessBulkAdd, {
+        actorUserId: membro.userId,
+        clientId,
+        lines,
+      }),
+    ).rejects.toThrow(/FORBIDDEN/);
+    await root.mutation(internal.mcpOps.accessBulkAdd, {
+      actorUserId: admin.userId,
+      clientId,
+      lines,
+    });
+    const audit = await root.run((ctx) => ctx.db.query("auditLog").collect());
+    const created = audit.find((e) => e.action === "grant.created");
+    expect(created?.details).toMatchObject({ source: "bulk", origin: "mcp" });
+    const rows = await root.query(internal.mcpOps.accessBulkList, {
+      actorUserId: admin.userId,
+      clientId,
+    });
+    const first = rows[0];
+    if (first?.kind !== "user") throw new Error("sem linha");
+    await root.mutation(internal.mcpOps.accessBulkRevoke, {
+      actorUserId: admin.userId,
+      clientId,
+      items: [{ grantId: first.grantId }],
+    });
+    expect(
+      await root.query(internal.mcpOps.accessBulkPreviewRevoke, {
+        actorUserId: admin.userId,
+        clientId,
+        items: [],
+      }),
+    ).toEqual({ people: [], errors: [] });
+  });
+});
