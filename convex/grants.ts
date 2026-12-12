@@ -336,12 +336,15 @@ export async function setUserClientGrants(
     clientId,
     userId,
     grants,
+    batchId,
   }: {
     actor: Actor;
     auditOrigin?: string;
     clientId: Id<"clients">;
     userId: Id<"users">;
     grants: GrantInput[];
+    /** Gravação feita por um lote (tela de acesso em lote ou MCP): marca a auditoria. */
+    batchId?: string;
   },
 ): Promise<number> {
   {
@@ -393,6 +396,7 @@ export async function setUserClientGrants(
         ...(wanted.length > 0 ? { reason: "grants_changed" as const } : {}),
       });
     }
+    const source = batchId ? { source: "bulk" as const, batchId } : { source: "set" as const };
     for (const g of toDelete) {
       const { profile, scopes, modifiers, dimensions } = g;
       await recordAudit(ctx, {
@@ -402,7 +406,7 @@ export async function setUserClientGrants(
         tenantId: client.tenantId,
         clientId,
         details: withAuditOrigin(
-          { userId, profile, scopes, modifiers, dimensions, gv, source: "set" },
+          { userId, profile, scopes, modifiers, dimensions, gv, ...source },
           auditOrigin,
         ),
       });
@@ -414,7 +418,7 @@ export async function setUserClientGrants(
         target: { type: "grant", id: added[i]! },
         tenantId: client.tenantId,
         clientId,
-        details: withAuditOrigin({ userId, ...g, gv, source: "set" }, auditOrigin),
+        details: withAuditOrigin({ userId, ...g, gv, ...source }, auditOrigin),
       });
     }
     return gv;
