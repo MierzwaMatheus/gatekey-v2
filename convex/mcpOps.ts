@@ -29,6 +29,18 @@ import type { SigningKeyMetadata } from "./admin/keys";
 import type { PublicInvite } from "./invites";
 import { notificationAudience } from "./schema/notifications";
 import { fail } from "./lib/errors";
+import {
+  applyAddLines,
+  applyRevokeItems,
+  bulkAddLine,
+  bulkRevokeItem,
+  listAppAccessRows,
+  previewAddLines,
+  previewRevokeItems,
+  type AddPreviewLine,
+  type AppAccessRow,
+  type RevokePreview,
+} from "./bulkAccess";
 import { grantInput } from "./lib/grantInput";
 import {
   assertUserInTenant,
@@ -788,6 +800,66 @@ export const usersSetTenantRole = internalMutation({
       tenantId,
       userId,
       role,
+    });
+  },
+});
+
+// ---- Acesso em lote ---------------------------------------------------------------
+
+export const accessBulkList = internalQuery({
+  args: { actorUserId: v.id("users"), clientId: v.id("clients") },
+  handler: async (ctx, { actorUserId, clientId }): Promise<AppAccessRow[]> => {
+    const { client } = await assertUserIsClientAdmin(ctx, actorUserId, clientId);
+    return await listAppAccessRows(ctx, client);
+  },
+});
+
+export const accessBulkPreviewAdd = internalQuery({
+  args: { actorUserId: v.id("users"), clientId: v.id("clients"), lines: v.array(bulkAddLine) },
+  handler: async (ctx, { actorUserId, clientId, lines }): Promise<AddPreviewLine[]> => {
+    const { client } = await assertUserIsClientAdmin(ctx, actorUserId, clientId);
+    return await previewAddLines(ctx, client, lines);
+  },
+});
+
+export const accessBulkAdd = internalMutation({
+  args: { actorUserId: v.id("users"), clientId: v.id("clients"), lines: v.array(bulkAddLine) },
+  handler: async (ctx, { actorUserId, clientId, lines }) => {
+    const { client } = await assertUserIsClientAdmin(ctx, actorUserId, clientId);
+    return await applyAddLines(ctx, {
+      actor: userActor(actorUserId),
+      auditOrigin: "mcp",
+      client,
+      lines,
+    });
+  },
+});
+
+export const accessBulkPreviewRevoke = internalQuery({
+  args: {
+    actorUserId: v.id("users"),
+    clientId: v.id("clients"),
+    items: v.array(bulkRevokeItem),
+  },
+  handler: async (ctx, { actorUserId, clientId, items }): Promise<RevokePreview> => {
+    const { client } = await assertUserIsClientAdmin(ctx, actorUserId, clientId);
+    return await previewRevokeItems(ctx, client, items);
+  },
+});
+
+export const accessBulkRevoke = internalMutation({
+  args: {
+    actorUserId: v.id("users"),
+    clientId: v.id("clients"),
+    items: v.array(bulkRevokeItem),
+  },
+  handler: async (ctx, { actorUserId, clientId, items }) => {
+    const { client } = await assertUserIsClientAdmin(ctx, actorUserId, clientId);
+    return await applyRevokeItems(ctx, {
+      actor: userActor(actorUserId),
+      auditOrigin: "mcp",
+      client,
+      items,
     });
   },
 });

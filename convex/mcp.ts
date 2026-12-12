@@ -8,6 +8,7 @@ import { SITE_URL } from "./auth";
 import { userActor } from "./admin/auth";
 import { generateClientSecret, hashClientSecret } from "./lib/clientSecret";
 import { grantInput } from "./lib/grantInput";
+import { bulkAddLine, bulkRevokeItem } from "./bulkAccess";
 import { themePreference } from "./schema/userPrefs";
 import { sendAdminPasswordReset } from "./lib/passwordReset";
 import { notificationAudience } from "./schema/notifications";
@@ -602,6 +603,74 @@ export const mcp: McpServer = new McpServer(components.mcp, {
             ...args,
           }),
         };
+      },
+    }),
+
+    access_bulk_list: tool({
+      description:
+        "Lista quem tem acesso a um app: uma linha por grant (usuários e convidados), com perfil, entidades, escopos, modificadores e se está suspenso. Use o grantId (ou inviteId + grantKey) para revogar em lote.",
+      args: { clientId: v.id("clients") },
+      annotations: { readOnlyHint: true },
+      scope: "admin:read",
+      handler: async (ctx, args, user) =>
+        await ctx.runQuery(internal.mcpOps.accessBulkList, {
+          actorUserId: user.userId as Id<"users">,
+          ...args,
+        }),
+    }),
+
+    access_bulk_preview_add: tool({
+      description:
+        "Prévia de um lote de acesso (até 200 pessoas): para cada linha (target userId ou inviteId, grant, mode add|replace) diz ok, duplicate, exclusive_conflict, suspended ou invalid (com o código). Não grava. Mostre a prévia ao usuário antes de access_bulk_add.",
+      args: { clientId: v.id("clients"), lines: v.array(bulkAddLine) },
+      annotations: { readOnlyHint: true },
+      scope: "admin:read",
+      handler: async (ctx, args, user) =>
+        await ctx.runQuery(internal.mcpOps.accessBulkPreviewAdd, {
+          actorUserId: user.userId as Id<"users">,
+          ...args,
+        }),
+    }),
+
+    access_bulk_add: tool({
+      description:
+        "Aplica um lote de acesso: soma o grant de cada linha aos que a pessoa já tem (mode replace fica só com ele); convidado recebe o acesso guardado no convite. Tudo ou nada: uma linha com erro (BULK_LINE, com o índice) desfaz o lote. Rode access_bulk_preview_add antes. Exige confirm: true.",
+      args: { clientId: v.id("clients"), lines: v.array(bulkAddLine), confirm: v.boolean() },
+      scope: "admin:write",
+      handler: async (ctx, { confirm, ...args }, user) => {
+        requireConfirm(confirm, "aplicar o lote de acesso");
+        return await ctx.runMutation(internal.mcpOps.accessBulkAdd, {
+          actorUserId: user.userId as Id<"users">,
+          ...args,
+        });
+      },
+    }),
+
+    access_bulk_preview_revoke: tool({
+      description:
+        "Prévia de uma revogação em lote: por pessoa, quantos grants saem, quantos ficam e se perde todo o acesso (a sessão no app cai); erros por item (ex.: LAST_HOLDER). Não grava.",
+      args: { clientId: v.id("clients"), items: v.array(bulkRevokeItem) },
+      annotations: { readOnlyHint: true },
+      scope: "admin:read",
+      handler: async (ctx, args, user) =>
+        await ctx.runQuery(internal.mcpOps.accessBulkPreviewRevoke, {
+          actorUserId: user.userId as Id<"users">,
+          ...args,
+        }),
+    }),
+
+    access_bulk_revoke: tool({
+      description:
+        "Revoga vários grants de um app de uma vez (grantId, ou inviteId + grantKey para convidado). Quem fica sem nenhum grant perde o acesso e as sessões do app. Tudo ou nada. Rode access_bulk_preview_revoke antes. Exige confirm: true.",
+      args: { clientId: v.id("clients"), items: v.array(bulkRevokeItem), confirm: v.boolean() },
+      annotations: { destructiveHint: true },
+      scope: "admin:write",
+      handler: async (ctx, { confirm, ...args }, user) => {
+        requireConfirm(confirm, "revogar os acessos em lote");
+        return await ctx.runMutation(internal.mcpOps.accessBulkRevoke, {
+          actorUserId: user.userId as Id<"users">,
+          ...args,
+        });
       },
     }),
 
