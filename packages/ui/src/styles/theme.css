@@ -106,3 +106,74 @@
   content: " */";
   color: var(--gk-accent);
 }
+
+/* Temas customizáveis de página de login por client */
+[data-gk-auth-theme="light"],
+[data-gk-auth-theme="system"] {
+  --gk-bg: #f7f6f3;
+  --gk-surface: #ffffff;
+  --gk-subtle: #f1efe9;
+  --gk-fg: #262626;
+  --gk-fg-strong: #111111;
+  --gk-muted: #5c5c5c;
+  --gk-line: #d9d6ce;
+  --gk-hairline: color-mix(in srgb, #111111 10%, transparent);
+  --gk-faint: color-mix(in srgb, #111111 5%, transparent);
+  --color-gk-bg: #f7f6f3;
+  --color-gk-surface: #ffffff;
+  --color-gk-subtle: #f1efe9;
+  --color-gk-fg: #262626;
+  --color-gk-fg-strong: #111111;
+  --color-gk-muted: #5c5c5c;
+  --color-gk-line: #d9d6ce;
+  --gk-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--gk-font-sans);
+}
+
+[data-gk-auth-theme="dark"] {
+  --gk-bg: #121212;
+  --gk-surface: #1b1b1b;
+  --gk-subtle: #242424;
+  --gk-fg: #e5e5e5;
+  --gk-fg-strong: #ffffff;
+  --gk-muted: #a3a3a3;
+  --gk-line: #2e2e2e;
+  --color-gk-bg: #121212;
+  --color-gk-surface: #1b1b1b;
+  --color-gk-subtle: #242424;
+  --color-gk-fg: #e5e5e5;
+  --color-gk-fg-strong: #ffffff;
+  --color-gk-muted: #a3a3a3;
+  --color-gk-line: #2e2e2e;
+  --gk-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--gk-font-sans);
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-gk-auth-theme="system"] {
+    --gk-bg: #121212;
+    --gk-surface: #1b1b1b;
+    --gk-subtle: #242424;
+    --gk-fg: #e5e5e5;
+    --gk-fg-strong: #ffffff;
+    --gk-muted: #a3a3a3;
+    --gk-line: #2e2e2e;
+    --color-gk-bg: #121212;
+    --color-gk-surface: #1b1b1b;
+    --color-gk-subtle: #242424;
+    --color-gk-fg: #e5e5e5;
+    --color-gk-fg-strong: #ffffff;
+    --color-gk-muted: #a3a3a3;
+    --color-gk-line: #2e2e2e;
+  }
+}
+
+[data-gk-auth="root"]:not([data-gk-auth-theme="gatekey"]) button[type="submit"] {
+  background-color: var(--gk-auth-accent, var(--gk-brand-color, #111111));
+  color: #ffffff;
+  border-color: transparent;
+}
+
+[data-gk-auth="root"]:not([data-gk-auth-theme="gatekey"]) button[type="submit"]:hover {
+  filter: brightness(1.08);
+}

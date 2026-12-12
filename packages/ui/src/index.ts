@@ -2,7 +2,12 @@ export const UI_VERSION = "0.0.0";
 
 export { cn } from "./lib/utils";
 
-export { AuthShell, type AuthShellProps } from "./components/AuthShell";
+export {
+  AuthShell,
+  type AuthLoginPageConfig,
+  type AuthShellProps,
+} from "./components/AuthShell";
+export { sanitizeCustomCss, sanitizeCustomHtml } from "./lib/sanitizeAuthCustom";
 export { Avatar, AvatarFallback, AvatarImage } from "./components/Avatar";
 export {
   GateKeyLogo,

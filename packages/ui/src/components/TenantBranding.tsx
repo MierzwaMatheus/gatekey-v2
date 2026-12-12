@@ -13,6 +13,7 @@ export interface TenantBrandSlotProps {
   tenant?: TenantBrandingConfig;
   gateKeyLogoSrc?: string;
   size?: "sm" | "lg";
+  showBadge?: boolean;
   className?: string;
 }
 
@@ -25,6 +26,7 @@ export function TenantBrandSlot({
   tenant,
   gateKeyLogoSrc,
   size = "lg",
+  showBadge = true,
   className,
 }: TenantBrandSlotProps) {
   const custom = hasCustomBrand(tenant);
@@ -69,10 +71,12 @@ export function TenantBrandSlot({
           {brandName}
         </span>
       </div>
-      <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-gk-surface/90 px-2.5 py-0.5 text-[11px] font-mono text-gk-muted">
-        <GateKeyLogo src={gateKeyLogoSrc} variant="symbol-small" className="h-3.5 w-3.5" />
-        <span>protegido por GateKey</span>
-      </div>
+      {showBadge ? (
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-gk-surface/90 px-2.5 py-0.5 text-[11px] font-mono text-gk-muted">
+          <GateKeyLogo src={gateKeyLogoSrc} variant="symbol-small" className="h-3.5 w-3.5" />
+          <span>protegido por GateKey</span>
+        </div>
+      ) : null}
     </div>
   );
 }
