@@ -5,6 +5,7 @@ import { recordAudit, withAuditOrigin } from "./audit";
 import { isExclusiveProfile } from "./lib/accessSchemaRules";
 import { assertPublicClientId, generateClientId } from "./lib/clientIds";
 import { fail } from "./lib/errors";
+import { assertLoginPageConfig } from "./lib/loginPage";
 import { assertMappers } from "./lib/mappers";
 import { assertManagementScopes } from "./lib/managementScopes";
 import {
@@ -18,6 +19,7 @@ import {
   branding,
   clientSessionConfig,
   clientType,
+  loginPageConfig,
   mapper,
   signupMode,
   userPrefsMode,
@@ -49,6 +51,7 @@ export const create = internalMutation({
     mappers: v.optional(v.array(mapper)),
     managementScopes: v.optional(v.array(v.string())),
     branding: v.optional(branding),
+    loginPage: v.optional(loginPageConfig),
     auditOrigin: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -88,6 +91,10 @@ export const create = internalMutation({
       fail("MANAGEMENT_SCOPES_NOT_ALLOWED", "Só client confidencial usa a Management API.");
     }
 
+    if (args.loginPage !== undefined) {
+      assertLoginPageConfig(args.loginPage);
+    }
+
     const clientId =
       args.publicId !== undefined
         ? await claimPublicId(ctx, args.publicId)
@@ -110,6 +117,7 @@ export const create = internalMutation({
       mappers,
       managementScopes,
       branding: args.branding,
+      loginPage: args.loginPage,
       disabled: false,
     });
     await recordAudit(ctx, {
@@ -190,6 +198,8 @@ export const update = internalMutation({
     mappers: v.optional(v.array(mapper)),
     managementScopes: v.optional(v.array(v.string())),
     branding: v.optional(branding),
+    /** `null` remove a personalização da página de login. */
+    loginPage: v.optional(v.union(loginPageConfig, v.null())),
     disabled: v.optional(v.boolean()),
     auditOrigin: v.optional(v.string()),
   },
@@ -281,6 +291,14 @@ export const update = internalMutation({
       patch.managementScopes = scopes;
     }
     if (args.branding !== undefined) patch.branding = args.branding;
+    if (args.loginPage !== undefined) {
+      if (args.loginPage === null) {
+        patch.loginPage = undefined;
+      } else {
+        assertLoginPageConfig(args.loginPage);
+        patch.loginPage = args.loginPage;
+      }
+    }
     if (args.disabled !== undefined) patch.disabled = args.disabled;
 
     await ctx.db.patch("clients", client._id, patch);

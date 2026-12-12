@@ -38,6 +38,50 @@ export const branding = v.object({
   senderEmail: v.optional(v.string()),
 });
 
+export const loginPageLayout = v.union(v.literal("centered"), v.literal("split"));
+export const loginPageTheme = v.union(
+  v.literal("gatekey"),
+  v.literal("light"),
+  v.literal("dark"),
+  v.literal("system"),
+);
+
+export const loginPageConfig = v.object({
+  layout: v.optional(loginPageLayout),
+  theme: v.optional(loginPageTheme),
+  /** Cores opcionais (CSS color/hex): sobrescrevem o tema escolhido. */
+  pageBg: v.optional(v.string()),
+  cardBg: v.optional(v.string()),
+  accentColor: v.optional(v.string()),
+  /** Cores do painel lateral no layout `split`. */
+  panelBg: v.optional(v.string()),
+  panelFg: v.optional(v.string()),
+  panelAccent: v.optional(v.string()),
+  /** Logos adicionais (além de `branding.logoUrl`). */
+  logoDarkUrl: v.optional(v.string()),
+  panelLogoUrl: v.optional(v.string()),
+  compactLogoUrl: v.optional(v.string()),
+  compactLogoDarkUrl: v.optional(v.string()),
+  /** Textos da tela de login. */
+  title: v.optional(v.string()),
+  subtitle: v.optional(v.string()),
+  tagline: v.optional(v.string()),
+  noticeTitle: v.optional(v.string()),
+  noticeBody: v.optional(v.string()),
+  /** Controles visuais configuráveis por client. */
+  showPasskey: v.optional(v.boolean()),
+  showResetPassword: v.optional(v.boolean()),
+  showSignupLink: v.optional(v.boolean()),
+  showGateKeyBadge: v.optional(v.boolean()),
+  showMmloFooter: v.optional(v.boolean()),
+  /** Modo livre: CSS customizado e slots HTML sanitizados na renderização. */
+  customCss: v.optional(v.string()),
+  customPanelHtml: v.optional(v.string()),
+  customHeaderHtml: v.optional(v.string()),
+  customFooterHtml: v.optional(v.string()),
+});
+export type LoginPageConfig = Infer<typeof loginPageConfig>;
+
 /** Quem fez a ação, para o audit log. */
 export const actor = v.union(
   v.object({ type: v.literal("user"), userId: v.id("users") }),

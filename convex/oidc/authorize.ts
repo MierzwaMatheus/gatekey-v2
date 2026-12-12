@@ -109,6 +109,8 @@ export const getAuthRequest = query({
       clientName: client.name,
       clientLogoUrl: client.branding?.logoUrl,
       branding: resolveEffectiveBranding(tenant, client),
+      signupMode: client.signupMode,
+      loginPage: client.loginPage,
       scopes,
       prompt: req.prompt,
       requiresReauth,
@@ -387,6 +389,7 @@ export const getDeniedAuthRequest = query({
       reason: req.deniedReason,
       tenantSlug: tenant.slug,
       branding: resolveEffectiveBranding(tenant, client),
+      loginPage: client.loginPage,
       returnUrl: buildDeniedReturnUrl(req.redirectUri, req.state, req.deniedReason, appName),
     };
   },

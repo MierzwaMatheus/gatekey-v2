@@ -379,6 +379,8 @@ describe("OIDC POST /t/<slug>/session & branding", () => {
     await harness.root.mutation(internal.clients.update, {
       actor: SYSTEM_ACTOR,
       clientId: clientDocId,
+      signupMode: "invite",
+      defaultProfile: null,
       loginPage: {
         layout: "split",
         theme: "light",

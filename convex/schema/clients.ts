@@ -4,6 +4,7 @@ import {
   branding,
   clientSessionConfig,
   clientType,
+  loginPageConfig,
   mapper,
   signupMode,
   userPrefsMode,
@@ -51,6 +52,7 @@ export const clientsTables = {
     /** Escopos da Management API que este client (confidencial) pode pedir no `client_credentials`. */
     managementScopes: v.optional(v.array(v.string())),
     branding: v.optional(branding),
+    loginPage: v.optional(loginPageConfig),
     disabled: v.boolean(),
   })
     .index("by_clientId", ["clientId"])

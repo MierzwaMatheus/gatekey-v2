@@ -7,6 +7,7 @@ import {
   branding,
   clientSessionConfig,
   clientType,
+  loginPageConfig,
   mapper,
   signupMode,
   userPrefsMode,
@@ -51,6 +52,7 @@ export const create = action({
     mappers: v.optional(v.array(mapper)),
     managementScopes: v.optional(v.array(v.string())),
     branding: v.optional(branding),
+    loginPage: v.optional(loginPageConfig),
   },
   handler: async (
     ctx,
@@ -94,6 +96,7 @@ export const update = mutation({
     mappers: v.optional(v.array(mapper)),
     managementScopes: v.optional(v.array(v.string())),
     branding: v.optional(branding),
+    loginPage: v.optional(v.union(loginPageConfig, v.null())),
     disabled: v.optional(v.boolean()),
   },
   handler: async (ctx, args): Promise<Id<"clients">> => {
