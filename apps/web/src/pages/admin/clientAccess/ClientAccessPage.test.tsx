@@ -199,8 +199,8 @@ describe("ClientAccessPage (acesso em lote)", () => {
       target: { value: "ana@x.com\nleo@x.com\nzeca@x.com" },
     });
     fireEvent.click(within(pessoas).getByRole("button", { name: "Adicionar e-mails" }));
-    expect(within(pessoas).getByLabelText(/ana@x\.com/)).toBeChecked();
-    expect(within(pessoas).getByLabelText(/leo@x\.com/)).toBeChecked();
+    expect(within(pessoas).getByRole("checkbox", { name: /ana@x\.com/ })).toBeChecked();
+    expect(within(pessoas).getByRole("checkbox", { name: /leo@x\.com/ })).toBeChecked();
     expect(within(pessoas).getByText(/zeca@x\.com/)).toBeInTheDocument();
     expect(within(pessoas).getByText(/convidado/i)).toBeInTheDocument();
   });
