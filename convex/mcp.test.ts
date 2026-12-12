@@ -643,5 +643,36 @@ describe("Servidor MCP do root", () => {
       ),
     ) as { ok: boolean };
     expect(setRoleRes.ok).toBe(true);
+
+    // 11. Personalização de página de login (loginPage) via MCP
+    await rpc(
+      root,
+      "tools/call",
+      {
+        name: "clients_update",
+        arguments: {
+          clientId: createdClient.id,
+          loginPage: {
+            layout: "split",
+            theme: "light",
+            panelBg: "#550910",
+            showGateKeyBadge: false,
+            customCss: "[data-gk-auth='panel'] { padding: 3rem; }",
+          },
+        },
+      },
+      adminAKey,
+    );
+    const updatedClients = parseToolJson(
+      await rpc(
+        root,
+        "tools/call",
+        { name: "clients_list", arguments: { tenantId: tenantA } },
+        adminAKey,
+      ),
+    ) as Array<{ _id: Id<"clients">; loginPage?: { layout?: string; panelBg?: string } }>;
+    const updated = updatedClients.find((c) => c._id === createdClient.id);
+    expect(updated?.loginPage?.layout).toBe("split");
+    expect(updated?.loginPage?.panelBg).toBe("#550910");
   });
 });
