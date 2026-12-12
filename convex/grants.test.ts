@@ -476,3 +476,22 @@ describe("grants.setForUserClient", () => {
     expect((await list(t, userId, clientId)).map((g) => g.profile)).toEqual(["admin"]);
   });
 });
+
+describe("setUserClientGrants com batchId", () => {
+  test("marca a auditoria como lote, com o id do lote", async () => {
+    const { t, clientId, userId } = await setup();
+    await t.run(async (ctx) => {
+      const { setUserClientGrants } = await import("./grants");
+      await setUserClientGrants(ctx, {
+        actor: system,
+        clientId,
+        userId,
+        grants: [{ profile: "admin" }],
+        batchId: "lote-1",
+      });
+    });
+    const audit = await t.run((ctx) => ctx.db.query("auditLog").collect());
+    const created = audit.find((e) => e.action === "grant.created");
+    expect(created?.details).toMatchObject({ source: "bulk", batchId: "lote-1" });
+  });
+});
