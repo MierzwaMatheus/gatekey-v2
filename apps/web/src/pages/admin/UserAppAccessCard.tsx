@@ -7,7 +7,7 @@ import { api, type Id } from "../../lib/convexApi";
 import { formatError } from "./adminUtils";
 
 type UserApp = FunctionReturnType<typeof api.admin.users.overview>["apps"][number];
-type Schema = NonNullable<UserApp["schema"]>;
+export type Schema = NonNullable<UserApp["schema"]>;
 type Profile = Schema["profiles"][number];
 type Modifier = Schema["modifiers"][number];
 
@@ -287,61 +287,84 @@ function DimensionField({
   );
 }
 
-/** Formulário de um acesso num app com dimensões (ex.: empresa + área, departamentos). */
-function GrantForm({
+export type GrantValue = {
+  profile: string;
+  scopes: string[];
+  modifiers: string[];
+  dimensions: { dimension: string; entityId: string }[];
+};
+
+/** Pronto para salvar: perfil escolhido e todas as dimensões dele preenchidas. */
+export function isGrantReady(schema: Schema, value: GrantValue): boolean {
+  const profile = schema.profiles.find((p) => p.key === value.profile);
+  return (
+    profile !== undefined &&
+    profile.dimensions.every((d) => value.dimensions.some((x) => x.dimension === d))
+  );
+}
+
+/**
+ * Campos de um acesso (perfil, dimensões, modificadores, escopos), controlado por fora.
+ * Usado no painel do usuário e no acesso em lote (base e ajuste de cada linha).
+ */
+export function GrantEditor({
   idPrefix,
   tenantId,
   schema,
-  initial,
-  onCancel,
-  onSave,
+  value,
+  onChange,
+  lockProfile = false,
 }: {
   idPrefix: string;
   tenantId: Id<"tenants">;
   schema: Schema;
-  initial?: GrantLike;
-  onCancel: () => void;
-  onSave: (input: GrantInput, exclusive: boolean) => void;
+  value: GrantValue;
+  onChange: (next: GrantValue) => void;
+  /** Perfil fixo (ajuste de uma linha do lote). */
+  lockProfile?: boolean;
 }) {
-  const [profileKey, setProfileKey] = useState(initial?.profile ?? "");
-  const [dims, setDims] = useState<Record<string, string[]>>(() => {
-    const out: Record<string, string[]> = {};
-    for (const d of initial?.dimensions ?? [])
-      out[d.dimension] = [...(out[d.dimension] ?? []), d.entityId];
-    return out;
-  });
-  const [modifiers, setModifiers] = useState<string[]>(initial?.modifiers ?? []);
-  const [scopes, setScopes] = useState<string[]>(initial?.scopes ?? []);
-  const profile = schema.profiles.find((p) => p.key === profileKey);
-  const ready =
-    profile !== undefined && profile.dimensions.every((d) => (dims[d]?.length ?? 0) > 0);
+  const profile = schema.profiles.find((p) => p.key === value.profile);
+  const dims: Record<string, string[]> = {};
+  for (const d of value.dimensions) dims[d.dimension] = [...(dims[d.dimension] ?? []), d.entityId];
+  const setDims = (next: Record<string, string[]>) =>
+    onChange({
+      ...value,
+      dimensions: (profile?.dimensions ?? []).flatMap((dk) =>
+        (next[dk] ?? []).map((entityId) => ({ dimension: dk, entityId })),
+      ),
+    });
   const mods = allowedModifiers(schema, profile);
 
   return (
-    <div className="grid gap-3 rounded-md border border-white/10 bg-black/20 p-3">
-      <div className="grid gap-1.5">
-        <Label htmlFor={`${idPrefix}-perfil`}>Perfil</Label>
-        <select
-          id={`${idPrefix}-perfil`}
-          value={profileKey}
-          className={selectClass}
-          onChange={(e) => {
-            setProfileKey(e.target.value);
-            setDims({});
-            setModifiers([]);
-          }}
-        >
-          <option value="">Selecione...</option>
-          {schema.profiles.map((p) => (
-            <option key={p.key} value={p.key}>
-              {profileLabel(p)}
-            </option>
-          ))}
-        </select>
-        {profile?.description ? (
-          <p className="text-xs text-gk-muted">{profile.description}</p>
-        ) : null}
-      </div>
+    <div className="grid gap-3">
+      {lockProfile ? null : (
+        <div className="grid gap-1.5">
+          <Label htmlFor={`${idPrefix}-perfil`}>Perfil</Label>
+          <select
+            id={`${idPrefix}-perfil`}
+            value={value.profile}
+            className={selectClass}
+            onChange={(e) =>
+              onChange({
+                profile: e.target.value,
+                scopes: value.scopes,
+                modifiers: [],
+                dimensions: [],
+              })
+            }
+          >
+            <option value="">Selecione...</option>
+            {schema.profiles.map((p) => (
+              <option key={p.key} value={p.key}>
+                {profileLabel(p)}
+              </option>
+            ))}
+          </select>
+          {profile?.description ? (
+            <p className="text-xs text-gk-muted">{profile.description}</p>
+          ) : null}
+        </div>
+      )}
 
       {profile?.dimensions.map((dk) => {
         const def = schema.dimensions.find((d) => d.key === dk);
@@ -381,17 +404,56 @@ function GrantForm({
       <CheckList
         idPrefix={`${idPrefix}-mod`}
         items={modifierItems(schema, mods)}
-        selected={modifiers}
-        onToggle={(k) => setModifiers(toggleModifier(mods, modifiers, k))}
+        selected={value.modifiers}
+        onToggle={(k) =>
+          onChange({ ...value, modifiers: toggleModifier(mods, value.modifiers, k) })
+        }
       />
       {profile ? (
         <CheckList
           idPrefix={`${idPrefix}-scope`}
           items={schema.scopes.map((s) => ({ key: s.key, label: itemLabel(s) }))}
-          selected={scopes}
-          onToggle={(k) => setScopes(toggle(scopes, k))}
+          selected={value.scopes}
+          onToggle={(k) => onChange({ ...value, scopes: toggle(value.scopes, k) })}
         />
       ) : null}
+    </div>
+  );
+}
+
+/** Formulário de um acesso num app com dimensões (ex.: empresa + área, departamentos). */
+function GrantForm({
+  idPrefix,
+  tenantId,
+  schema,
+  initial,
+  onCancel,
+  onSave,
+}: {
+  idPrefix: string;
+  tenantId: Id<"tenants">;
+  schema: Schema;
+  initial?: GrantLike;
+  onCancel: () => void;
+  onSave: (input: GrantInput, exclusive: boolean) => void;
+}) {
+  const [value, setValue] = useState<GrantValue>(() => ({
+    profile: initial?.profile ?? "",
+    scopes: initial?.scopes ?? [],
+    modifiers: initial?.modifiers ?? [],
+    dimensions: initial?.dimensions ?? [],
+  }));
+  const profile = schema.profiles.find((p) => p.key === value.profile);
+
+  return (
+    <div className="grid gap-3 rounded-md border border-white/10 bg-black/20 p-3">
+      <GrantEditor
+        idPrefix={idPrefix}
+        tenantId={tenantId}
+        schema={schema}
+        value={value}
+        onChange={setValue}
+      />
 
       {profile && isExclusive(profile) ? (
         <p className="text-xs text-amber-300">
@@ -405,20 +467,18 @@ function GrantForm({
         </Button>
         <Button
           type="button"
-          disabled={!ready}
+          disabled={!isGrantReady(schema, value)}
           onClick={() =>
             profile &&
             onSave(
               {
-                profile: profileKey,
-                scopes,
-                modifiers,
-                dimensions: profile.dimensions.flatMap((dk) =>
-                  (dims[dk] ?? []).map((entityId) => ({
-                    dimension: dk,
-                    entityId: entityId as Id<"entities">,
-                  })),
-                ),
+                profile: value.profile,
+                scopes: value.scopes,
+                modifiers: value.modifiers,
+                dimensions: value.dimensions.map((d) => ({
+                  dimension: d.dimension,
+                  entityId: d.entityId as Id<"entities">,
+                })),
               },
               isExclusive(profile),
             )
