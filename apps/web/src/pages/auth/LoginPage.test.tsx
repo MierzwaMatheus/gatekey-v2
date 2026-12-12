@@ -98,7 +98,7 @@ describe("LoginPage", () => {
     fireEvent.change(screen.getByLabelText(/e-mail/i), {
       target: { value: "admin@mmlo.app" },
     });
-    fireEvent.change(screen.getByLabelText(/senha/i), {
+    fireEvent.change(screen.getByLabelText(/^senha$/i), {
       target: { value: "segredo-123" },
     });
     fireEvent.click(screen.getByRole("button", { name: /^entrar$/i }));

@@ -2,7 +2,7 @@ import { useSignInWithEmailPassword } from "@convex-dev/auth/methods/email-passw
 import { useAuthActions } from "@convex-dev/auth/react";
 import { AuthShell, Button, Input, Label } from "@gatekey/ui";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { KeyRound } from "lucide-react";
+import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { formatAuthError } from "../../lib/authErrors";
@@ -50,6 +50,7 @@ export function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [passkeyPending, setPasskeyPending] = useState(false);
   const [oidcError, setOidcError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +68,16 @@ export function LoginPage() {
       : "";
 
   const effectiveTenant = authRequest?.branding ?? tenantBranding?.branding;
+  const loginPage = authRequest?.loginPage;
+  const showPasskey = loginPage?.showPasskey ?? true;
+  const showResetPassword = loginPage?.showResetPassword ?? true;
+  const showSignupLink = loginPage?.showSignupLink ?? authRequest?.signupMode !== "invite";
+  const pageTitle = loginPage?.title?.trim() || "Entrar";
+  const pageSubtitle =
+    loginPage?.subtitle?.trim() ||
+    (authRequest
+      ? `Acesse sua conta para continuar em ${authRequest.clientName}.`
+      : "Acesse sua conta GateKey.");
 
   useEffect(() => {
     if (urlAuthRequestId) {
@@ -220,7 +231,7 @@ export function LoginPage() {
     (isAuthenticated && (session === undefined || (authRequestId && authRequest === undefined)))
   ) {
     return (
-      <AuthShell tenant={effectiveTenant} title="Entrar">
+      <AuthShell tenant={effectiveTenant} loginPage={loginPage} title={pageTitle}>
         <p className="text-sm text-gk-muted">Carregando sessão...</p>
       </AuthShell>
     );
@@ -235,7 +246,7 @@ export function LoginPage() {
     !oidcError
   ) {
     return (
-      <AuthShell tenant={effectiveTenant} title="Redirecionando">
+      <AuthShell tenant={effectiveTenant} loginPage={loginPage} title="Redirecionando">
         <p className="text-sm text-gk-muted">
           Concluindo autenticação para{" "}
           <strong className="text-gk-fg-strong">{authRequest?.clientName}</strong>...
@@ -249,12 +260,9 @@ export function LoginPage() {
   return (
     <AuthShell
       tenant={effectiveTenant}
-      title="Entrar"
-      subtitle={
-        authRequest
-          ? `Acesse sua conta para continuar em ${authRequest.clientName}.`
-          : "Acesse sua conta GateKey."
-      }
+      loginPage={loginPage}
+      title={pageTitle}
+      subtitle={pageSubtitle}
     >
       <div className="grid gap-5">
         {loggedOut ? (
@@ -275,7 +283,7 @@ export function LoginPage() {
           </p>
         ) : null}
 
-        <form onSubmit={handleSubmit} className="grid gap-4">
+        <form data-gk-auth="form" onSubmit={handleSubmit} className="grid gap-4">
           <div className="grid gap-1.5">
             <Label htmlFor="login-email">E-mail</Label>
             <Input
@@ -293,22 +301,37 @@ export function LoginPage() {
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="login-password">Senha</Label>
-              <Link
-                to={`/reset-password${preserveSearch}`}
-                className="text-xs text-gk-muted underline-offset-4 transition-colors hover:text-gk-fg-strong hover:underline"
-              >
-                Esqueci a senha
-              </Link>
+              {showResetPassword ? (
+                <Link
+                  to={`/reset-password${preserveSearch}`}
+                  className="text-xs text-gk-muted underline-offset-4 transition-colors hover:text-gk-fg-strong hover:underline"
+                >
+                  Esqueci a senha
+                </Link>
+              ) : null}
             </div>
-            <Input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={busy}
-            />
+            <div className="relative">
+              <Input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={busy}
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                aria-pressed={showPassword}
+                disabled={busy}
+                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-gk-muted transition-colors hover:text-gk-fg-strong disabled:opacity-50"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           {error ? (
@@ -325,34 +348,52 @@ export function LoginPage() {
           </Button>
         </form>
 
-        <div className="relative flex items-center justify-center">
-          <span className="h-px w-full bg-white/10" />
-          <span className="bg-gk-surface px-3 font-mono text-[11px] uppercase tracking-wider text-gk-muted">
-            ou
-          </span>
-          <span className="h-px w-full bg-white/10" />
-        </div>
+        {showPasskey ? (
+          <>
+            <div className="relative flex items-center justify-center">
+              <span className="h-px w-full bg-white/10" />
+              <span className="bg-gk-surface px-3 font-mono text-[11px] uppercase tracking-wider text-gk-muted">
+                ou
+              </span>
+              <span className="h-px w-full bg-white/10" />
+            </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy}
-          onClick={() => void handlePasskeySignIn()}
-          className="w-full gap-2"
-        >
-          <KeyRound className="h-4 w-4" />
-          {passkeyPending ? "Aguardando passkey..." : "Entrar com passkey"}
-        </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void handlePasskeySignIn()}
+              className="w-full gap-2"
+            >
+              <KeyRound className="h-4 w-4" />
+              {passkeyPending ? "Aguardando passkey..." : "Entrar com passkey"}
+            </Button>
+          </>
+        ) : null}
 
-        <p className="text-center text-xs text-gk-muted">
-          Ainda não tem conta?{" "}
-          <Link
-            to={`/cadastro${preserveSearch}`}
-            className="font-medium text-gk-fg-strong underline-offset-4 hover:underline"
+        {loginPage?.noticeTitle || loginPage?.noticeBody ? (
+          <div
+            data-gk-auth="notice"
+            className="rounded-md border border-[var(--gk-line)] bg-[var(--gk-subtle)] px-3 py-2.5 text-xs text-[var(--gk-muted)]"
           >
-            Criar conta
-          </Link>
-        </p>
+            {loginPage.noticeTitle ? (
+              <strong className="text-[var(--gk-fg-strong)]">{loginPage.noticeTitle} </strong>
+            ) : null}
+            {loginPage.noticeBody}
+          </div>
+        ) : null}
+
+        {showSignupLink ? (
+          <p className="text-center text-xs text-gk-muted">
+            Ainda não tem conta?{" "}
+            <Link
+              to={`/cadastro${preserveSearch}`}
+              className="font-medium text-gk-fg-strong underline-offset-4 hover:underline"
+            >
+              Criar conta
+            </Link>
+          </p>
+        ) : null}
       </div>
     </AuthShell>
   );

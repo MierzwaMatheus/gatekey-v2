@@ -42,7 +42,11 @@ export function ConsentPage() {
 
   if (isLoading || (isAuthenticated && session === undefined) || authRequest === undefined) {
     return (
-      <AuthShell tenant={effectiveTenant} title="Autorizar acesso">
+      <AuthShell
+        tenant={effectiveTenant}
+        loginPage={authRequest?.loginPage}
+        title="Autorizar acesso"
+      >
         <p className="text-sm text-gk-muted">Carregando solicitação...</p>
       </AuthShell>
     );
@@ -137,6 +141,7 @@ export function ConsentPage() {
   return (
     <AuthShell
       tenant={effectiveTenant}
+      loginPage={authRequest.loginPage}
       title="Autorizar aplicativo"
       subtitle="Revise as permissões solicitadas antes de continuar."
     >

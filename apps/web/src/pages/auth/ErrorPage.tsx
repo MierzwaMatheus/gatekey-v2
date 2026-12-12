@@ -63,7 +63,11 @@ export function ErrorPage() {
   }
 
   return (
-    <AuthShell tenant={denied?.branding ?? tenantInfo?.branding} title="Não foi possível continuar">
+    <AuthShell
+      tenant={denied?.branding ?? tenantInfo?.branding}
+      loginPage={denied?.loginPage}
+      title="Não foi possível continuar"
+    >
       <div className="grid gap-5">
         <div className="flex items-start gap-3 rounded-lg border border-red-500/35 bg-red-500/10 p-4 text-sm">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-300" />
