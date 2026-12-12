@@ -16,6 +16,7 @@ import {
   branding,
   clientSessionConfig,
   clientType,
+  loginPageConfig,
   mapper,
   mfaPolicy,
   sessionConfigPatch,
@@ -242,6 +243,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         session: v.optional(clientSessionConfig),
         mappers: v.optional(v.array(mapper)),
         branding: v.optional(branding),
+        /** Personalização completa da página de login (estruturada e/ou CSS/HTML livre). */
+        loginPage: v.optional(loginPageConfig),
         /** Escopos da Management API que o app pode pedir (só client confidential). */
         managementScopes: v.optional(v.array(v.string())),
       },
@@ -271,7 +274,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 
     clients_update: tool({
       description:
-        "Atualiza configurações de um client (nome, ID público, redirectUris, signupMode, defaultProfile, sessão, mappers, branding, backchannelLogoutUri, backchannelOnGrantChange, managementScopes ou disabled).",
+        "Atualiza configurações de um client (nome, ID público, redirectUris, signupMode, defaultProfile, sessão, mappers, branding, loginPage, backchannelLogoutUri, backchannelOnGrantChange, managementScopes ou disabled).",
       args: {
         clientId: v.id("clients"),
         name: v.optional(v.string()),
@@ -291,6 +294,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         session: v.optional(clientSessionConfig),
         mappers: v.optional(v.array(mapper)),
         branding: v.optional(branding),
+        /** Personalização completa da página de login; null remove. */
+        loginPage: v.optional(v.union(loginPageConfig, v.null())),
         disabled: v.optional(v.boolean()),
         /** Troca os escopos da Management API que o app pode pedir. */
         managementScopes: v.optional(v.array(v.string())),
