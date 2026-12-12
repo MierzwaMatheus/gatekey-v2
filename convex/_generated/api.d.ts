@@ -18,6 +18,7 @@ import type * as admin_accessSchema from "../admin/accessSchema.js";
 import type * as admin_announcements from "../admin/announcements.js";
 import type * as admin_audit from "../admin/audit.js";
 import type * as admin_auth from "../admin/auth.js";
+import type * as admin_bulkAccess from "../admin/bulkAccess.js";
 import type * as admin_clients from "../admin/clients.js";
 import type * as admin_delegated from "../admin/delegated.js";
 import type * as admin_entities from "../admin/entities.js";
@@ -149,6 +150,7 @@ declare const fullApi: ApiFromModules<{
   "admin/announcements": typeof admin_announcements;
   "admin/audit": typeof admin_audit;
   "admin/auth": typeof admin_auth;
+  "admin/bulkAccess": typeof admin_bulkAccess;
   "admin/clients": typeof admin_clients;
   "admin/delegated": typeof admin_delegated;
   "admin/entities": typeof admin_entities;
