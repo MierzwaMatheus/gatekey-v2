@@ -19,7 +19,11 @@ describe("ClientLoginPageFields", () => {
     expect(buildLoginPagePayload(empty, true)).toBeNull();
 
     const loaded = toLoginPageDraft(
-      { displayName: "Ramirez Oficina", logoUrl: "https://ramirez.test/logo.svg", primaryColor: "#550910" },
+      {
+        displayName: "Ramirez Oficina",
+        logoUrl: "https://ramirez.test/logo.svg",
+        primaryColor: "#550910",
+      },
       {
         layout: "split",
         theme: "light",

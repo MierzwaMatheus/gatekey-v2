@@ -6,12 +6,7 @@ const MAX_NOTICE_BODY_LEN = 1_000;
 const MAX_COLOR_LEN = 64;
 const MAX_CUSTOM_LEN = 20_000;
 
-const URL_FIELDS = [
-  "logoDarkUrl",
-  "panelLogoUrl",
-  "compactLogoUrl",
-  "compactLogoDarkUrl",
-] as const;
+const URL_FIELDS = ["logoDarkUrl", "panelLogoUrl", "compactLogoUrl", "compactLogoDarkUrl"] as const;
 
 const COLOR_FIELDS = [
   "pageBg",

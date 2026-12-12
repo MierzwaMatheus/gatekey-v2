@@ -77,7 +77,8 @@ describe("AuthShell", () => {
         title="Entrar"
         loginPage={{
           layout: "split",
-          customPanelHtml: '<div class="meu-painel"><h3>Bem-vindo</h3><script>alert(1)</script></div>',
+          customPanelHtml:
+            '<div class="meu-painel"><h3>Bem-vindo</h3><script>alert(1)</script></div>',
         }}
       >
         <p>formulário</p>

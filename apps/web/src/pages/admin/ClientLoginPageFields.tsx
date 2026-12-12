@@ -236,9 +236,7 @@ export function ClientLoginPageFields({
               <select
                 id="client-login-layout"
                 value={value.layout}
-                onChange={(e) =>
-                  set("layout", e.target.value as ClientLoginPageDraft["layout"])
-                }
+                onChange={(e) => set("layout", e.target.value as ClientLoginPageDraft["layout"])}
                 className="h-10 rounded-md border border-white/15 bg-gk-surface px-3 text-sm text-gk-fg-strong"
               >
                 <option value="">Padrão (centralizado)</option>

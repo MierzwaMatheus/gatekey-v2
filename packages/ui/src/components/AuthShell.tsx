@@ -60,21 +60,23 @@ export function AuthShell({
   const showGateKeyBadge = loginPage?.showGateKeyBadge ?? true;
   const showMmloFooter = loginPage?.showMmloFooter ?? true;
 
-  const safeCss = useMemo(
-    () => (loginPage?.customCss ? sanitizeCustomCss(loginPage.customCss) : ""),
-    [loginPage?.customCss],
-  );
+  const customCss = loginPage?.customCss;
+  const customPanelHtml = loginPage?.customPanelHtml;
+  const customHeaderHtml = loginPage?.customHeaderHtml;
+  const customFooterHtml = loginPage?.customFooterHtml;
+
+  const safeCss = useMemo(() => (customCss ? sanitizeCustomCss(customCss) : ""), [customCss]);
   const safePanelHtml = useMemo(
-    () => (loginPage?.customPanelHtml ? sanitizeCustomHtml(loginPage.customPanelHtml) : ""),
-    [loginPage?.customPanelHtml],
+    () => (customPanelHtml ? sanitizeCustomHtml(customPanelHtml) : ""),
+    [customPanelHtml],
   );
   const safeHeaderHtml = useMemo(
-    () => (loginPage?.customHeaderHtml ? sanitizeCustomHtml(loginPage.customHeaderHtml) : ""),
-    [loginPage?.customHeaderHtml],
+    () => (customHeaderHtml ? sanitizeCustomHtml(customHeaderHtml) : ""),
+    [customHeaderHtml],
   );
   const safeFooterHtml = useMemo(
-    () => (loginPage?.customFooterHtml ? sanitizeCustomHtml(loginPage.customFooterHtml) : ""),
-    [loginPage?.customFooterHtml],
+    () => (customFooterHtml ? sanitizeCustomHtml(customFooterHtml) : ""),
+    [customFooterHtml],
   );
 
   const rootStyle: CSSProperties = {
@@ -181,7 +183,9 @@ export function AuthShell({
                     showBadge={false}
                   />
                 )}
-                {subtitle ? <p className="mt-3 text-sm text-[var(--gk-muted)]">{subtitle}</p> : null}
+                {subtitle ? (
+                  <p className="mt-3 text-sm text-[var(--gk-muted)]">{subtitle}</p>
+                ) : null}
               </div>
             )}
 
@@ -227,7 +231,11 @@ export function AuthShell({
               >
                 {showGateKeyBadge && isCustomBrand ? (
                   <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--gk-line)] bg-[var(--gk-surface)] px-2.5 py-0.5 text-[11px] font-mono text-[var(--gk-muted)]">
-                    <GateKeyLogo src={gateKeyLogoSrc} variant="symbol-small" className="h-3.5 w-3.5" />
+                    <GateKeyLogo
+                      src={gateKeyLogoSrc}
+                      variant="symbol-small"
+                      className="h-3.5 w-3.5"
+                    />
                     <span>protegido por GateKey</span>
                   </div>
                 ) : null}
