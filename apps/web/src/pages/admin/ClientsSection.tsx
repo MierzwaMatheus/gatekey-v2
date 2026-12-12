@@ -17,6 +17,14 @@ import { useState, type FormEvent } from "react";
 import { api } from "../../lib/convexApi";
 import { useAdminContext } from "./AdminContext";
 import { useTenantClients } from "./ClientSelector";
+import {
+  ClientLoginPageFields,
+  buildBrandingPayload,
+  buildLoginPagePayload,
+  emptyLoginPageDraft,
+  toLoginPageDraft,
+  type ClientLoginPageDraft,
+} from "./ClientLoginPageFields";
 import { formatError, splitLinesOrCommas } from "./adminUtils";
 
 type ClientType = "public" | "confidential";
@@ -72,6 +80,7 @@ export function ClientsSection() {
   const [accessTtl, setAccessTtl] = useState("");
   const [refreshIdle, setRefreshIdle] = useState("");
   const [refreshMax, setRefreshMax] = useState("");
+  const [loginPageDraft, setLoginPageDraft] = useState<ClientLoginPageDraft>(emptyLoginPageDraft);
 
   // Edit form state
   const [editDisabled, setEditDisabled] = useState(false);
@@ -92,6 +101,7 @@ export function ClientsSection() {
     setAccessTtl("");
     setRefreshIdle("");
     setRefreshMax("");
+    setLoginPageDraft(emptyLoginPageDraft());
     setError(null);
   }
 
@@ -128,6 +138,8 @@ export function ClientsSection() {
           signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : undefined,
         userPrefsMode,
         session: buildSessionPatch(),
+        branding: buildBrandingPayload(loginPageDraft),
+        loginPage: buildLoginPagePayload(loginPageDraft, false) ?? undefined,
       });
       setCreateOpen(false);
       resetForm();
@@ -158,6 +170,7 @@ export function ClientsSection() {
     setAccessTtl(client.session?.accessTokenTtlSec?.toString() ?? "");
     setRefreshIdle(client.session?.refreshIdleSec?.toString() ?? "");
     setRefreshMax(client.session?.refreshMaxSec?.toString() ?? "");
+    setLoginPageDraft(toLoginPageDraft(client.branding, client.loginPage));
     setEditDisabled(client.disabled);
     setError(null);
   }
@@ -182,6 +195,8 @@ export function ClientsSection() {
           signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : null,
         userPrefsMode,
         session: buildSessionPatch(),
+        branding: buildBrandingPayload(loginPageDraft),
+        loginPage: buildLoginPagePayload(loginPageDraft, true),
         disabled: editDisabled,
       });
       setEditing(null);
@@ -561,6 +576,8 @@ export function ClientsSection() {
                 />
               </div>
             </div>
+
+            <ClientLoginPageFields value={loginPageDraft} onChange={setLoginPageDraft} />
 
             {editing ? (
               <label className="flex items-center gap-2 text-sm text-gk-fg">
