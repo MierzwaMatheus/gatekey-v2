@@ -16,7 +16,7 @@ import {
 } from "./_generated/server";
 import { recordAudit, withAuditOrigin } from "./audit";
 import { requireVerifiedUser } from "./admin/auth";
-import { setUserClientGrants, validateGrantSet } from "./grants";
+import { setUserClientGrants, validateGrantSet, type GrantInput } from "./grants";
 import { normalizeEmail } from "./lib/emails";
 import { fail } from "./lib/errors";
 import { grantInput } from "./lib/grantInput";
@@ -177,6 +177,64 @@ export const send = internalAction({
 });
 
 /** Define os acessos do convidado num app (lista vazia = nenhum acesso nesse app). */
+/**
+ * Grava os acessos guardados de um convidado num app (substitui os que havia).
+ * Lista vazia apaga. Caminho único para o painel de convidados e o acesso em lote.
+ */
+export async function setInvitePendingGrants(
+  ctx: MutationCtx,
+  {
+    actor,
+    auditOrigin,
+    inviteId,
+    clientId,
+    grants,
+    batchId,
+  }: {
+    actor: Actor;
+    auditOrigin?: string;
+    inviteId: Id<"tenantInvites">;
+    clientId: Id<"clients">;
+    grants: GrantInput[];
+    batchId?: string;
+  },
+) {
+  const invite = await ctx.db.get("tenantInvites", inviteId);
+  if (!invite || !isOpen(invite))
+    fail("INVITE_NOT_PENDING", "Convite já usado, revogado ou vencido.");
+  const client = await ctx.db.get("clients", clientId);
+  if (!client || client.tenantId !== invite.tenantId)
+    fail("NOT_FOUND", "App não existe neste tenant.");
+  const normalized = await validateGrantSet(ctx, client, grants);
+  const row = await ctx.db
+    .query("pendingAppAccess")
+    .withIndex("by_invite_client", (q) => q.eq("inviteId", inviteId).eq("clientId", clientId))
+    .unique();
+  if (normalized.length === 0) {
+    if (row) await ctx.db.delete("pendingAppAccess", row._id);
+  } else if (row) {
+    await ctx.db.patch("pendingAppAccess", row._id, { grants: normalized });
+  } else {
+    await ctx.db.insert("pendingAppAccess", {
+      tenantId: invite.tenantId,
+      inviteId,
+      clientId,
+      grants: normalized,
+    });
+  }
+  await recordAudit(ctx, {
+    actor,
+    action: "tenant_invite.access_set",
+    target: { type: "tenantInvite", id: inviteId },
+    tenantId: invite.tenantId,
+    clientId,
+    details: withAuditOrigin(
+      { email: invite.email, grants: normalized, ...(batchId ? { source: "bulk", batchId } : {}) },
+      auditOrigin,
+    ),
+  });
+}
+
 export const setPendingAccess = internalMutation({
   args: {
     actor,
@@ -185,38 +243,8 @@ export const setPendingAccess = internalMutation({
     clientId: v.id("clients"),
     grants: v.array(v.object(grantInput)),
   },
-  handler: async (ctx, { actor, auditOrigin, inviteId, clientId, grants }) => {
-    const invite = await ctx.db.get("tenantInvites", inviteId);
-    if (!invite || !isOpen(invite))
-      fail("INVITE_NOT_PENDING", "Convite já usado, revogado ou vencido.");
-    const client = await ctx.db.get("clients", clientId);
-    if (!client || client.tenantId !== invite.tenantId)
-      fail("NOT_FOUND", "App não existe neste tenant.");
-    const normalized = await validateGrantSet(ctx, client, grants);
-    const row = await ctx.db
-      .query("pendingAppAccess")
-      .withIndex("by_invite_client", (q) => q.eq("inviteId", inviteId).eq("clientId", clientId))
-      .unique();
-    if (normalized.length === 0) {
-      if (row) await ctx.db.delete("pendingAppAccess", row._id);
-    } else if (row) {
-      await ctx.db.patch("pendingAppAccess", row._id, { grants: normalized });
-    } else {
-      await ctx.db.insert("pendingAppAccess", {
-        tenantId: invite.tenantId,
-        inviteId,
-        clientId,
-        grants: normalized,
-      });
-    }
-    await recordAudit(ctx, {
-      actor,
-      action: "tenant_invite.access_set",
-      target: { type: "tenantInvite", id: inviteId },
-      tenantId: invite.tenantId,
-      clientId,
-      details: withAuditOrigin({ email: invite.email, grants: normalized }, auditOrigin),
-    });
+  handler: async (ctx, args) => {
+    await setInvitePendingGrants(ctx, args);
   },
 });
 
