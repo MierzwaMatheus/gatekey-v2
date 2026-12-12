@@ -167,7 +167,9 @@ export const accessTables = {
         dimensions: v.array(dimensionValue),
       }),
     ),
-  }).index("by_invite_client", ["inviteId", "clientId"]),
+  })
+    .index("by_invite_client", ["inviteId", "clientId"])
+    .index("by_client", ["clientId"]),
 
   /**
    * Convites (#6). Ao aceitar: se a conta já existe, só vira grant; se não, a conta
