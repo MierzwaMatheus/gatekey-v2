@@ -375,4 +375,68 @@ describe("LoginPage", () => {
     expect(await screen.findByLabelText(/e-mail/i)).toBeInTheDocument();
     expect(mockCompleteAuthorization).not.toHaveBeenCalled();
   });
+
+  it("aplica loginPage do client (título, subtítulo, aviso, oculta passkey/cadastro/reset e alterna senha)", async () => {
+    authState = { isAuthenticated: false, isLoading: false };
+    queryResolver = (name) => {
+      if (name === "oidc/authorize:getAuthRequest") {
+        return {
+          requestId: "req-ramirez",
+          tenantSlug: "ramirez",
+          tenantName: "Ramirez Oficina",
+          clientId: "ramirez-oficina",
+          clientName: "Ramirez Oficina",
+          branding: { name: "Ramirez Oficina", color: "#550910", isCustomBrand: true },
+          signupMode: "invite",
+          loginPage: {
+            layout: "split",
+            theme: "light",
+            panelBg: "#550910",
+            panelFg: "#f9f1dd",
+            panelAccent: "#d2a350",
+            title: "Entrar na Oficina",
+            subtitle: "Gestão de ordens de serviço",
+            tagline: "Mecânica, revisão e restauração para carros importados e clássicos.",
+            noticeTitle: "Primeiro acesso?",
+            noticeBody: "Use a senha temporária fornecida pelo administrador.",
+            showPasskey: false,
+            showResetPassword: false,
+            showGateKeyBadge: false,
+            showMmloFooter: false,
+          },
+          scopes: ["openid"],
+          isAuthenticated: false,
+          mfaPending: false,
+          consentGranted: false,
+        };
+      }
+      return undefined;
+    };
+
+    render(
+      <MemoryRouter initialEntries={["/login?auth_request=req-ramirez&tenant=ramirez"]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Entrar na Oficina")).toBeInTheDocument();
+    expect(screen.getAllByText("Gestão de ordens de serviço").length).toBeGreaterThan(0);
+    expect(
+      screen.getByText("Mecânica, revisão e restauração para carros importados e clássicos."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Primeiro acesso?")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Use a senha temporária fornecida pelo administrador/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /passkey/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /criar conta/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /esqueci a senha/i })).not.toBeInTheDocument();
+
+    const passwordInput = screen.getByLabelText(/^senha$/i);
+    expect(passwordInput).toHaveAttribute("type", "password");
+    fireEvent.click(screen.getByRole("button", { name: /mostrar senha/i }));
+    expect(passwordInput).toHaveAttribute("type", "text");
+  });
 });
