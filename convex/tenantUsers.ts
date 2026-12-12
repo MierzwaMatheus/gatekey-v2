@@ -25,7 +25,7 @@ export type TenantUserRow = {
 };
 
 /** Nome escolhido em Minha conta; sem ele, o do cadastro. */
-async function displayName(ctx: QueryCtx, userId: Id<"users">): Promise<string | null> {
+export async function displayName(ctx: QueryCtx, userId: Id<"users">): Promise<string | null> {
   const prefs = await getEffectivePrefs(ctx, userId, null);
   if (prefs.name?.trim()) return prefs.name.trim();
   const profile = await ctx.db

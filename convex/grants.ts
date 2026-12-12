@@ -22,7 +22,7 @@ import { revokeUserClientRefreshTokens } from "./oidc/store";
 const readVersion = readGrantVersion;
 export { bumpGrantVersion };
 
-async function listGrants(ctx: QueryCtx, userId: Id<"users">, clientId: Id<"clients">) {
+export async function listGrants(ctx: QueryCtx, userId: Id<"users">, clientId: Id<"clients">) {
   return await ctx.db
     .query("grants")
     .withIndex("by_user_client", (q) => q.eq("userId", userId).eq("clientId", clientId))
@@ -288,7 +288,7 @@ async function assertProfilesStillHeld(
   }
 }
 
-const grantKey = (g: NormalizedGrant) =>
+export const grantKey = (g: NormalizedGrant) =>
   JSON.stringify([
     g.profile,
     [...g.dimensions].map((d) => `${d.dimension}=${d.entityId}`).sort(),
