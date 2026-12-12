@@ -34,6 +34,7 @@ import type * as auth from "../auth.js";
 import type * as authPasskey from "../authPasskey.js";
 import type * as authSession from "../authSession.js";
 import type * as backchannel from "../backchannel.js";
+import type * as bulkAccess from "../bulkAccess.js";
 import type * as clientAccess from "../clientAccess.js";
 import type * as clients from "../clients.js";
 import type * as crons from "../crons.js";
@@ -164,6 +165,7 @@ declare const fullApi: ApiFromModules<{
   authPasskey: typeof authPasskey;
   authSession: typeof authSession;
   backchannel: typeof backchannel;
+  bulkAccess: typeof bulkAccess;
   clientAccess: typeof clientAccess;
   clients: typeof clients;
   crons: typeof crons;
