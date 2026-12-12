@@ -114,7 +114,11 @@ describe("Painel /admin — seções", () => {
       secret: "super-secret-value-once",
     });
 
-    render(<ClientsSection />);
+    render(
+      <MemoryRouter>
+        <ClientsSection />
+      </MemoryRouter>,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /novo client/i }));
     fireEvent.change(screen.getByLabelText(/^nome$/i), { target: { value: "MY·SHORT" } });
@@ -136,7 +140,11 @@ describe("Painel /admin — seções", () => {
     queryResolver = (name) => (name === "admin/clients:listByTenant" ? [] : undefined);
     mockActionFn.mockResolvedValue({ id: CLIENT_ID, clientId: "gk_abc123", secret: null });
 
-    render(<ClientsSection />);
+    render(
+      <MemoryRouter>
+        <ClientsSection />
+      </MemoryRouter>,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /novo client/i }));
     fireEvent.change(screen.getByLabelText(/^nome$/i), { target: { value: "Tucano" } });
@@ -155,6 +163,34 @@ describe("Painel /admin — seções", () => {
         }),
       );
     });
+  });
+
+  it("ClientsSection leva cada app para a tela de acesso em lote", () => {
+    queryResolver = (name) =>
+      name === "admin/clients:listByTenant"
+        ? [
+            {
+              _id: CLIENT_ID,
+              name: "Vendas",
+              clientId: "vendas",
+              type: "public",
+              disabled: false,
+              signupMode: "invite",
+              userPrefsMode: "off",
+              redirectUris: [],
+              hasServerSecret: false,
+            },
+          ]
+        : undefined;
+    render(
+      <MemoryRouter>
+        <ClientsSection />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: /liberar acesso em lote/i })).toHaveAttribute(
+      "href",
+      `/admin/clients/${CLIENT_ID}/acessos`,
+    );
   });
 
   it("AccessSchemaSection adiciona perfil e salva schema", async () => {
