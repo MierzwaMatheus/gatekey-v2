@@ -361,3 +361,78 @@ describe("clients: origens web (CORS) na edição", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("clients: página de login personalizada (loginPage)", () => {
+  test("create e update salvam loginPage estruturado e livre, e null limpa", async () => {
+    const { t, tenantId } = await setup();
+    const id = await t.mutation(internal.clients.create, {
+      actor: system,
+      tenantId,
+      ...spa,
+      publicId: "ramirez-oficina",
+      loginPage: {
+        layout: "split",
+        theme: "light",
+        panelBg: "#550910",
+        panelFg: "#f9f1dd",
+        panelAccent: "#d2a350",
+        panelLogoUrl: "https://ramirez.test/placa-marfim.svg",
+        title: "Entrar",
+        subtitle: "Gestão de ordens de serviço",
+        tagline: "Mecânica, revisão e restauração para carros importados e clássicos.",
+        noticeTitle: "Primeiro acesso?",
+        noticeBody: "Use a senha temporária fornecida pelo administrador.",
+        showPasskey: false,
+        showResetPassword: true,
+        showSignupLink: false,
+        showGateKeyBadge: false,
+        showMmloFooter: false,
+        customCss: "[data-gk-auth='panel'] { letter-spacing: 0.02em; }",
+        customFooterHtml: "<p>Oficina Ramirez</p>",
+      },
+    });
+    const created = await t.query(internal.clients.getById, { clientId: id });
+    expect(created?.loginPage?.layout).toBe("split");
+    expect(created?.loginPage?.panelBg).toBe("#550910");
+    expect(created?.loginPage?.customCss).toContain("letter-spacing");
+    expect(created?.loginPage?.showGateKeyBadge).toBe(false);
+
+    await t.mutation(internal.clients.update, {
+      actor: system,
+      clientId: id,
+      loginPage: null,
+    });
+    const cleared = await t.query(internal.clients.getById, { clientId: id });
+    expect(cleared?.loginPage).toBeUndefined();
+  });
+
+  test("recusa URL insegura, cor inválida e customCss acima do limite", async () => {
+    const { t, tenantId } = await setup();
+    await expect(
+      t.mutation(internal.clients.create, {
+        actor: system,
+        tenantId,
+        ...spa,
+        loginPage: { panelLogoUrl: "javascript:alert(1)" },
+      }),
+    ).rejects.toThrow(/INVALID_LOGIN_PAGE/);
+
+    await expect(
+      t.mutation(internal.clients.create, {
+        actor: system,
+        tenantId,
+        ...spa,
+        loginPage: { panelBg: "#550910; background: url(evil)" },
+      }),
+    ).rejects.toThrow(/INVALID_LOGIN_PAGE/);
+
+    await expect(
+      t.mutation(internal.clients.create, {
+        actor: system,
+        tenantId,
+        ...spa,
+        loginPage: { customCss: "a".repeat(20_001) },
+      }),
+    ).rejects.toThrow(/INVALID_LOGIN_PAGE/);
+  });
+});

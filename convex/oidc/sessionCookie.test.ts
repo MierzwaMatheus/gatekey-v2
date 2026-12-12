@@ -368,4 +368,40 @@ describe("OIDC POST /t/<slug>/session & branding", () => {
       },
     });
   });
+
+  test("getAuthRequest retorna loginPage e signupMode do client", async () => {
+    const harness = createOidcTest();
+    const { clientDocId, clientId } = await createTenantAndClient(harness, {
+      slug: "ramirez",
+      name: "Ramirez Oficina",
+      redirectUris: ["https://ramirez.mmlo.app/callback"],
+    });
+    await harness.root.mutation(internal.clients.update, {
+      actor: SYSTEM_ACTOR,
+      clientId: clientDocId,
+      loginPage: {
+        layout: "split",
+        theme: "light",
+        panelBg: "#550910",
+        showGateKeyBadge: false,
+      },
+    });
+
+    const challenge = await computeS256Challenge(VERIFIER);
+    const authRes = await harness.root.fetch(
+      `/t/ramirez/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
+        "https://ramirez.mmlo.app/callback",
+      )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid`,
+    );
+    const requestId = new URL(authRes.headers.get("location")!).searchParams.get("auth_request")!;
+
+    const req = await harness.root.query(api.oidc.authorize.getAuthRequest, { requestId });
+    expect(req?.signupMode).toBe("invite");
+    expect(req?.loginPage).toEqual({
+      layout: "split",
+      theme: "light",
+      panelBg: "#550910",
+      showGateKeyBadge: false,
+    });
+  });
 });
