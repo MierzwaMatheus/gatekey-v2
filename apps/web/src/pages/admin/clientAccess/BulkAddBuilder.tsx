@@ -185,6 +185,7 @@ export function BulkAddBuilder({
       setDiffs({});
       setModes({});
       setEditing(null);
+      setUnknown([]);
       setConfirming(false);
     } catch (err) {
       const data = err instanceof ConvexError ? (err.data as { line?: number }) : null;
@@ -435,8 +436,10 @@ export function BulkAddBuilder({
             <DialogTitle>Liberar acesso para {selected.length} pessoa(s)?</DialogTitle>
           </DialogHeader>
           <p className="text-sm">
-            {replacing > 0 ? `${replacing} pessoa(s) trocam o acesso atual por este. ` : ""}
-            As demais somam este acesso ao que já têm. Se alguma linha falhar, nada é gravado.
+            {replacing > 0
+              ? `${replacing} pessoa(s) trocam o acesso atual por este; as demais somam ao que já têm.`
+              : "Cada pessoa soma este acesso ao que já tem."}{" "}
+            Se alguma linha falhar, nada é gravado.
           </p>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setConfirming(false)}>
