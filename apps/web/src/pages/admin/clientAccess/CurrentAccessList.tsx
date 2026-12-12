@@ -144,6 +144,13 @@ export function CurrentAccessList({
                     {entityName(d.entityId)}
                   </span>
                 ))}
+                {r.scopes.length > 0 ? (
+                  <span className="text-xs text-gk-muted">
+                    {r.scopes
+                      .map((k) => schema.scopes.find((x) => x.key === k)?.description ?? k)
+                      .join(", ")}
+                  </span>
+                ) : null}
                 {r.modifiers.length > 0 ? (
                   <span className="text-xs text-gk-muted">
                     {r.modifiers.map(modName).join(", ")}
