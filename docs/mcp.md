@@ -48,7 +48,7 @@ claude mcp add --transport http gatekey https://<deployment>.convex.site/mcp \
 - `clients_list` omite `secretHash` (expõe apenas `hasSecret`); o `secret` em claro só é retornado em `clients_create` (para clients `confidential`) e `clients_rotate_secret`.
 - `keys_list` retorna apenas metadados das chaves de assinatura (nunca a chave privada).
 
-## Catálogo de tools (33)
+## Catálogo de tools (61)
 
 ### Tenants
 
@@ -94,6 +94,18 @@ claude mcp add --transport http gatekey https://<deployment>.convex.site/mcp \
 | `grants_list_users` | `admin:read` | Admin do client | Lista usuários com grants no client (paginado via `numItems?`, `cursor?`). |
 | `grants_grant` | `admin:write` | Admin do client | Concede um grant (`profile`, `scopes?`, `modifiers?`, `dimensions?`) a um usuário. |
 | `grants_revoke` | `admin:write` | Admin do tenant | Revoga um grant pelo ID (derruba refresh tokens se for o último). **Exige `confirm: true`.** |
+
+### Acesso em lote
+
+Libera ou revoga o acesso de até 200 pessoas num app de uma vez, igual à tela `/admin/clients/:id/acessos`. Tudo ou nada: se uma linha falha (`BULK_LINE`, com o índice da linha), nada é gravado. A auditoria registra cada grant com `source: "bulk"` e o `batchId` do lote.
+
+| Tool | Escopo | Autorização | Descrição |
+|---|---|---|---|
+| `access_bulk_list` | `admin:read` | Admin do client | Quem tem acesso ao app: uma linha por grant, usuários e convidados. |
+| `access_bulk_preview_add` | `admin:read` | Admin do client | Prévia por linha (`target` userId ou inviteId, `grant`, `mode` add\|replace): `ok`, `duplicate`, `exclusive_conflict`, `suspended` ou `invalid`. |
+| `access_bulk_add` | `admin:write` | Admin do client | Soma o grant de cada linha ao que a pessoa já tem (`replace` fica só com ele). **Exige `confirm: true`.** |
+| `access_bulk_preview_revoke` | `admin:read` | Admin do client | Por pessoa: grants que saem, que ficam e se perde todo o acesso; erros como `LAST_HOLDER`. |
+| `access_bulk_revoke` | `admin:write` | Admin do client | Revoga vários grants (`grantId`, ou `inviteId` + `grantKey`). **Exige `confirm: true`.** |
 
 ### Convites
 
