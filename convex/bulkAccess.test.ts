@@ -1,12 +1,10 @@
 // Acesso em lote por app: soma uma configuração a várias pessoas (usuários e
 // convidados) e revoga vários grants de uma vez. Tudo ou nada.
-import { convexTest } from "convex-test";
 import { describe, expect, test } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import schema from "./schema";
+import { createAuthTest } from "../tests/auth/setup";
 
-const modules = import.meta.glob("./**/*.ts");
 const system = { type: "system" as const };
 
 const accessSchema = {
@@ -20,7 +18,7 @@ const accessSchema = {
 };
 
 async function setup() {
-  const t = convexTest(schema, modules);
+  const t = createAuthTest().root;
   const tenantId = await t.mutation(internal.tenants.create, {
     actor: system,
     slug: "mmlo",
@@ -58,12 +56,14 @@ async function setup() {
     profile: "root",
   });
   const invite = async (email: string) =>
-    await t.mutation(internal.tenantInvites.create, {
-      actor: system,
-      tenantId,
-      email,
-      tokenHash: `hash-${email}`,
-    });
+    (
+      await t.mutation(internal.tenantInvites.create, {
+        actor: system,
+        tenantId,
+        email,
+        tokenHash: `hash-${email}`,
+      })
+    ).inviteId;
   return { t, tenantId, clientId, sul, norte, owner, member, invite };
 }
 
@@ -297,6 +297,7 @@ describe("bulkAccess.applyRevoke", () => {
       ]),
     );
     expect(preview.errors).toEqual([]);
+
     await c.t.mutation(internal.bulkAccess.applyRevoke, {
       actor: system,
       clientId: c.clientId,
