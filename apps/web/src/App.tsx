@@ -7,6 +7,7 @@ import { MyAppsSection } from "./pages/admin/MyAppsSection";
 import { SuperAdminsSection } from "./pages/admin/SuperAdminsSection";
 import { AnnouncementsSection } from "./pages/admin/AnnouncementsSection";
 import { AuditLogSection } from "./pages/admin/AuditLogSection";
+import { ClientAccessPage } from "./pages/admin/clientAccess/ClientAccessPage";
 import { ClientsSection } from "./pages/admin/ClientsSection";
 import { EntitiesSection } from "./pages/admin/EntitiesSection";
 import { InvitesSection } from "./pages/admin/InvitesSection";
@@ -50,6 +51,7 @@ export function App() {
           <Route path="apps" element={<MyAppsSection />} />
           <Route path="tenants" element={<TenantsSection />} />
           <Route path="clients" element={<ClientsSection />} />
+          <Route path="clients/:clientId/acessos" element={<ClientAccessPage />} />
           <Route path="access-schema" element={<AccessSchemaSection />} />
           <Route path="entities" element={<EntitiesSection />} />
           <Route path="users" element={<UsersSection />} />

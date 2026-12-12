@@ -1,5 +1,6 @@
 import {
   Button,
+  buttonVariants,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -12,7 +13,8 @@ import {
   SectionTitle,
 } from "@gatekey/ui";
 import { useAction, useMutation } from "convex/react";
-import { Copy, KeyRound, Pencil, Plus } from "lucide-react";
+import { Copy, KeyRound, Pencil, Plus, Users } from "lucide-react";
+import { Link } from "react-router";
 import { useState, type FormEvent } from "react";
 import { api } from "../../lib/convexApi";
 import { useAdminContext } from "./AdminContext";
@@ -318,6 +320,13 @@ export function ClientsSection() {
                     ) : null}
                   </>
                 )}
+                <Link
+                  to={`/admin/clients/${client._id}/acessos`}
+                  className={buttonVariants({ variant: "ghost", size: "sm" })}
+                >
+                  <Users className="mr-1.5 h-3.5 w-3.5" />
+                  Liberar acesso em lote
+                </Link>
                 <Button variant="outline" size="sm" onClick={() => openEdit(client)}>
                   <Pencil className="mr-1.5 h-3.5 w-3.5" />
                   Editar
