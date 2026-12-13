@@ -116,6 +116,61 @@ describe("validateAccessSchema: permissões", () => {
   });
 });
 
+describe("validateAccessSchema: requires dentro do perfil", () => {
+  test("recusa perfil que aceita uma permissão mas não a que ela exige (cadeia inteira)", () => {
+    for (const permissions of [["gestor", "editor"], ["editor"], ["gestor", "homologacao"]]) {
+      expect(() =>
+        validateAccessSchema({
+          ...base,
+          profiles: [{ key: "acesso", dimensions: [], permissions }],
+        }),
+      ).toThrow(/PROFILE_REQUIRES_NOT_ACCEPTED/);
+    }
+  });
+
+  test("perfil que aceita a cadeia inteira ou todas passa", () => {
+    for (const permissions of [
+      undefined,
+      [],
+      ["homologacao", "editor", "gestor"],
+      ["homologacao"],
+    ]) {
+      expect(() =>
+        validateAccessSchema({
+          ...base,
+          profiles: [{ key: "acesso", dimensions: [], permissions }],
+        }),
+      ).not.toThrow();
+    }
+  });
+
+  test("recusa permissão marcada sem a que ela exige também marcada", () => {
+    expect(() =>
+      validateAccessSchema({
+        ...base,
+        profiles: [
+          { key: "acesso", dimensions: [], defaultPermissions: ["homologacao", "gestor"] },
+        ],
+      }),
+    ).toThrow(/DEFAULT_REQUIRES_UNMET/);
+  });
+
+  test("permissões marcadas com a cadeia completa passam", () => {
+    expect(() =>
+      validateAccessSchema({
+        ...base,
+        profiles: [
+          {
+            key: "acesso",
+            dimensions: [],
+            defaultPermissions: ["homologacao", "editor", "gestor"],
+          },
+        ],
+      }),
+    ).not.toThrow();
+  });
+});
+
 describe("helpers de permissões", () => {
   const perms = base.permissions;
 
