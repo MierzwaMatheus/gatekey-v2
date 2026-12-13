@@ -283,6 +283,11 @@ async function isEntityInUse(ctx: QueryCtx, tenantId: Id<"tenants">, entityId: I
     .withIndex("by_tenant", (q) => q.eq("tenantId", tenantId))
     .collect();
   for (const client of clients) {
+    const schema = await ctx.db
+      .query("accessSchemas")
+      .withIndex("by_client", (q) => q.eq("clientId", client._id))
+      .unique();
+    if (schema?.dimensions.some((d) => d.within?.includes(entityId))) return true;
     for await (const g of ctx.db
       .query("grants")
       .withIndex("by_client_user", (q) => q.eq("clientId", client._id))) {
@@ -315,7 +320,10 @@ export const remove = internalMutation({
       .first();
     if (child) fail("ENTITY_HAS_CHILDREN", "A entidade tem filhas; apague ou mova-as antes.");
     if (await isEntityInUse(ctx, args.tenantId, entity._id)) {
-      fail("ENTITY_IN_USE", "Há grants ou convites pendentes que usam esta entidade.");
+      fail(
+        "ENTITY_IN_USE",
+        "Há grants, convites pendentes ou travas de app que usam esta entidade.",
+      );
     }
     await ctx.db.delete("entities", entity._id);
     await recordAudit(ctx, {

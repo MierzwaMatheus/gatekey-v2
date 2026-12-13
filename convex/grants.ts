@@ -12,7 +12,12 @@ import { recordAudit, withAuditOrigin } from "./audit";
 import { scheduleBackchannelLogout } from "./backchannel";
 import { markAccessApproved } from "./clientAccess";
 import { isSelfOrDescendant } from "./entities";
-import { CONFLICT_MESSAGES, findGrantConflict, type GrantConflict } from "./lib/accessSchemaRules";
+import {
+  CONFLICT_MESSAGES,
+  dimensionTypes,
+  findGrantConflict,
+  type GrantConflict,
+} from "./lib/accessSchemaRules";
 import { fail } from "./lib/errors";
 import { bumpGrantVersion, readGrantVersion } from "./lib/grantVersion";
 import { getPrimaryEmail } from "./lib/userEmails";
@@ -112,9 +117,21 @@ export async function validateGrantInput(
         !def ||
         !entity ||
         entity.tenantId !== client.tenantId ||
-        entity.type !== def.entityType
+        !dimensionTypes(def).includes(entity.type)
       ) {
         fail("INVALID_DIMENSION_VALUE", `Entidade inválida para a dimensão "${dk}".`);
+      }
+      if (def.within !== undefined) {
+        let inside = false;
+        for (const root of def.within) {
+          if (await isSelfOrDescendant(ctx, entityId, root)) {
+            inside = true;
+            break;
+          }
+        }
+        if (!inside) {
+          fail("OUTSIDE_WITHIN", `A entidade de "${dk}" está fora do que esta dimensão permite.`);
+        }
       }
       if (def.dependsOn !== undefined) {
         const parentIds = byDim.get(def.dependsOn) ?? [];

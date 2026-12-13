@@ -21,6 +21,7 @@ import { isSelfOrDescendant } from "./entities";
 import { setUserClientGrants, validateGrantSet, type GrantInput } from "./grants";
 import { normalizeEmail } from "./lib/emails";
 import { fail } from "./lib/errors";
+import { dimensionTypes } from "./lib/accessSchemaRules";
 import { grantInput } from "./lib/grantInput";
 import { findUserIdByEmail, getPrimaryEmail } from "./lib/userEmails";
 import { isSuspendedIn } from "./suspension";
@@ -145,7 +146,7 @@ export async function listScopedEntities(
 
   // Coleta tipos de entidades usados nas dimensões gerenciáveis e filtra pela hierarquia do gestor.
   const managerRootIds = scope.managerGrants.flatMap((m) => m.dimensions.map((d) => d.entityId));
-  const usedTypes = new Set(schema.dimensions.map((d) => d.entityType));
+  const usedTypes = new Set(schema.dimensions.flatMap((d) => dimensionTypes(d)));
   const out: Doc<"entities">[] = [];
   for (const entity of all) {
     if (!usedTypes.has(entity.type)) continue;

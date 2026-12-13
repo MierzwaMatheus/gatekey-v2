@@ -5,8 +5,21 @@ export type AccessSchemaInput = {
   profiles: ProfileRule[];
   scopes: { key: string }[];
   modifiers: { key: string; requires?: string }[];
-  dimensions: { key: string; entityType: string; dependsOn?: string }[];
+  dimensions: DimensionRule[];
 };
+
+export type DimensionRule = {
+  key: string;
+  entityType: string;
+  entityTypes?: string[];
+  dependsOn?: string;
+  within?: string[];
+};
+
+/** Tipos de entidade que a dimensão aceita. */
+export function dimensionTypes(d: { entityType: string; entityTypes?: string[] }): string[] {
+  return d.entityTypes && d.entityTypes.length > 0 ? d.entityTypes : [d.entityType];
+}
 
 function assertUniqueKeys(items: { key: string }[], what: string) {
   const seen = new Set<string>();
@@ -89,6 +102,28 @@ export function validateAccessSchema(s: AccessSchemaInput) {
   assertUniqueKeys(s.dimensions, "Dimensão");
 
   const dims = new Map(s.dimensions.map((d) => [d.key, d]));
+
+  for (const d of s.dimensions) {
+    if (d.entityTypes !== undefined) {
+      const types = new Set(d.entityTypes);
+      if (
+        d.entityTypes.length === 0 ||
+        types.size !== d.entityTypes.length ||
+        !types.has(d.entityType)
+      ) {
+        fail(
+          "INVALID_ENTITY_TYPES",
+          `Dimensão "${d.key}": a lista de tipos precisa trazer "${d.entityType}" e não repetir.`,
+        );
+      }
+    }
+    if (
+      d.within !== undefined &&
+      (d.within.length === 0 || new Set(d.within).size !== d.within.length)
+    ) {
+      fail("INVALID_WITHIN", `Dimensão "${d.key}": a trava precisa de entidades, sem repetir.`);
+    }
+  }
 
   for (const d of s.dimensions) {
     if (d.dependsOn === undefined) continue;

@@ -44,9 +44,14 @@ export const accessProfile = v.object({
 export const accessDimension = v.object({
   key: v.string(),
   name: v.optional(v.string()),
+  /** Tipo principal. Sem `entityTypes`, é o único aceito. */
   entityType: v.string(),
+  /** Tipos aceitos na dimensão (ex.: área ou departamento); inclui `entityType`. */
+  entityTypes: v.optional(v.array(v.string())),
   /** A entidade desta dimensão tem de descender da entidade da dimensão citada. */
   dependsOn: v.optional(v.string()),
+  /** Trava: a entidade tem de estar dentro de uma destas (ou ser uma delas). */
+  within: v.optional(v.array(v.id("entities"))),
 });
 
 /** O JSON de acesso de um app (#7, #8, #26). */

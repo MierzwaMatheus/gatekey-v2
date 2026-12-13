@@ -1,10 +1,10 @@
 import { v } from "convex/values";
 import { accessSchemaFields } from "./schema/access";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { recordAudit, withAuditOrigin } from "./audit";
-import { getEntityType } from "./entities";
-import { isExclusiveProfile, validateAccessSchema } from "./lib/accessSchemaRules";
+import { getEntityType, isSelfOrDescendant } from "./entities";
+import { dimensionTypes, isExclusiveProfile, validateAccessSchema } from "./lib/accessSchemaRules";
 import { fail } from "./lib/errors";
 import { actor } from "./lib/validators";
 
@@ -29,8 +29,16 @@ export const set = internalMutation({
     validateAccessSchema(input);
 
     for (const d of input.dimensions) {
-      if (!(await getEntityType(ctx, client.tenantId, d.entityType))) {
-        fail("UNKNOWN_ENTITY_TYPE", `Dimensão "${d.key}": tipo "${d.entityType}" não existe.`);
+      for (const type of dimensionTypes(d)) {
+        if (!(await getEntityType(ctx, client.tenantId, type))) {
+          fail("UNKNOWN_ENTITY_TYPE", `Dimensão "${d.key}": tipo "${type}" não existe.`);
+        }
+      }
+      for (const entityId of d.within ?? []) {
+        const entity = await ctx.db.get("entities", entityId);
+        if (!entity || entity.tenantId !== client.tenantId) {
+          fail("INVALID_WITHIN", `Dimensão "${d.key}": a trava cita entidade que não existe.`);
+        }
       }
     }
 
@@ -81,8 +89,10 @@ async function assertGrantsStillFit(
     profiles: { key: string; dimensions: string[]; modifiers?: string[]; multiple?: string[] }[];
     scopes: { key: string }[];
     modifiers: { key: string }[];
+    dimensions: Doc<"accessSchemas">["dimensions"];
   },
 ) {
+  const dims = new Map(input.dimensions.map((d) => [d.key, d]));
   const profiles = new Map(input.profiles.map((p) => [p.key, p]));
   const scopes = new Set(input.scopes.map((s) => s.key));
   const modifiers = new Set(input.modifiers.map((m) => m.key));
@@ -105,6 +115,12 @@ async function assertGrantsStillFit(
     ) {
       fail("SCHEMA_IN_USE", `O grant ${g._id} usa algo que o novo schema remove ou muda.`);
     }
+    for (const gd of g.dimensions) {
+      const def = dims.get(gd.dimension);
+      if (!def || !(await entityFitsDimension(ctx, gd.entityId, def))) {
+        fail("SCHEMA_IN_USE", `O grant ${g._id} usa uma entidade que o novo schema deixa de fora.`);
+      }
+    }
   }
 }
 
@@ -112,3 +128,18 @@ export const get = internalQuery({
   args: { clientId: v.id("clients") },
   handler: async (ctx, { clientId }) => await getAccessSchema(ctx, clientId),
 });
+
+/** A entidade é de um tipo aceito pela dimensão e está dentro da trava (se houver)? */
+export async function entityFitsDimension(
+  ctx: QueryCtx,
+  entityId: Id<"entities">,
+  def: { entityType: string; entityTypes?: string[]; within?: Id<"entities">[] },
+): Promise<boolean> {
+  const entity = await ctx.db.get("entities", entityId);
+  if (!entity || !dimensionTypes(def).includes(entity.type)) return false;
+  if (def.within === undefined) return true;
+  for (const root of def.within) {
+    if (await isSelfOrDescendant(ctx, entityId, root)) return true;
+  }
+  return false;
+}
