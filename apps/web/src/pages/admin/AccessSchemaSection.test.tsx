@@ -159,4 +159,61 @@ describe("AccessSchemaSection — nova UX", () => {
     fireEvent.click(screen.getByRole("button", { name: /ver json/i }));
     expect(screen.getByTestId("schema-raw-json").textContent).toContain('"gerente"');
   });
+
+  it("dimensão aceita outro tipo e trava em empresas, e salva isso no schema", async () => {
+    queryResolver = (name) => {
+      if (name === "admin/clients:listByTenant") {
+        return [{ _id: CLIENT_ID, name: "Portal", clientId: "gk_1", tenantId: TENANT_ID }];
+      }
+      if (name === "admin/accessSchema:get") {
+        return {
+          _id: "s1",
+          version: 1,
+          profiles: [{ key: "membro", dimensions: ["time"] }],
+          scopes: [],
+          modifiers: [],
+          dimensions: [{ key: "time", name: "Time", entityType: "departamento" }],
+        };
+      }
+      if (name === "admin/entities:listTypes") {
+        return [
+          { _id: "et_e", key: "empresa", name: "Empresa", tenantId: TENANT_ID },
+          { _id: "et_d", key: "departamento", name: "Departamento", tenantId: TENANT_ID },
+          { _id: "et_a", key: "area", name: "Área", tenantId: TENANT_ID },
+        ];
+      }
+      if (name === "admin/entities:listAll") {
+        return [
+          { _id: "e_inbot", name: "InBot", type: "empresa" },
+          { _id: "e_azul", name: "Azul", type: "empresa" },
+          { _id: "e_dev", name: "Desenvolvimento", type: "departamento", parentId: "e_inbot" },
+        ];
+      }
+      return null;
+    };
+    mockMutationFn.mockResolvedValueOnce(2);
+
+    renderSection();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /também aceita área/i }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /travar em inbot/i }));
+    expect(screen.queryByRole("checkbox", { name: /travar em desenvolvimento/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /salvar schema/i }));
+
+    await waitFor(() => {
+      expect(mockMutationFn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dimensions: [
+            {
+              key: "time",
+              name: "Time",
+              entityType: "departamento",
+              entityTypes: ["departamento", "area"],
+              within: ["e_inbot"],
+            },
+          ],
+        }),
+      );
+    });
+  });
 });
