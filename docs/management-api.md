@@ -115,13 +115,13 @@ Usam o mesmo caminho do painel: o convite é do **tenant** (um e-mail por vez) e
 
 ### `POST /invites` — `invites:write`
 
-Campos: `email`, `profile` (obrigatórios), `scopes`, `modifiers`, `dimensions` (`[{"dimension":"loja","entityId":"..."}]`), `name` (opcional, aparece no convite). Validado contra o accessSchema do client **antes** de enviar qualquer e-mail. Responde `201` em dois casos:
+Campos: `email`, `profile` (obrigatórios), `permissions`, `dimensions` (`[{"dimension":"loja","entityId":"..."}]`), `name` (opcional, aparece no convite). Validado contra o accessSchema do client **antes** de enviar qualquer e-mail. Responde `201` em dois casos:
 
 - Já existe uma conta com esse e-mail (sem diferenciar maiúsculas) **neste tenant**: o grant é criado direto neste client, sem convite e sem e-mail. `409 exclusive_conflict` e `409 duplicate_grant` valem como em `POST /grants`.
 
 ```bash
 curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" $API/invites \
-  -d '{"email":"ana@exemplo.com","profile":"gerente","scopes":["relatorios"]}'
+  -d '{"email":"ana@exemplo.com","profile":"gerente","permissions":["relatorios"]}'
 # {"data":{"status":"granted","userId":"..."}}
 ```
 
@@ -141,7 +141,7 @@ Convites pendentes e dentro do prazo que têm acesso pendente para este client. 
 
 ```bash
 curl -s -H "$AUTH" "$API/invites?limit=50"
-# {"data":[{"id":"...","email":"nova@exemplo.com","profile":"gerente","expiresAt":1790000000000,"grants":[{"profile":"gerente","scopes":[],"modifiers":[],"dimensions":[]}]}],"nextCursor":null}
+# {"data":[{"id":"...","email":"nova@exemplo.com","profile":"gerente","expiresAt":1790000000000,"grants":[{"profile":"gerente","permissions":[],"dimensions":[]}]}],"nextCursor":null}
 ```
 
 ### `DELETE /invites/:id` — `invites:write`
@@ -161,12 +161,12 @@ Um item por usuário com os grants dele no client (`limit` conta usuários). `su
 
 ```bash
 curl -s -H "$AUTH" "$API/grants?limit=50"
-# {"data":[{"userId":"...","email":"ana@exemplo.com","suspended":false,"grants":[{"id":"...","profile":"gerente","scopes":["relatorios"],"modifiers":[],"dimensions":[]}]}],"nextCursor":null}
+# {"data":[{"userId":"...","email":"ana@exemplo.com","suspended":false,"grants":[{"id":"...","profile":"gerente","permissions":["relatorios"],"dimensions":[]}]}],"nextCursor":null}
 ```
 
 ### `POST /grants` — `grants:write`
 
-Campos: `userId`, `profile` (obrigatórios), `scopes`, `modifiers`, `dimensions`. Mesmas regras do painel (perfil exclusivo, dimensões, duplicado). Sobe o `gv` do usuário (o token dele renova no próximo refresh). Responde `201`.
+Campos: `userId`, `profile` (obrigatórios), `permissions`, `dimensions`. Mesmas regras do painel (perfil exclusivo, permissões aceitas pelo perfil e `requires`, dimensões, duplicado). Sobe o `gv` do usuário (o token dele renova no próximo refresh). Responde `201`.
 
 ```bash
 curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" $API/grants \
@@ -175,14 +175,14 @@ curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" $API/grants \
 
 ### `PUT /grants/users/:userId` — `grants:write`
 
-Troca **todos** os grants do usuário neste client de uma vez (a mesma operação do painel, "Acesso ao app"). Corpo: `{"grants":[{"profile":"...","scopes":[],"modifiers":[],"dimensions":[]}]}`; `[]` remove todo o acesso (derruba os refresh tokens dele neste client). Atômico: valida o conjunto final inteiro e, se algo falhar, nada muda. Responde `200` com `{userId, email, suspended, grants}`.
+Troca **todos** os grants do usuário neste client de uma vez (a mesma operação do painel, "Acesso ao app"). Corpo: `{"grants":[{"profile":"...","permissions":[],"dimensions":[]}]}`; `[]` remove todo o acesso (derruba os refresh tokens dele neste client). Atômico: valida o conjunto final inteiro e, se algo falhar, nada muda. Responde `200` com `{userId, email, suspended, grants}`.
 
-Erros: `404 not_found` (id inválido, usuário inexistente ou sem conta neste tenant), `400` (perfil, escopo ou dimensão fora do accessSchema), `409 exclusive_conflict`, `409 last_holder` (a troca deixaria um perfil `atLeastOne`, como `root`, sem nenhuma pessoa).
+Erros: `404 not_found` (id inválido, usuário inexistente ou sem conta neste tenant), `400` (perfil, permissão ou dimensão fora do accessSchema), `409 exclusive_conflict`, `409 last_holder` (a troca deixaria um perfil `atLeastOne`, como `root`, sem nenhuma pessoa).
 
 ```bash
 curl -s -X PUT -H "$AUTH" -H "Content-Type: application/json" $API/grants/users/$USER_ID \
-  -d '{"grants":[{"profile":"gerente","scopes":["relatorios"]}]}'
-# {"data":{"userId":"...","email":"ana@exemplo.com","suspended":false,"grants":[{"id":"...","profile":"gerente","scopes":["relatorios"],"modifiers":[],"dimensions":[]}]}}
+  -d '{"grants":[{"profile":"gerente","permissions":["relatorios"]}]}'
+# {"data":{"userId":"...","email":"ana@exemplo.com","suspended":false,"grants":[{"id":"...","profile":"gerente","permissions":["relatorios"],"dimensions":[]}]}}
 ```
 
 ### `DELETE /grants/:id` — `grants:write`
@@ -225,7 +225,7 @@ Campos: `title` (até 120), `body` (até 2000), `link` opcional (`https://...` o
 
 - `{"kind":"all"}`: todos os usuários com grant no client.
 - `{"kind":"users","userIds":["..."]}`: de 1 a 100 usuários; todos precisam ter grant no client (`400 user_without_grant` caso contrário, nada é gravado).
-- `{"kind":"grants","profiles":["gerente"],"scopes":["relatorios"]}`: quem tem algum grant com um destes perfis **ou** escopos (ao menos um item; precisam existir no accessSchema).
+- `{"kind":"grants","profiles":["gerente"],"permissions":["relatorios"]}`: quem tem algum grant com um destes perfis **ou** permissões (ao menos um item; precisam existir no accessSchema).
 
 A notificação guarda o app de origem (o client do token) e o público como regra; quem ganhar grant depois também a vê (resolvido na leitura, T15). Responde `201` com `recipientCount` (quantos usuários se encaixam agora).
 
