@@ -9,7 +9,14 @@ import type { Doc } from "../_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "../_generated/server";
 import { validateAccessSchema, type PermissionRule } from "../lib/accessSchemaRules";
 
-const TABLES = ["accessSchemas", "grants", "invites", "pendingAppAccess", "notifications"] as const;
+const TABLES = [
+  "accessSchemas",
+  "grants",
+  "invites",
+  "pendingAppAccess",
+  "notifications",
+  "announcements",
+] as const;
 type Table = (typeof TABLES)[number];
 
 const table = v.union(...TABLES.map((name) => v.literal(name)));
@@ -160,8 +167,9 @@ async function migrateDoc(
       if (!dryRun) await ctx.db.patch(d._id, { grants: d.grants.map(convertGrantLike) });
       return "converted";
     }
-    case "notifications": {
-      const d = doc as Doc<"notifications">;
+    case "notifications":
+    case "announcements": {
+      const d = doc as Doc<"notifications"> | Doc<"announcements">;
       const a = d.audience;
       if (a.kind !== "grants" || (a.permissions !== undefined && a.scopes === undefined)) {
         return "skipped";

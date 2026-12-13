@@ -31,11 +31,18 @@ import { getEffectivePrefs } from "./userPrefs";
 
 const MAX_ROWS = 5000;
 
+export type ScopedUserGrant = {
+  _id: Id<"grants">;
+  profile: string;
+  permissions: string[];
+  dimensions: { dimension: string; entityId: Id<"entities"> }[];
+};
+
 export type ScopedUserRow = {
   userId: Id<"users">;
   email: string | null;
   name: string | null;
-  grants: Doc<"grants">[];
+  grants: ScopedUserGrant[];
   suspended: boolean;
 };
 
@@ -124,7 +131,12 @@ export async function listScopedUsers(
       userId,
       email: await getPrimaryEmail(ctx, userId),
       name: await displayName(ctx, userId),
-      grants: userGrants,
+      grants: userGrants.map((g) => ({
+        _id: g._id,
+        profile: g.profile,
+        permissions: grantPermissions(g),
+        dimensions: g.dimensions,
+      })),
       suspended: await isSuspendedIn(ctx, userId, clientId),
     });
   }
