@@ -176,6 +176,15 @@ export function validateAccessSchema(s: AccessSchemaInput) {
         fail("UNKNOWN_PERMISSION", `Perfil "${p.key}" traz a permissão "${k}", que o app não tem.`);
       }
     }
+    for (const k of p.permissions ?? []) {
+      const missing = requiresChain(s.permissions, k).find((r) => !profileAccepts(p, r));
+      if (missing !== undefined) {
+        fail(
+          "PROFILE_REQUIRES_NOT_ACCEPTED",
+          `Perfil "${p.key}" aceita "${k}", que exige "${missing}", mas não aceita "${missing}".`,
+        );
+      }
+    }
     for (const k of p.defaultPermissions ?? []) {
       if (!profileAccepts(p, k)) {
         fail(
@@ -183,6 +192,13 @@ export function validateAccessSchema(s: AccessSchemaInput) {
           `Perfil "${p.key}": a permissão "${k}" vem marcada, mas o perfil não a aceita.`,
         );
       }
+    }
+    const [unmet] = unmetRequires(s.permissions, p.defaultPermissions ?? []);
+    if (unmet !== undefined) {
+      fail(
+        "DEFAULT_REQUIRES_UNMET",
+        `Perfil "${p.key}": "${unmet.key}" vem marcada sem "${unmet.requires}", que ela exige.`,
+      );
     }
   }
 

@@ -108,7 +108,12 @@ describe("validateAccessSchema: permissões", () => {
         validateAccessSchema({
           ...base,
           profiles: [
-            { key: "acesso", dimensions: [], permissions, defaultPermissions: ["gestor"] },
+            {
+              key: "acesso",
+              dimensions: [],
+              permissions,
+              defaultPermissions: ["homologacao", "editor", "gestor"],
+            },
           ],
         }),
       ).not.toThrow();
