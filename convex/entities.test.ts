@@ -1,6 +1,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, test } from "vitest";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -388,5 +389,64 @@ describe("entities.listAll", () => {
 
     const all = await t.query(internal.entities.listAll, { tenantId });
     expect(new Set(all.map((e) => e._id))).toEqual(new Set([emp, area]));
+  });
+});
+
+describe("nome único entre irmãs", () => {
+  async function withTypes() {
+    const s = await setup();
+    for (const key of ["empresa", "area", "departamento"]) {
+      await s.t.mutation(internal.entities.createType, {
+        actor: system,
+        tenantId: s.tenantId,
+        key,
+        name: key,
+      });
+    }
+    const make = (type: string, name: string, parentId?: Id<"entities">) =>
+      s.t.mutation(internal.entities.create, {
+        actor: system,
+        tenantId: s.tenantId,
+        type,
+        name,
+        parentId,
+      });
+    return { ...s, make };
+  }
+
+  test("recusa filha com o nome de outra filha do mesmo pai, de qualquer tipo", async () => {
+    const { make } = await withTypes();
+    const inbot = await make("empresa", "InBot");
+    await make("departamento", "Vendas", inbot);
+    await expect(make("area", "Vendas", inbot)).rejects.toThrow(/ENTITY_NAME_TAKEN/);
+    await expect(make("departamento", " vendas ", inbot)).rejects.toThrow(/ENTITY_NAME_TAKEN/);
+    await make("departamento", "Comunicação", inbot);
+    await expect(make("area", "comunicacao", inbot)).rejects.toThrow(/ENTITY_NAME_TAKEN/);
+  });
+
+  test("aceita o mesmo nome com pais diferentes e recusa repetido na raiz", async () => {
+    const { make } = await withTypes();
+    const inbot = await make("empresa", "InBot");
+    const azul = await make("empresa", "Azul");
+    await make("area", "Bots", inbot);
+    await make("area", "Bots", azul);
+    await expect(make("empresa", "inbot")).rejects.toThrow(/ENTITY_NAME_TAKEN/);
+  });
+
+  test("não deixa renomear nem mover para cima de uma irmã com o mesmo nome", async () => {
+    const { t, tenantId, make } = await withTypes();
+    const inbot = await make("empresa", "InBot");
+    const azul = await make("empresa", "Azul");
+    const vendas = await make("departamento", "Vendas", inbot);
+    const bots = await make("area", "Bots", inbot);
+    const vendasAzul = await make("area", "Vendas", azul);
+    const update = (
+      entityId: Id<"entities">,
+      patch: { name?: string; parentId?: Id<"entities"> },
+    ) => t.mutation(internal.entities.update, { actor: system, tenantId, entityId, ...patch });
+    await expect(update(bots, { name: "VENDAS" })).rejects.toThrow(/ENTITY_NAME_TAKEN/);
+    await expect(update(vendasAzul, { parentId: inbot })).rejects.toThrow(/ENTITY_NAME_TAKEN/);
+    await update(vendas, { name: "Vendas" });
+    await update(vendas, { name: "Vendas Brasil" });
   });
 });
