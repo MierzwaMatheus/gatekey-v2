@@ -37,6 +37,7 @@ import { formatError } from "./adminUtils";
 import {
   GUIDE_EXAMPLE_SCHEMA,
   SCHEMA_PRESETS,
+  dimensionCandidates,
   fromSchemaDoc,
   slugifyKey,
   toSchemaPayload,
@@ -79,6 +80,88 @@ function InlineErrors({ errors }: { errors?: string[] }) {
   );
 }
 
+/** Entidades acima de alguma candidata da dimensão: são as que podem travar a escolha. */
+function lockOptions(dim: DimensionDraft, entities: readonly Doc<"entities">[]) {
+  const byId = new Map(entities.map((e) => [e._id as string, e]));
+  const out = new Map<string, Doc<"entities">>();
+  for (const e of dimensionCandidates({ ...dim, within: undefined }, entities)) {
+    let parent = e.parentId ? byId.get(e.parentId) : undefined;
+    for (let depth = 0; parent && depth < 32; depth++) {
+      out.set(parent._id, parent);
+      parent = parent.parentId ? byId.get(parent.parentId) : undefined;
+    }
+  }
+  for (const id of dim.within ?? []) {
+    const kept = byId.get(id);
+    if (kept) out.set(id, kept);
+  }
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+}
+
+function DimensionTypesAndLock({
+  idx,
+  dim,
+  entityTypes,
+  entities,
+  onChange,
+}: {
+  idx: number;
+  dim: DimensionDraft;
+  entityTypes: Doc<"entityTypes">[];
+  entities: readonly Doc<"entities">[];
+  onChange: (next: DimensionDraft) => void;
+}) {
+  if (!dim.entityType) return null;
+  const extra = dim.extraTypes ?? [];
+  const within = dim.within ?? [];
+  const others = entityTypes.filter((et) => et.key !== dim.entityType);
+  const locks = lockOptions(dim, entities);
+  const flip = (xs: string[], k: string) =>
+    xs.includes(k) ? xs.filter((x) => x !== k) : [...xs, k];
+  const chip =
+    "flex cursor-pointer items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2 py-0.5 text-xs text-gk-fg";
+  return (
+    <div className="grid gap-2 text-xs">
+      {others.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-gk-muted">Também aceita:</span>
+          {others.map((et) => (
+            <label key={et.key} htmlFor={`dim-${idx}-type-${et.key}`} className={chip}>
+              <input
+                id={`dim-${idx}-type-${et.key}`}
+                type="checkbox"
+                aria-label={`Também aceita ${et.name}`}
+                checked={extra.includes(et.key)}
+                onChange={() => onChange({ ...dim, extraTypes: flip(extra, et.key) })}
+              />
+              {et.name}
+            </label>
+          ))}
+        </div>
+      ) : null}
+      {locks.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-gk-muted" title="Sem nada marcado, vale tudo.">
+            Só dentro de:
+          </span>
+          {locks.map((e) => (
+            <label key={e._id} htmlFor={`dim-${idx}-lock-${e._id}`} className={chip}>
+              <input
+                id={`dim-${idx}-lock-${e._id}`}
+                type="checkbox"
+                aria-label={`Travar em ${e.name}`}
+                checked={within.includes(e._id)}
+                onChange={() => onChange({ ...dim, within: flip(within, e._id) })}
+              />
+              {e.name}
+            </label>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function AccessSchemaEditor({
   tenantId,
   client,
@@ -105,6 +188,7 @@ function AccessSchemaEditor({
   const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   const validation = useMemo(() => validateSchemaDraft(draft), [draft]);
+  const allEntities = useQuery(api.admin.entities.listAll, { tenantId });
   const isEmpty =
     draft.dimensions.length === 0 &&
     draft.profiles.length === 0 &&
@@ -450,6 +534,18 @@ function AccessSchemaEditor({
                       ))}
                   </select>
                 </div>
+
+                <DimensionTypesAndLock
+                  idx={idx}
+                  dim={dim}
+                  entityTypes={entityTypes}
+                  entities={allEntities ?? []}
+                  onChange={(nextDim) => {
+                    const next = [...draft.dimensions];
+                    next[idx] = nextDim;
+                    setDimensions(next);
+                  }}
+                />
 
                 <InlineErrors errors={validation.dimensions[idx]} />
               </div>
