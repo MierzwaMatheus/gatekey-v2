@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { validateAccessSchema, type AccessSchemaInput } from "./accessSchemaRules";
+import {
+  profileAccepts,
+  requiresChain,
+  unacceptedPermissions,
+  unmetRequires,
+  validateAccessSchema,
+  type AccessSchemaInput,
+} from "./accessSchemaRules";
 
 /** Exemplo do InSkills: cadeia gestor → editor → homologacao. */
 const base: AccessSchemaInput = {
@@ -106,5 +113,38 @@ describe("validateAccessSchema: permissões", () => {
         }),
       ).not.toThrow();
     }
+  });
+});
+
+describe("helpers de permissões", () => {
+  const perms = base.permissions;
+
+  test("requiresChain devolve a cadeia inteira, da mais próxima à mais distante", () => {
+    expect(requiresChain(perms, "gestor")).toEqual(["editor", "homologacao"]);
+    expect(requiresChain(perms, "editor")).toEqual(["homologacao"]);
+    expect(requiresChain(perms, "homologacao")).toEqual([]);
+    expect(requiresChain(perms, "nao-existe")).toEqual([]);
+  });
+
+  test("unmetRequires aponta cada permissão marcada sem a que ela exige", () => {
+    expect(unmetRequires(perms, ["homologacao", "editor", "gestor"])).toEqual([]);
+    expect(unmetRequires(perms, ["gestor", "homologacao"])).toEqual([
+      { key: "gestor", requires: "editor" },
+    ]);
+    expect(unmetRequires(perms, ["editor"])).toEqual([{ key: "editor", requires: "homologacao" }]);
+  });
+
+  test("profileAccepts: lista ausente ou vazia aceita todas", () => {
+    expect(profileAccepts({}, "gestor")).toBe(true);
+    expect(profileAccepts({ permissions: [] }, "gestor")).toBe(true);
+    expect(profileAccepts({ permissions: ["editor"] }, "editor")).toBe(true);
+    expect(profileAccepts({ permissions: ["editor"] }, "gestor")).toBe(false);
+  });
+
+  test("unacceptedPermissions lista as que o perfil não aceita", () => {
+    expect(unacceptedPermissions({ permissions: ["editor"] }, ["editor", "gestor"])).toEqual([
+      "gestor",
+    ]);
+    expect(unacceptedPermissions({}, ["editor", "gestor"])).toEqual([]);
   });
 });
