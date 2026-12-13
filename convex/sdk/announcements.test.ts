@@ -14,7 +14,7 @@ const DAY = 24 * 60 * 60 * 1000;
 type Audience =
   | { kind: "all" }
   | { kind: "users"; userIds: Id<"users">[] }
-  | { kind: "grants"; profiles: string[]; scopes: string[] };
+  | { kind: "grants"; profiles: string[]; permissions: string[] };
 
 afterEach(() => {
   vi.useRealTimers();
@@ -61,17 +61,17 @@ describe("sdk.announcements (WhatsNew)", () => {
     expect(await unread(ana, appB)).toEqual(["do B"]);
   });
 
-  test("isolamento por grant: perfil, escopo e usuários", async () => {
+  test("isolamento por grant: perfil, permissão e usuários", async () => {
     const { app, ana, beto, publish, unread } = await env();
     await publish(app.clientDocId, "gerentes", {
       kind: "grants",
       profiles: ["gerente"],
-      scopes: [],
+      permissions: [],
     });
     await publish(app.clientDocId, "relatorios", {
       kind: "grants",
       profiles: [],
-      scopes: ["relatorios"],
+      permissions: ["relatorios"],
     });
     await publish(app.clientDocId, "so beto", { kind: "users", userIds: [beto] });
     expect(await unread(ana)).toEqual(["gerentes", "relatorios"]);
