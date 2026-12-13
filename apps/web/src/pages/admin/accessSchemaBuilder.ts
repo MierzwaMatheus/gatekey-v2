@@ -7,8 +7,44 @@ export type DimensionDraft = {
   key: string;
   name: string;
   entityType: string;
+  /** Outros tipos aceitos além do principal (ex.: área ou departamento). */
+  extraTypes?: string[];
   dependsOn: string;
+  /** Trava: ids das entidades dentro das quais a escolha tem de estar. */
+  within?: string[];
 };
+
+/** Tipos que a dimensão aceita. */
+export function dimensionTypeKeys(d: {
+  entityType: string;
+  entityTypes?: string[];
+  extraTypes?: string[];
+}): string[] {
+  if (d.entityTypes && d.entityTypes.length > 0) return d.entityTypes;
+  return [d.entityType, ...(d.extraTypes ?? []).filter((t) => t !== d.entityType)];
+}
+
+/**
+ * Entidades que cabem na dimensão: de um tipo aceito e, havendo trava, dentro de uma
+ * das entidades travadas (em qualquer profundidade).
+ */
+export function dimensionCandidates<E extends { _id: string; type: string; parentId?: string }>(
+  def: { entityType: string; entityTypes?: string[]; extraTypes?: string[]; within?: string[] },
+  entities: readonly E[],
+): E[] {
+  const types = new Set(dimensionTypeKeys(def));
+  const byId = new Map(entities.map((e) => [e._id, e]));
+  const roots = def.within && def.within.length > 0 ? new Set(def.within) : null;
+  const inside = (e: E) => {
+    let cur: E | undefined = e;
+    for (let depth = 0; cur && depth < 32; depth++) {
+      if (roots!.has(cur._id)) return true;
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    }
+    return false;
+  };
+  return entities.filter((e) => types.has(e.type) && (!roots || inside(e)));
+}
 
 export type ProfileDraft = {
   key: string;
@@ -381,7 +417,9 @@ export function fromSchemaDoc(schema: Doc<"accessSchemas"> | null | undefined): 
       key: d.key,
       name: d.name ?? "",
       entityType: d.entityType,
+      extraTypes: (d.entityTypes ?? []).filter((t) => t !== d.entityType),
       dependsOn: d.dependsOn ?? "",
+      within: [...(d.within ?? [])],
     })),
     profiles: schema.profiles.map((p) => ({
       key: p.key,
@@ -434,7 +472,11 @@ export function toSchemaPayload(draft: SchemaDraft) {
       key: d.key.trim(),
       ...(d.name.trim() ? { name: d.name.trim() } : {}),
       entityType: d.entityType,
+      ...((d.extraTypes ?? []).filter((t) => t !== d.entityType).length > 0
+        ? { entityTypes: dimensionTypeKeys(d) }
+        : {}),
       ...(d.dependsOn.trim() ? { dependsOn: d.dependsOn.trim() } : {}),
+      ...(d.within && d.within.length > 0 ? { within: d.within } : {}),
     })),
   };
 }
