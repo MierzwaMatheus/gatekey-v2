@@ -92,6 +92,7 @@ import type * as mcpOps from "../mcpOps.js";
 import type * as mfa from "../mfa.js";
 import type * as mfaStore from "../mfaStore.js";
 import type * as migrations from "../migrations.js";
+import type * as migrations_permissions from "../migrations/permissions.js";
 import type * as notifications from "../notifications.js";
 import type * as oidc_authorize from "../oidc/authorize.js";
 import type * as oidc_claims from "../oidc/claims.js";
@@ -224,6 +225,7 @@ declare const fullApi: ApiFromModules<{
   mfa: typeof mfa;
   mfaStore: typeof mfaStore;
   migrations: typeof migrations;
+  "migrations/permissions": typeof migrations_permissions;
   notifications: typeof notifications;
   "oidc/authorize": typeof oidc_authorize;
   "oidc/claims": typeof oidc_claims;
