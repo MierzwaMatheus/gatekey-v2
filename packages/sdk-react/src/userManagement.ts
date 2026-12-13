@@ -2,8 +2,7 @@ import { GateKeyError } from "./client";
 
 export type DelegatedGrantInput = {
   profile: string;
-  scopes?: string[];
-  modifiers?: string[];
+  permissions?: string[];
   dimensions?: { dimension: string; entityId: string }[];
 };
 
@@ -15,8 +14,7 @@ export type DelegatedUser = {
   grants: {
     _id: string;
     profile: string;
-    scopes: string[];
-    modifiers: string[];
+    permissions: string[];
     dimensions: { dimension: string; entityId: string }[];
   }[];
 };
