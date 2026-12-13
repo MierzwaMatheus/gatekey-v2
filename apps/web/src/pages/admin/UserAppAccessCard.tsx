@@ -59,7 +59,11 @@ function allowedPermissions(schema: Schema, profile: Profile | undefined): Permi
 /** Como o app aparece no painel, pelo JSON dele. */
 function layoutOf(schema: Schema): "simple" | "levels" | "matrix" {
   const flat = schema.profiles.every((p) => p.dimensions.length === 0 && isExclusive(p));
-  if (schema.profiles.length === 1 && flat && allowedPermissions(schema, schema.profiles[0]).length === 0) {
+  if (
+    schema.profiles.length === 1 &&
+    flat &&
+    allowedPermissions(schema, schema.profiles[0]).length === 0
+  ) {
     return "simple";
   }
   return flat ? "levels" : "matrix";

@@ -31,7 +31,11 @@ describe("userMatchesAudience", () => {
       ),
     ).toBe(true);
     expect(
-      userMatchesAudience({ kind: "grants", profiles: ["admin"], permissions: ["x"] }, "u1", grants),
+      userMatchesAudience(
+        { kind: "grants", profiles: ["admin"], permissions: ["x"] },
+        "u1",
+        grants,
+      ),
     ).toBe(false);
     expect(
       userMatchesAudience({ kind: "grants", profiles: ["admin"], permissions: [] }, "u1", []),
@@ -43,11 +47,9 @@ describe("userMatchesAudience", () => {
       userMatchesAudience({ kind: "grants", profiles: [], scopes: ["relatorios"] }, "u1", grants),
     ).toBe(true);
     expect(
-      userMatchesAudience(
-        { kind: "grants", profiles: [], permissions: ["homologa"] },
-        "u1",
-        [{ profile: "gerente", scopes: ["relatorios"], modifiers: ["homologa"] }],
-      ),
+      userMatchesAudience({ kind: "grants", profiles: [], permissions: ["homologa"] }, "u1", [
+        { profile: "gerente", scopes: ["relatorios"], modifiers: ["homologa"] },
+      ]),
     ).toBe(true);
   });
 });

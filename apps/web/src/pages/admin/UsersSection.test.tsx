@@ -190,9 +190,7 @@ describe("UsersSection (tela central de usuários)", () => {
   });
 
   it("perfil sem departamento aparece como acesso a todos", () => {
-    overview = makeOverview([
-      { _id: "g4", profile: "admin", permissions: [], dimensions: [] },
-    ]);
+    overview = makeOverview([{ _id: "g4", profile: "admin", permissions: [], dimensions: [] }]);
     openAna();
     const card = screen.getByRole("region", { name: "Gestão" });
     expect(within(card).getByText(/todos os departamentos/i)).toBeInTheDocument();

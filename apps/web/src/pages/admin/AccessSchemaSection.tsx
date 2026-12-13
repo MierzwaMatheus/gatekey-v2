@@ -191,9 +191,7 @@ function AccessSchemaEditor({
   const validation = useMemo(() => validateSchemaDraft(draft), [draft]);
   const allEntities = useQuery(api.admin.entities.listAll, { tenantId });
   const isEmpty =
-    draft.dimensions.length === 0 &&
-    draft.profiles.length === 0 &&
-    draft.permissions.length === 0;
+    draft.dimensions.length === 0 && draft.profiles.length === 0 && draft.permissions.length === 0;
 
   const usedEntityTypes = useMemo(
     () => new Set(draft.dimensions.map((d) => d.entityType).filter(Boolean)),
@@ -937,7 +935,10 @@ function AccessSchemaEditor({
             ) : null}
 
             {draft.permissions.map((perm, idx) => (
-              <div key={idx} className="grid gap-2 rounded border border-white/10 bg-black/20 p-2.5">
+              <div
+                key={idx}
+                className="grid gap-2 rounded border border-white/10 bg-black/20 p-2.5"
+              >
                 <div className="flex items-center gap-2">
                   {perm.key.trim() ? (
                     <span

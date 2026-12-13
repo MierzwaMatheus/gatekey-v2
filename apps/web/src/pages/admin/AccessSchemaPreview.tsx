@@ -310,7 +310,15 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
         },
         entitiesByType,
       }),
-    [activeProfileKey, clientId, draft, effectiveDims, entitiesByType, mappers, selectedPermissions],
+    [
+      activeProfileKey,
+      clientId,
+      draft,
+      effectiveDims,
+      entitiesByType,
+      mappers,
+      selectedPermissions,
+    ],
   );
 
   const jwtJson = useMemo(() => JSON.stringify(jwtClaims, null, 2), [jwtClaims]);

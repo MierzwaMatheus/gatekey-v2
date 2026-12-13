@@ -382,7 +382,11 @@ describe("permissões aceitas por perfil", () => {
       ...accessSchema,
       profiles: [
         { key: "admin", dimensions: [] },
-        { key: "gerente", dimensions: ["regional"], permissions: ["pedidos:read", "somente_leitura"] },
+        {
+          key: "gerente",
+          dimensions: ["regional"],
+          permissions: ["pedidos:read", "somente_leitura"],
+        },
         { key: "vendedor", dimensions: ["regional", "loja"], permissions: ["pedidos:read"] },
       ],
     });
@@ -433,7 +437,10 @@ describe("grantPermissions (leitura legada)", () => {
     expect(grantPermissions({ permissions: ["a", "b"] })).toEqual(["a", "b"]);
     expect(grantPermissions({ permissions: [], scopes: ["legado"] })).toEqual([]);
     expect(
-      grantPermissions({ scopes: ["pedidos:write", "pedidos:read"], modifiers: ["somente_leitura", "pedidos:read"] }),
+      grantPermissions({
+        scopes: ["pedidos:write", "pedidos:read"],
+        modifiers: ["somente_leitura", "pedidos:read"],
+      }),
     ).toEqual(["pedidos:read", "pedidos:write", "somente_leitura"]);
     expect(grantPermissions({})).toEqual([]);
   });

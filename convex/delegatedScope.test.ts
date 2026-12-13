@@ -100,11 +100,7 @@ async function setupInTable() {
         exclusive: false,
       },
     ],
-    permissions: [
-      { key: "dados:read" },
-      { key: "dados:write" },
-      { key: "faturamento:write" },
-    ],
+    permissions: [{ key: "dados:read" }, { key: "dados:write" }, { key: "faturamento:write" }],
     dimensions: [
       { key: "empresa", name: "Empresa", entityType: "empresa" },
       { key: "area", name: "Área", entityType: "area", dependsOn: "empresa" },
