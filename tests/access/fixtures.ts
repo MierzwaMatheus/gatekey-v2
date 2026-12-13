@@ -16,8 +16,11 @@ export const accessSchemaFixture = {
     { key: "gerente", dimensions: ["regional"] },
     { key: "vendedor", dimensions: ["regional", "loja"] },
   ],
-  scopes: [{ key: "pedidos:read" }, { key: "pedidos:write" }],
-  modifiers: [{ key: "somente_leitura" }],
+  permissions: [
+    { key: "pedidos:read" },
+    { key: "pedidos:write" },
+    { key: "somente_leitura" },
+  ],
   dimensions: [
     { key: "regional", entityType: "regional" },
     { key: "loja", entityType: "loja", dependsOn: "regional" },
