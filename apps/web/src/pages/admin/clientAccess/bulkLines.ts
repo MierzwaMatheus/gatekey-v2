@@ -4,15 +4,12 @@
 export type DimensionValue = { dimension: string; entityId: string };
 export type LineGrant = {
   profile: string;
-  scopes: string[];
-  modifiers: string[];
+  permissions: string[];
   dimensions: DimensionValue[];
 };
 export type LineDiff = {
-  addModifiers: string[];
-  removeModifiers: string[];
-  addScopes: string[];
-  removeScopes: string[];
+  addPermissions: string[];
+  removePermissions: string[];
   /** Entidades próprias da linha; ausente = as da base. */
   dimensions?: DimensionValue[];
 };
@@ -27,10 +24,8 @@ const dimKey = (ds: DimensionValue[]) =>
 /** Diferença entre o que a linha quer e a base. */
 export function diffOf(base: LineGrant, edited: LineGrant): LineDiff {
   const diff: LineDiff = {
-    addModifiers: minus(edited.modifiers, base.modifiers),
-    removeModifiers: minus(base.modifiers, edited.modifiers),
-    addScopes: minus(edited.scopes, base.scopes),
-    removeScopes: minus(base.scopes, edited.scopes),
+    addPermissions: minus(edited.permissions, base.permissions),
+    removePermissions: minus(base.permissions, edited.permissions),
   };
   if (dimKey(edited.dimensions) !== dimKey(base.dimensions)) diff.dimensions = edited.dimensions;
   return diff;
@@ -38,60 +33,55 @@ export function diffOf(base: LineGrant, edited: LineGrant): LineDiff {
 
 export function isEmptyDiff(d: LineDiff): boolean {
   return (
-    d.addModifiers.length === 0 &&
-    d.removeModifiers.length === 0 &&
-    d.addScopes.length === 0 &&
-    d.removeScopes.length === 0 &&
-    d.dimensions === undefined
+    d.addPermissions.length === 0 && d.removePermissions.length === 0 && d.dimensions === undefined
   );
 }
 
 /**
- * Grant final da linha: base + diferença. Modificador cujo "exige" ficou de fora sai
+ * Grant final da linha: base + diferença. Permissão cujo "exige" ficou de fora sai
  * (a linha que tirou "homologa" não ganha "edita" quando a base passa a ter).
  */
 export function applyDiff(
   base: LineGrant,
   diff: LineDiff,
-  modifiers: { key: string; requires?: string }[],
+  permissions: { key: string; requires?: string }[],
 ): LineGrant {
-  let mods = [...new Set([...minus(base.modifiers, diff.removeModifiers), ...diff.addModifiers])];
+  let perms = [
+    ...new Set([...minus(base.permissions, diff.removePermissions), ...diff.addPermissions]),
+  ];
   let changed = true;
   while (changed) {
     changed = false;
-    for (const m of mods) {
-      const req = modifiers.find((x) => x.key === m)?.requires;
-      if (req !== undefined && !mods.includes(req)) {
-        mods = mods.filter((x) => x !== m);
+    for (const p of perms) {
+      const req = permissions.find((x) => x.key === p)?.requires;
+      if (req !== undefined && !perms.includes(req)) {
+        perms = perms.filter((x) => x !== p);
         changed = true;
       }
     }
   }
-  const order = modifiers.map((m) => m.key);
+  const order = permissions.map((p) => p.key);
   const rank = (k: string) => (order.includes(k) ? order.indexOf(k) : order.length);
-  mods.sort((a, b) => rank(a) - rank(b));
+  perms.sort((a, b) => rank(a) - rank(b));
   return {
     profile: base.profile,
-    scopes: [...new Set([...minus(base.scopes, diff.removeScopes), ...diff.addScopes])],
-    modifiers: mods,
+    permissions: perms,
     dimensions: diff.dimensions ?? base.dimensions,
   };
 }
 
-/** Resumo do ajuste da linha: "−homologa +exporta · −pedidos:read · Norte". */
+/** Resumo do ajuste da linha: "−homologa +exporta · Norte". */
 export function diffLabel(
   diff: LineDiff,
   label: {
-    modifier: (key: string) => string;
-    scope: (key: string) => string;
+    permission: (key: string) => string;
     entity: (d: DimensionValue) => string;
   },
 ): string {
   const part = (rm: string[], add: string[], f: (k: string) => string) =>
     [...rm.map((k) => `−${f(k)}`), ...add.map((k) => `+${f(k)}`)].join(" ");
   return [
-    part(diff.removeModifiers, diff.addModifiers, label.modifier),
-    part(diff.removeScopes, diff.addScopes, label.scope),
+    part(diff.removePermissions, diff.addPermissions, label.permission),
     diff.dimensions?.map(label.entity).join(", ") ?? "",
   ]
     .filter(Boolean)

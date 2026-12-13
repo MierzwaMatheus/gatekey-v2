@@ -13,6 +13,7 @@ import { ConvexError } from "convex/values";
 import type { FunctionReturnType } from "convex/server";
 import { useEffect, useMemo, useState } from "react";
 import { api, type Id } from "../../../lib/convexApi";
+import { schemaPermissions } from "../accessSchemaBuilder";
 import { formatError } from "../adminUtils";
 import { GrantEditor, isGrantReady, type GrantValue, type Schema } from "../UserAppAccessCard";
 import {
@@ -38,12 +39,10 @@ type Person = {
 
 /** Teto de pessoas por lote (o mesmo do backend). */
 export const BULK_MAX = 200;
-const EMPTY_BASE: GrantValue = { profile: "", scopes: [], modifiers: [], dimensions: [] };
+const EMPTY_BASE: GrantValue = { profile: "", permissions: [], dimensions: [] };
 const NO_DIFF: LineDiff = {
-  addModifiers: [],
-  removeModifiers: [],
-  addScopes: [],
-  removeScopes: [],
+  addPermissions: [],
+  removePermissions: [],
 };
 
 /** Monta o lote: uma base, as pessoas e o ajuste de cada uma. Salva tudo de uma vez. */
@@ -114,7 +113,8 @@ export function BulkAddBuilder({
     return () => window.removeEventListener("beforeunload", warn);
   }, [selected.length]);
 
-  const lineGrant = (key: string) => applyDiff(base, diffs[key] ?? NO_DIFF, schema.modifiers);
+  const allPermissions = schemaPermissions(schema);
+  const lineGrant = (key: string) => applyDiff(base, diffs[key] ?? NO_DIFF, allPermissions);
   const ready = isGrantReady(schema, base);
   const lines = selected.flatMap((key) => {
     const p = byKey.get(key);
@@ -125,8 +125,7 @@ export function BulkAddBuilder({
         target: p.target,
         grant: {
           profile: g.profile,
-          scopes: g.scopes,
-          modifiers: g.modifiers,
+          permissions: g.permissions,
           dimensions: g.dimensions.map((d) => ({
             dimension: d.dimension,
             entityId: d.entityId as Id<"entities">,
@@ -160,8 +159,7 @@ export function BulkAddBuilder({
     selected.includes(key) ? remove(key) : setSelected((s) => [...s, key]);
 
   const label = {
-    modifier: (k: string) => schema.modifiers.find((m) => m.key === k)?.description ?? k,
-    scope: (k: string) => schema.scopes.find((s) => s.key === k)?.description ?? k,
+    permission: (k: string) => allPermissions.find((p) => p.key === k)?.description ?? k,
     entity: (d: { entityId: string }) => entityName(d.entityId),
   };
 
