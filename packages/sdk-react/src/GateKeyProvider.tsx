@@ -182,8 +182,7 @@ export type UseAccessResult = {
   truncated: boolean;
   can: (profile?: string | null, options?: CanOptions) => boolean;
   hasRole: (role: string) => boolean;
-  hasScope: (scope: string) => boolean;
-  hasModifier: (modifier: string) => boolean;
+  hasPermission: (permission: string) => boolean;
 };
 
 export function useAccess(): UseAccessResult {
@@ -198,9 +197,8 @@ export function useAccess(): UseAccessResult {
     (role: string) => parsed.roles.includes(role) || parsed.access.profiles.includes(role),
     [parsed],
   );
-  const hasScope = useCallback((scope: string) => parsed.access.scopes.includes(scope), [parsed]);
-  const hasModifier = useCallback(
-    (modifier: string) => parsed.access.modifiers.includes(modifier),
+  const hasPermission = useCallback(
+    (permission: string) => parsed.access.permissions.includes(permission),
     [parsed],
   );
 
@@ -213,17 +211,15 @@ export function useAccess(): UseAccessResult {
       truncated: parsed.truncated,
       can,
       hasRole,
-      hasScope,
-      hasModifier,
+      hasPermission,
     }),
-    [parsed, can, hasRole, hasScope, hasModifier],
+    [parsed, can, hasRole, hasPermission],
   );
 }
 
 export type RequireAccessProps = {
   profile?: string;
-  scope?: string;
-  modifier?: string;
+  permission?: string;
   dimension?: DimensionMatch;
   fallback?: ReactNode;
   loadingFallback?: ReactNode;
@@ -232,8 +228,7 @@ export type RequireAccessProps = {
 
 export function RequireAccess({
   profile,
-  scope,
-  modifier,
+  permission,
   dimension,
   fallback = null,
   loadingFallback = null,
@@ -246,7 +241,7 @@ export function RequireAccess({
     return <>{loadingFallback}</>;
   }
 
-  if (!isAuthenticated || !can(profile, { scope, modifier, dimension })) {
+  if (!isAuthenticated || !can(profile, { permission, dimension })) {
     return <>{fallback}</>;
   }
 

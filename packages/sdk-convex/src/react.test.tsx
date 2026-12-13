@@ -48,7 +48,7 @@ describe("useConvexAuthFromGateKey", () => {
           aud: CLIENT_ID,
           sub: "user_convex",
           gv: tokenVersion,
-          access: { profiles: ["membro"], scopes: [], modifiers: [] },
+          access: { profiles: ["membro"], permissions: [] },
           roles: ["membro"],
           grants: [],
         })

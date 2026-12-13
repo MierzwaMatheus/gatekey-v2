@@ -17,7 +17,10 @@ export default createGateKeyAuthConfig({
 // dentro de uma query ou mutation
 import { requireAccess } from "@gatekey/convex/server";
 
-const { identity, access } = await requireAccess(ctx, { profile: "gerente", scope: "pedidos:ler" });
+const { identity, access } = await requireAccess(ctx, {
+  profile: "gerente",
+  permission: "pedidos:ler",
+});
 ```
 
 ## Corte imediato (back-channel logout)
