@@ -817,8 +817,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
     }),
 
     grants_grant: tool({
-      description:
-        "Concede um grant (perfil, permissões e dimensões) a um usuário num client.",
+      description: "Concede um grant (perfil, permissões e dimensões) a um usuário num client.",
       args: {
         clientId: v.id("clients"),
         userId: v.id("users"),

@@ -51,11 +51,7 @@ async function setup(opts: { metadata?: Record<string, unknown> } = {}) {
       { key: "admin", dimensions: [] },
       { key: "gerente", dimensions: ["unidade"] },
     ],
-    permissions: [
-      { key: "pedidos:ler" },
-      { key: "pedidos:escrever" },
-      { key: "pode_estornar" },
-    ],
+    permissions: [{ key: "pedidos:ler" }, { key: "pedidos:escrever" }, { key: "pode_estornar" }],
     dimensions: [{ key: "unidade", entityType: "loja" }],
   });
   const user = await createVerifiedUser(harness, "alice@mmlo.app");
