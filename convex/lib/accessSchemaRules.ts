@@ -210,3 +210,43 @@ export function profileAccepts(profile: { permissions?: string[] }, key: string)
   const accepted = profile.permissions ?? [];
   return accepted.length === 0 || accepted.includes(key);
 }
+
+/**
+ * Cadeia de `requires` de uma permissão, da mais próxima à mais distante
+ * (gestor → ["editor", "homologacao"]). Sem a permissão ou sem requires: [].
+ * Para no primeiro repetido, então não trava num schema ainda não validado.
+ */
+export function requiresChain(permissions: PermissionRule[], key: string): string[] {
+  const byKey = new Map(permissions.map((p) => [p.key, p]));
+  const chain: string[] = [];
+  const seen = new Set<string>([key]);
+  let next = byKey.get(key)?.requires;
+  while (next !== undefined && !seen.has(next)) {
+    chain.push(next);
+    seen.add(next);
+    next = byKey.get(next)?.requires;
+  }
+  return chain;
+}
+
+/** Permissões marcadas sem a que elas exigem (só o requires direto de cada uma). */
+export function unmetRequires(
+  permissions: PermissionRule[],
+  granted: string[],
+): { key: string; requires: string }[] {
+  const has = new Set(granted);
+  const unmet: { key: string; requires: string }[] = [];
+  for (const key of granted) {
+    const requires = permissions.find((p) => p.key === key)?.requires;
+    if (requires !== undefined && !has.has(requires)) unmet.push({ key, requires });
+  }
+  return unmet;
+}
+
+/** Permissões do conjunto que o perfil não aceita. */
+export function unacceptedPermissions(
+  profile: { permissions?: string[] },
+  granted: string[],
+): string[] {
+  return granted.filter((k) => !profileAccepts(profile, k));
+}
