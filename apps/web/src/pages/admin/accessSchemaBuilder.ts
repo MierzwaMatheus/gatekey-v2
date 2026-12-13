@@ -1,5 +1,5 @@
 import type { FunctionReturnType } from "convex/server";
-import type { api, Doc } from "../../lib/convexApi";
+import type { api, Doc, Id } from "../../lib/convexApi";
 
 export type ClientSummary = FunctionReturnType<typeof api.admin.clients.listByTenant>[number];
 
@@ -476,7 +476,7 @@ export function toSchemaPayload(draft: SchemaDraft) {
         ? { entityTypes: dimensionTypeKeys(d) }
         : {}),
       ...(d.dependsOn.trim() ? { dependsOn: d.dependsOn.trim() } : {}),
-      ...(d.within && d.within.length > 0 ? { within: d.within } : {}),
+      ...(d.within && d.within.length > 0 ? { within: d.within as Id<"entities">[] } : {}),
     })),
   };
 }

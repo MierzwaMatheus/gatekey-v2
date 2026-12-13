@@ -1,6 +1,7 @@
 import { Label } from "@gatekey/ui";
 import { useQuery } from "convex/react";
 import { api, type Doc, type Id } from "../../lib/convexApi";
+import { dimensionCandidates, dimensionTypeKeys } from "./accessSchemaBuilder";
 
 export type GrantDraft = {
   profile: string;
@@ -27,15 +28,14 @@ function DimensionEntitySelect({
   selectedEntityId: string;
   onSelect: (entityId: string) => void;
 }) {
-  const entities = useQuery(api.admin.entities.listByType, {
-    tenantId,
-    type: dimension.entityType,
-  });
+  const all = useQuery(api.admin.entities.listAll, { tenantId });
+  const entities = dimensionCandidates(dimension, all ?? []);
+  const types = dimensionTypeKeys(dimension);
 
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={`dim-${dimension.key}`}>
-        Dimensão: {dimension.name ?? dimension.key} ({dimension.entityType})
+        Dimensão: {dimension.name ?? dimension.key} ({types.join(" ou ")})
       </Label>
       <select
         id={`dim-${dimension.key}`}
@@ -45,8 +45,9 @@ function DimensionEntitySelect({
         className="h-10 rounded-md border border-white/15 bg-gk-surface px-3 text-sm text-gk-fg-strong focus:border-gk-accent focus:outline-none"
       >
         <option value="">Selecione...</option>
-        {(entities ?? []).map((ent) => (
+        {entities.map((ent) => (
           <option key={ent._id} value={ent._id}>
+            {types.length > 1 ? `${ent.type} · ` : ""}
             {ent.name}
             {ent.externalId ? ` (${ent.externalId})` : ""}
           </option>

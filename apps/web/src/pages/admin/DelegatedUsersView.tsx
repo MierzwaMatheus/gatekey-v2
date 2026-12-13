@@ -23,6 +23,7 @@ import {
   type GrantInput,
   type ScopedEntity,
 } from "./UserAppAccessCard";
+import { dimensionCandidates } from "./accessSchemaBuilder";
 import { formatError, formatTimestamp } from "./adminUtils";
 
 type ManagedApp = FunctionReturnType<typeof api.admin.delegated.myManagedApps>[number];
@@ -317,7 +318,7 @@ function InviteScopedDialog({
     for (const dk of selectedProfile.dimensions) {
       const def = schema.dimensions.find((d) => d.key === dk);
       if (!def) continue;
-      const candidates = entities.filter((e) => e.type === def.entityType);
+      const candidates = dimensionCandidates({ ...def, within: undefined }, entities);
       const chosen = dimValues[dk] || candidates[0]?._id;
       if (chosen) out.push({ dimension: dk, entityId: chosen as Id<"entities"> });
     }
@@ -394,7 +395,7 @@ function InviteScopedDialog({
           {selectedProfile?.dimensions.map((dk) => {
             const def = schema.dimensions.find((d) => d.key === dk);
             if (!def) return null;
-            const candidates = entities.filter((e) => e.type === def.entityType);
+            const candidates = dimensionCandidates({ ...def, within: undefined }, entities);
             const currentVal = dimValues[dk] || candidates[0]?._id || "";
             return (
               <div key={dk} className="grid gap-1.5">
