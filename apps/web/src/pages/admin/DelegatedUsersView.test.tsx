@@ -23,8 +23,7 @@ const managedApps = [
       { profile: "admin", dimensions: [{ dimension: "empresa", entityId: "e_azul" }] },
     ],
     schema: {
-      scopes: [],
-      modifiers: [],
+      permissions: [],
       dimensions: [
         { key: "empresa", name: "Empresa", entityType: "empresa" },
         { key: "area", name: "Área", entityType: "area", dependsOn: "empresa" },
@@ -58,8 +57,7 @@ const scopedUsers = [
       {
         _id: "g1",
         profile: "acesso",
-        scopes: [],
-        modifiers: [],
+        permissions: [],
         dimensions: [
           { dimension: "empresa", entityId: "e_azul" },
           { dimension: "area", entityId: "e_rh" },
