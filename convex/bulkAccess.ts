@@ -20,7 +20,7 @@ import {
 } from "./grants";
 import { findGrantConflict } from "./lib/accessSchemaRules";
 import { fail } from "./lib/errors";
-import { grantInput } from "./lib/grantInput";
+import { grantInput, grantPermissions } from "./lib/grantInput";
 import { getPrimaryEmail } from "./lib/userEmails";
 import { actor, type Actor } from "./lib/validators";
 import { isSuspendedIn } from "./suspension";
@@ -52,8 +52,7 @@ type RevokeItem = Infer<typeof bulkRevokeItem>;
 const targetKey = (t: Target) => ("userId" in t ? `u:${t.userId}` : `i:${t.inviteId}`);
 const toInput = (g: NormalizedGrant): GrantInput => ({
   profile: g.profile,
-  scopes: g.scopes,
-  modifiers: g.modifiers,
+  permissions: g.permissions,
   dimensions: g.dimensions,
 });
 const errorInfo = (e: unknown): { code: string; message: string } => {
@@ -110,10 +109,18 @@ async function currentGrants(
     if (!(await belongsToTenant(ctx, client.tenantId, target.userId))) {
       fail("NOT_IN_TENANT", "A pessoa não faz parte deste tenant.");
     }
-    return await listGrants(ctx, target.userId, client._id);
+    return (await listGrants(ctx, target.userId, client._id)).map((g) => ({
+      profile: g.profile,
+      permissions: grantPermissions(g),
+      dimensions: g.dimensions,
+    }));
   }
   await openInvite(ctx, client, target.inviteId);
-  return (await pendingRow(ctx, target.inviteId, client._id))?.grants ?? [];
+  return ((await pendingRow(ctx, target.inviteId, client._id))?.grants ?? []).map((g) => ({
+    profile: g.profile,
+    permissions: grantPermissions(g),
+    dimensions: g.dimensions,
+  }));
 }
 
 function assertBatch(targets: Target[]) {
@@ -144,7 +151,7 @@ async function holdersByProfile(ctx: QueryCtx, client: Doc<"clients">) {
 
 // ---- Lista ----------------------------------------------------------------------
 
-type GrantFields = Pick<NormalizedGrant, "profile" | "scopes" | "modifiers" | "dimensions">;
+type GrantFields = Pick<NormalizedGrant, "profile" | "permissions" | "dimensions">;
 export type AppAccessRow =
   | ({
       kind: "user";
@@ -191,8 +198,7 @@ export async function listAppAccessRows(
       userId: g.userId,
       ...p,
       profile: g.profile,
-      scopes: g.scopes,
-      modifiers: g.modifiers,
+      permissions: grantPermissions(g),
       dimensions: g.dimensions,
     });
   }
@@ -210,7 +216,9 @@ export async function listAppAccessRows(
         grantKey: grantKey(g),
         email: invite.email,
         name: invite.name ?? null,
-        ...g,
+        profile: g.profile,
+        permissions: grantPermissions(g),
+        dimensions: g.dimensions,
       });
     }
   }
