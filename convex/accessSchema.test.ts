@@ -288,7 +288,10 @@ describe("accessSchema.set: permissões", () => {
         actor: system,
         clientId,
         ...valid,
-        permissions: [{ key: "pedidos:read" }, { key: "somente_leitura", requires: "pedidos:read" }],
+        permissions: [
+          { key: "pedidos:read" },
+          { key: "somente_leitura", requires: "pedidos:read" },
+        ],
       }),
     ).rejects.toThrow(/SCHEMA_IN_USE/);
   });
