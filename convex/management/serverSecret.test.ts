@@ -38,8 +38,7 @@ async function spa() {
     actor: system,
     clientId: app.clientDocId,
     profiles: [{ key: "gerente", dimensions: [] }],
-    scopes: [],
-    modifiers: [],
+    permissions: [],
     dimensions: [],
   });
   return { harness, app };

@@ -45,7 +45,7 @@ describe("Management API: notificações", () => {
     expect(row?.actor).toEqual({ type: "client", clientId: app.clientDocId });
   });
 
-  test("por userId, por perfil e por escopo", async () => {
+  test("por userId, por perfil e por permissão", async () => {
     const { call, ana, beto } = await env();
     const byUser = await call("POST", "/notifications", {
       ...msg,
@@ -57,11 +57,11 @@ describe("Management API: notificações", () => {
       audience: { kind: "grants", profiles: ["operador"] },
     });
     expect(byProfile.json.data.recipientCount).toBe(1);
-    const byScope = await call("POST", "/notifications", {
+    const byPermission = await call("POST", "/notifications", {
       ...msg,
-      audience: { kind: "grants", scopes: ["relatorios"] },
+      audience: { kind: "grants", permissions: ["relatorios"] },
     });
-    expect(byScope.json.data.recipientCount).toBe(1);
+    expect(byPermission.json.data.recipientCount).toBe(1);
   });
 
   test("não notifica quem não tem grant no client (422 via 400 user_without_grant)", async () => {
