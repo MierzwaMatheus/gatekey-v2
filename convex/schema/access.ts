@@ -117,8 +117,12 @@ export const accessTables = {
     clientId: v.id("clients"),
     userId: v.id("users"),
     profile: v.string(),
-    scopes: v.array(v.string()),
-    modifiers: v.array(v.string()),
+    /** Opcional só até a migração converter os documentos antigos. */
+    permissions: v.optional(v.array(v.string())),
+    /** Formato antigo, removido depois da migração. */
+    scopes: v.optional(v.array(v.string())),
+    /** Formato antigo, removido depois da migração. */
+    modifiers: v.optional(v.array(v.string())),
     dimensions: v.array(dimensionValue),
   })
     .index("by_user_client", ["userId", "clientId"])
@@ -185,8 +189,10 @@ export const accessTables = {
     grants: v.array(
       v.object({
         profile: v.string(),
-        scopes: v.array(v.string()),
-        modifiers: v.array(v.string()),
+        permissions: v.optional(v.array(v.string())),
+        /** Formato antigo, removido depois da migração. */
+        scopes: v.optional(v.array(v.string())),
+        modifiers: v.optional(v.array(v.string())),
         dimensions: v.array(dimensionValue),
       }),
     ),
@@ -204,8 +210,12 @@ export const accessTables = {
     /** E-mail normalizado (minúsculas, sem espaços). */
     email: v.string(),
     profile: v.string(),
-    scopes: v.array(v.string()),
-    modifiers: v.array(v.string()),
+    /** Opcional só até a migração converter os documentos antigos. */
+    permissions: v.optional(v.array(v.string())),
+    /** Formato antigo, removido depois da migração. */
+    scopes: v.optional(v.array(v.string())),
+    /** Formato antigo, removido depois da migração. */
+    modifiers: v.optional(v.array(v.string())),
     dimensions: v.array(dimensionValue),
     /** Hash do token do link; o token em claro só vai no e-mail. */
     tokenHash: v.string(),
