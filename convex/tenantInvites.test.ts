@@ -44,8 +44,7 @@ async function setup() {
       actor: system,
       clientId,
       profiles,
-      scopes: [],
-      modifiers: [],
+      permissions: [{ key: "links:read" }, { key: "links:write" }],
       dimensions: [],
     });
     return clientId;
@@ -76,7 +75,7 @@ describe("convite para o tenant com acessos configurados antes do aceite", () =>
       actor: system,
       inviteId,
       clientId: short,
-      grants: [{ profile: "usuario" }],
+      grants: [{ profile: "usuario", permissions: ["links:read"] }],
     });
     await root.mutation(internal.tenantInvites.setPendingAccess, {
       actor: system,
@@ -104,7 +103,13 @@ describe("convite para o tenant com acessos configurados antes do aceite", () =>
       (await root.query(internal.grants.listForUserClient, { userId: ana.userId, clientId })).map(
         (g) => g.profile,
       );
-    expect(await profiles(short)).toEqual(["usuario"]);
+    const shortGrants = await root.query(internal.grants.listForUserClient, {
+      userId: ana.userId,
+      clientId: short,
+    });
+    expect(shortGrants.map((g) => g.profile)).toEqual(["usuario"]);
+    expect(shortGrants[0]?.permissions).toEqual(["links:read"]);
+    expect(shortGrants[0]?.scopes).toBeUndefined();
     expect(await profiles(tucano)).toEqual(["root"]);
     const invite = await root.run((ctx) => ctx.db.get("tenantInvites", inviteId));
     expect(invite?.status).toBe("accepted");
@@ -134,7 +139,7 @@ describe("convite para o tenant com acessos configurados antes do aceite", () =>
       actor: system,
       inviteId,
       clientId: short,
-      grants: [{ profile: "usuario" }],
+      grants: [{ profile: "usuario", permissions: ["links:read"] }],
     });
     const ana = await signUp(t, root, "ana@mmlo.app");
     const result = await root.mutation(internal.access.resolveAccess, {
@@ -142,6 +147,38 @@ describe("convite para o tenant com acessos configurados antes do aceite", () =>
       clientId: short,
     });
     expect(result.status).toBe("allowed");
+  });
+
+  test("aceita pendingAppAccess legado (só com scopes/modifiers) convertendo em permissions", async () => {
+    const { root, t, tenantId, short } = await setup();
+    const { inviteId, token } = await root.action(internal.tenantInvites.send, {
+      actor: system,
+      tenantId,
+      email: "legado@mmlo.app",
+    });
+    await root.run((ctx) =>
+      ctx.db.insert("pendingAppAccess", {
+        tenantId,
+        inviteId,
+        clientId: short,
+        grants: [
+          {
+            profile: "usuario",
+            scopes: ["links:read"],
+            modifiers: ["links:write"],
+            dimensions: [],
+          },
+        ],
+      }),
+    );
+    const ana = await signUp(t, root, "legado@mmlo.app");
+    await t.withIdentity(ana.identity).mutation(api.tenantInvites.accept, { token });
+    const grants = await root.query(internal.grants.listForUserClient, {
+      userId: ana.userId,
+      clientId: short,
+    });
+    expect(grants).toHaveLength(1);
+    expect(grants[0]?.permissions).toEqual(["links:read", "links:write"]);
   });
 
   test("não convida duas vezes o mesmo e-mail no tenant", async () => {
