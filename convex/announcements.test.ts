@@ -110,6 +110,41 @@ describe("announcements (núcleo)", () => {
     expect(left).toEqual({ doc: null, reads: [], img: null });
   });
 
+  test("normaliza audience grants para sempre gravar permissions sem scopes", async () => {
+    const { harness, base } = await env();
+    const { announcementId } = await harness.root.mutation(internal.announcements.create, {
+      ...base(),
+      audience: { kind: "grants", profiles: ["gerente"], scopes: ["legado"] },
+    });
+    const created = await harness.root.run(
+      async (ctx) => await ctx.db.get("announcements", announcementId),
+    );
+    expect(created?.audience).toEqual({
+      kind: "grants",
+      profiles: ["gerente"],
+      permissions: [],
+    });
+
+    const { actor, title, description, imageStorageIds, expiresAt } = base();
+    await harness.root.mutation(internal.announcements.update, {
+      actor,
+      announcementId,
+      title,
+      description,
+      imageStorageIds,
+      expiresAt,
+      audience: { kind: "grants", profiles: ["gerente"], scopes: ["legado"] },
+    });
+    const updated = await harness.root.run(
+      async (ctx) => await ctx.db.get("announcements", announcementId),
+    );
+    expect(updated?.audience).toEqual({
+      kind: "grants",
+      profiles: ["gerente"],
+      permissions: [],
+    });
+  });
+
   test("lista do client, mais novas primeiro, com URLs das imagens", async () => {
     const { harness, app, base, image } = await env();
     await harness.root.mutation(internal.announcements.create, { ...base(), title: "um" });

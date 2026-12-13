@@ -318,4 +318,35 @@ describe("migrations/permissions.run", () => {
     const grants = await c.t.run((ctx) => ctx.db.query("grants").collect());
     expect(grants.every((g) => g.permissions?.[0] === "m" && !("modifiers" in g))).toBe(true);
   });
+
+  test("migra público de announcements com scopes legado para permissions", async () => {
+    const c = await setup();
+    const annId = await c.t.run((ctx) =>
+      ctx.db.insert("announcements", {
+        tenantId: c.tenantId,
+        clientId: c.clientId,
+        title: "Novidade legada",
+        description: "Texto",
+        imageStorageIds: [],
+        audience: { kind: "grants", profiles: ["admin"], scopes: ["pedidos:read"] },
+        expiresAt: Date.now() + 86_400_000,
+        createdAt: Date.now(),
+        createdBy: { type: "system" },
+      }),
+    );
+
+    const report = await c.t.action(internal.migrations.permissions.run, {});
+    expect(report.announcements).toEqual({ converted: 1, skipped: 0, errors: [] });
+
+    const doc = await c.t.run((ctx) => ctx.db.get(annId));
+    expect(doc!.audience).toEqual({
+      kind: "grants",
+      profiles: ["admin"],
+      permissions: ["pedidos:read"],
+    });
+    expect("scopes" in doc!.audience).toBe(false);
+
+    const again = await c.t.action(internal.migrations.permissions.run, {});
+    expect(again.announcements).toEqual({ converted: 0, skipped: 1, errors: [] });
+  });
 });

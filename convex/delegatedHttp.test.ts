@@ -126,6 +126,30 @@ describe("HTTP API: /t/<slug>/api/user-management", () => {
     expect(ids).toContain(userAzul);
     expect(ids).not.toContain(userVerde);
 
+    // Grant legado no banco ainda devolve permissions (nunca scopes/modifiers crus) em GET /users
+    const legacyUser = await registerUser(root);
+    await root.run(async (ctx) => {
+      await ctx.db.insert("grants", {
+        tenantId,
+        clientId: clientDocId,
+        userId: legacyUser,
+        profile: "operador",
+        scopes: ["dados:read"],
+        modifiers: [],
+        dimensions: [{ dimension: "empresa", entityId: empAzul }],
+      });
+    });
+    const legacyList = await call("GET", "/users");
+    const legacyRow = (
+      legacyList.json.users as {
+        userId: string;
+        grants: { permissions?: string[]; scopes?: string[]; modifiers?: string[] }[];
+      }[]
+    ).find((u) => u.userId === legacyUser);
+    expect(legacyRow?.grants[0]?.permissions).toEqual(["dados:read"]);
+    expect(legacyRow?.grants[0]).not.toHaveProperty("scopes");
+    expect(legacyRow?.grants[0]).not.toHaveProperty("modifiers");
+
     const entitiesRes = await call("GET", "/entities");
     expect(entitiesRes.status).toBe(200);
     expect((entitiesRes.json.entities as { _id: string }[]).map((e) => e._id)).toEqual([empAzul]);
