@@ -11,30 +11,32 @@ import {
 
 const base: LineGrant = {
   profile: "gerente",
-  scopes: ["pedidos:read"],
-  modifiers: ["homologa"],
+  permissions: ["pedidos:read", "homologa"],
   dimensions: [{ dimension: "regional", entityId: "sul" }],
 };
-const modifiers = [{ key: "homologa" }, { key: "edita", requires: "homologa" }, { key: "exporta" }];
+const permissions = [
+  { key: "pedidos:read" },
+  { key: "homologa" },
+  { key: "edita", requires: "homologa" },
+  { key: "exporta" },
+];
 
 describe("diffOf / applyDiff", () => {
   test("a linha guarda só a diferença e acompanha mudanças da base", () => {
-    const edited: LineGrant = { ...base, modifiers: ["exporta"] };
+    const edited: LineGrant = { ...base, permissions: ["pedidos:read", "exporta"] };
     const diff = diffOf(base, edited);
     expect(diff).toEqual({
-      addModifiers: ["exporta"],
-      removeModifiers: ["homologa"],
-      addScopes: [],
-      removeScopes: [],
+      addPermissions: ["exporta"],
+      removePermissions: ["homologa"],
     });
     // A base ganha "edita" (que exige "homologa"): a linha não tem homologa, então não leva edita.
-    const novaBase = { ...base, modifiers: ["homologa", "edita"] };
-    expect(applyDiff(novaBase, diff, modifiers).modifiers).toEqual(["exporta"]);
-    // Ganha um escopo na base: a linha acompanha.
-    expect(applyDiff({ ...base, scopes: ["pedidos:read", "x"] }, diff, modifiers).scopes).toEqual([
-      "pedidos:read",
-      "x",
-    ]);
+    const novaBase = { ...base, permissions: ["pedidos:read", "homologa", "edita"] };
+    expect(applyDiff(novaBase, diff, permissions).permissions).toEqual(["pedidos:read", "exporta"]);
+    // Ganha uma permissão independente na base: a linha acompanha.
+    expect(
+      applyDiff({ ...base, permissions: ["pedidos:read", "homologa", "x"] }, diff, permissions)
+        .permissions,
+    ).toEqual(["pedidos:read", "exporta", "x"]);
   });
 
   test("entidade trocada na linha fica, mesmo se a base mudar", () => {
@@ -45,7 +47,7 @@ describe("diffOf / applyDiff", () => {
     const out = applyDiff(
       { ...base, dimensions: [{ dimension: "regional", entityId: "leste" }] },
       diff,
-      modifiers,
+      permissions,
     );
     expect(out.dimensions).toEqual([{ dimension: "regional", entityId: "norte" }]);
   });
@@ -53,21 +55,19 @@ describe("diffOf / applyDiff", () => {
   test("sem ajuste, a linha é a base", () => {
     const diff = diffOf(base, base);
     expect(isEmptyDiff(diff)).toBe(true);
-    expect(applyDiff(base, diff, modifiers)).toEqual(base);
+    expect(applyDiff(base, diff, permissions)).toEqual(base);
   });
 });
 
 describe("diffLabel", () => {
   test("mostra só o que difere", () => {
     const diff = {
-      addModifiers: ["exporta"],
-      removeModifiers: ["homologa"],
-      addScopes: [],
-      removeScopes: ["pedidos:read"],
+      addPermissions: ["exporta"],
+      removePermissions: ["homologa", "pedidos:read"],
       dimensions: [{ dimension: "regional", entityId: "norte" }],
     };
-    expect(diffLabel(diff, { modifier: (k) => k, scope: (k) => k, entity: () => "Norte" })).toBe(
-      "−homologa +exporta · −pedidos:read · Norte",
+    expect(diffLabel(diff, { permission: (k) => k, entity: () => "Norte" })).toBe(
+      "−homologa −pedidos:read +exporta · Norte",
     );
   });
 });
