@@ -73,8 +73,7 @@ describe("OIDC /token endpoint", () => {
       actor: SYSTEM_ACTOR,
       clientId: clientDocId,
       profiles: [{ key: "admin", dimensions: [] }],
-      scopes: [{ key: "links:write" }],
-      modifiers: [{ key: "bypass_limit" }],
+      permissions: [{ key: "links:write" }, { key: "bypass_limit" }],
       dimensions: [],
     });
     await harness.root.mutation(internal.grants.grant, {
@@ -82,8 +81,7 @@ describe("OIDC /token endpoint", () => {
       clientId: clientDocId,
       userId: user.userId,
       profile: "admin",
-      scopes: ["links:write"],
-      modifiers: ["bypass_limit"],
+      permissions: ["links:write", "bypass_limit"],
     });
     await harness.root.mutation(internal.userProfiles.setMetadata, {
       actor: SYSTEM_ACTOR,
@@ -138,8 +136,7 @@ describe("OIDC /token endpoint", () => {
     expect(atPayload.roles).toEqual(["admin"]);
     expect(atPayload.access).toEqual({
       profiles: ["admin"],
-      scopes: ["links:write"],
-      modifiers: ["bypass_limit"],
+      permissions: ["bypass_limit", "links:write"],
     });
     expect(atPayload.profile).toEqual({ email: "alice@mmlo.app", email_verified: true });
     expect((atPayload.exp as number) - (atPayload.iat as number)).toBe(300);
@@ -483,8 +480,7 @@ describe("OIDC /token endpoint", () => {
       actor: SYSTEM_ACTOR,
       clientId: clientDocId,
       profiles: [{ key: "manager", dimensions: ["loja"] }],
-      scopes: [{ key: "orders:read" }],
-      modifiers: [],
+      permissions: [{ key: "orders:read" }],
       dimensions: [{ key: "loja", entityType: "loja" }],
     });
     const g1 = await harness.root.mutation(internal.grants.grant, {
@@ -492,7 +488,7 @@ describe("OIDC /token endpoint", () => {
       clientId: clientDocId,
       userId: user.userId,
       profile: "manager",
-      scopes: ["orders:read"],
+      permissions: ["orders:read"],
       dimensions: [{ dimension: "loja", entityId: lojaA }],
     });
     const g2 = await harness.root.mutation(internal.grants.grant, {
@@ -500,7 +496,7 @@ describe("OIDC /token endpoint", () => {
       clientId: clientDocId,
       userId: user.userId,
       profile: "manager",
-      scopes: ["orders:read"],
+      permissions: ["orders:read"],
       dimensions: [{ dimension: "loja", entityId: lojaB }],
     });
 
@@ -668,5 +664,62 @@ describe("OIDC /token endpoint", () => {
     expect(rts.every((r) => r.status === "revoked" && r.revokedReason === "session_ended")).toBe(
       true,
     );
+  });
+
+  test("emite access.permissions e grants[].permissions a partir de grant legado (scopes/modifiers)", async () => {
+    const harness = createOidcTest();
+    const { tenantId, clientDocId, clientId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      name: "Legacy App",
+      signupMode: "invite",
+      redirectUris: ["https://app.mmlo.app/callback"],
+    });
+    const user = await createVerifiedUser(harness, "legacy@mmlo.app");
+    await harness.root.run(async (ctx) => {
+      await ctx.db.insert("grants", {
+        tenantId,
+        clientId: clientDocId,
+        userId: user.userId,
+        profile: "admin",
+        scopes: ["links:write"],
+        modifiers: ["bypass_limit"],
+        dimensions: [],
+      });
+    });
+
+    const code = await issueAuthCode(harness, {
+      slug: "mmlo",
+      clientId,
+      redirectUri: "https://app.mmlo.app/callback",
+      asUser: user.asUser,
+    });
+    const tokenRes = await postToken(harness, "mmlo", {
+      grant_type: "authorization_code",
+      client_id: clientId,
+      redirect_uri: "https://app.mmlo.app/callback",
+      code,
+      code_verifier: VERIFIER,
+    });
+    expect(tokenRes.status).toBe(200);
+    const { access_token } = await tokenRes.json();
+    const disc = await (
+      await harness.root.fetch("/t/mmlo/.well-known/openid-configuration")
+    ).json();
+    const jwks = createLocalJWKSet(await (await harness.root.fetch("/t/mmlo/jwks")).json());
+    const { payload } = await jwtVerify(access_token, jwks, {
+      issuer: disc.issuer,
+      audience: clientId,
+    });
+    expect(payload.access).toEqual({
+      profiles: ["admin"],
+      permissions: ["bypass_limit", "links:write"],
+    });
+    expect(payload.grants).toEqual([
+      {
+        profile: "admin",
+        permissions: ["bypass_limit", "links:write"],
+        dimensions: {},
+      },
+    ]);
   });
 });

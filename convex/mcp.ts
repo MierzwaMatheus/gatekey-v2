@@ -59,7 +59,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
   title: "GateKey Root MCP",
   version: "1.0.0",
   instructions:
-    "Servidor MCP administrativo do GateKey. Todas as operações respeitam a autorização do usuário autenticado (super admin ou admin do tenant — promovível via users_set_tenant_role). Operações destrutivas ou de revogação exigem confirm: true. Perfis no accessSchema podem habilitar managesUsers: true para delegar gestão de usuários no painel (/admin/users) e via API HTTP autenticada pelo usuário (/t/<slug>/api/user-management/* / createUserManagementClient do @gatekey/sdk-react): sem dimensões (ex.: Root) gerencia todo o app; com dimensões (ex.: empresa) fica travado às entidades do gestor (e filhas via dependsOn) e a um subconjunto dos seus scopes/modifiers, sem auto-edição.",
+    "Servidor MCP administrativo do GateKey. Todas as operações respeitam a autorização do usuário autenticado (super admin ou admin do tenant — promovível via users_set_tenant_role). Operações destrutivas ou de revogação exigem confirm: true. Perfis no accessSchema podem habilitar managesUsers: true para delegar gestão de usuários no painel (/admin/users) e via API HTTP autenticada pelo usuário (/t/<slug>/api/user-management/* / createUserManagementClient do @gatekey/sdk-react): sem dimensões (ex.: Root) gerencia todo o app; com dimensões (ex.: empresa) fica travado às entidades do gestor (e filhas via dependsOn) e a um subconjunto das suas permissions, sem auto-edição.",
   consentUrl: `${SITE_URL}/connect`,
   scopes: {
     "admin:read":
@@ -396,7 +396,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
     // ---- Access Schema ------------------------------------------------------
     access_schema_get: tool({
       description:
-        "Consulta o accessSchema atual (perfis, escopos, modificadores, dimensões e versão) de um client.",
+        "Consulta o accessSchema atual (perfis, permissões, dimensões e versão) de um client.",
       args: { clientId: v.id("clients") },
       annotations: { readOnlyHint: true },
       scope: "admin:read",
@@ -409,7 +409,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 
     access_schema_set: tool({
       description:
-        "Define ou atualiza o accessSchema de um client (perfis, escopos, modificadores e dimensões) e retorna a nova versão. Perfis com managesUsers: true habilitam gestão delegada de usuários no app (painel /admin/users e API /t/<slug>/api/user-management/*): perfis sem dimensões gerenciam o app todo; perfis com dimensões ficam restritos às entidades do gestor (e filhas via dependsOn) e aos seus scopes/modifiers. Numa dimensão, entityTypes (inclui entityType) aceita mais de um tipo (ex.: área ou departamento; o token traz o tipo escolhido) e within trava a escolha dentro de uma ou várias entidades (ex.: só departamentos da empresa InBot). O schema é recusado se deixar de fora um acesso que já existe.",
+        "Define ou atualiza o accessSchema de um client (perfis, permissões e dimensões) e retorna a nova versão. Cada permissão tem key, description opcional e requires opcional (outra permissão exigida); cada perfil pode limitar permissions (vazio = aceita todas) e definir defaultPermissions. Perfis com managesUsers: true habilitam gestão delegada de usuários no app (painel /admin/users e API /t/<slug>/api/user-management/*): perfis sem dimensões gerenciam o app todo; perfis com dimensões ficam restritos às entidades do gestor (e filhas via dependsOn) e às suas permissions. Numa dimensão, entityTypes (inclui entityType) aceita mais de um tipo (ex.: área ou departamento; o token traz o tipo escolhido) e within trava a escolha dentro de uma ou várias entidades (ex.: só departamentos da empresa InBot). O schema é recusado se deixar de fora um acesso que já existe.",
       args: {
         clientId: v.id("clients"),
         ...accessSchemaFields,
@@ -608,7 +608,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 
     access_bulk_list: tool({
       description:
-        "Lista quem tem acesso a um app: uma linha por grant (usuários e convidados), com perfil, entidades, escopos, modificadores e se está suspenso. Use o grantId (ou inviteId + grantKey) para revogar em lote.",
+        "Lista quem tem acesso a um app: uma linha por grant (usuários e convidados), com perfil, entidades, permissões e se está suspenso. Use o grantId (ou inviteId + grantKey) para revogar em lote.",
       args: { clientId: v.id("clients") },
       annotations: { readOnlyHint: true },
       scope: "admin:read",
@@ -817,8 +817,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
     }),
 
     grants_grant: tool({
-      description:
-        "Concede um grant (perfil, escopos, modificadores e dimensões) a um usuário num client.",
+      description: "Concede um grant (perfil, permissões e dimensões) a um usuário num client.",
       args: {
         clientId: v.id("clients"),
         userId: v.id("users"),
@@ -1051,7 +1050,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 
     announcements_create: tool({
       description:
-        'Publica uma novidade (WhatsNew) num client. Público: {"kind":"all"} (todos com grant), {"kind":"users","userIds":[...]} ou {"kind":"grants","profiles":[...],"scopes":[...]}. Prazo por expiresAt (epoch ms) ou expiresInDays (padrão 30). Sem imagens pelo MCP (use o painel). Grava no audit log.',
+        'Publica uma novidade (WhatsNew) num client. Público: {"kind":"all"} (todos com grant), {"kind":"users","userIds":[...]} ou {"kind":"grants","profiles":[...],"permissions":[...]}. Prazo por expiresAt (epoch ms) ou expiresInDays (padrão 30). Sem imagens pelo MCP (use o painel). Grava no audit log.',
       args: { clientId: v.id("clients"), ...announcementToolFields },
       scope: "admin:write",
       handler: async (ctx, args, user) => {
@@ -1117,7 +1116,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 
     notifications_send: tool({
       description:
-        'Envia uma notificação (sino) aos usuários com grant num client. Público: {"kind":"all"}, {"kind":"users","userIds":[...]} ou {"kind":"grants","profiles":[...],"scopes":[...]}. Link opcional https:// ou caminho /... Grava no audit log.',
+        'Envia uma notificação (sino) aos usuários com grant num client. Público: {"kind":"all"}, {"kind":"users","userIds":[...]} ou {"kind":"grants","profiles":[...],"permissions":[...]}. Link opcional https:// ou caminho /... Grava no audit log.',
       args: {
         clientId: v.id("clients"),
         title: v.string(),

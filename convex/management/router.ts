@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../_generated/server";
+import { grantPermissions } from "../lib/grantInput";
 import type { ManagementScope } from "../lib/managementScopes";
 import { authenticate, type ManagementAuth } from "./auth";
 import { apiError, apiJson, errorResponse } from "./response";
@@ -91,12 +92,11 @@ function dimensions(body: Json): { dimension: string; entityId: Id<"entities"> }
 
 type GrantBody = {
   profile: string;
-  scopes?: string[];
-  modifiers?: string[];
+  permissions?: string[];
   dimensions?: { dimension: string; entityId: Id<"entities"> }[];
 };
 
-/** Um grant do corpo: `{profile, scopes?, modifiers?, dimensions?}`. */
+/** Um grant do corpo: `{profile, permissions?, dimensions?}`. */
 function grantItem(raw: unknown, where: string): GrantBody {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     bad(`Cada item de "${where}" tem de ser um objeto.`);
@@ -104,8 +104,7 @@ function grantItem(raw: unknown, where: string): GrantBody {
   const item = raw as Json;
   return {
     profile: str(item, "profile", true),
-    scopes: strList(item, "scopes"),
-    modifiers: strList(item, "modifiers"),
+    permissions: strList(item, "permissions"),
     dimensions: dimensions(item),
   };
 }
@@ -156,8 +155,7 @@ const entityOut = (e: Doc<"entities">) => ({
 const grantOut = (g: Doc<"grants">) => ({
   id: g._id,
   profile: g.profile,
-  scopes: g.scopes,
-  modifiers: g.modifiers,
+  permissions: grantPermissions(g),
   dimensions: g.dimensions,
 });
 
@@ -294,7 +292,11 @@ const routes: Route[] = [
           id,
           email,
           profile,
-          grants: grants.map((g) => ({ ...g })),
+          grants: grants.map((g) => ({
+            profile: g.profile,
+            permissions: grantPermissions(g),
+            dimensions: g.dimensions,
+          })),
           expiresAt,
         })),
         result,
@@ -315,8 +317,7 @@ const routes: Route[] = [
         email: str(body, "email", true),
         name: str(body, "name"),
         profile: str(body, "profile", true),
-        scopes: strList(body, "scopes"),
-        modifiers: strList(body, "modifiers"),
+        permissions: strList(body, "permissions"),
         dimensions: dimensions(body),
       });
       return apiJson({ data: result }, 201);
@@ -441,8 +442,7 @@ const routes: Route[] = [
         clientId: auth.client._id,
         userId,
         profile: str(body, "profile", true),
-        scopes: strList(body, "scopes"),
-        modifiers: strList(body, "modifiers"),
+        permissions: strList(body, "permissions"),
         dimensions: dimensions(body),
       });
       const grant = await ctx.runQuery(internal.management.store.getGrant, {
@@ -527,7 +527,7 @@ const routes: Route[] = [
       let audience:
         | { kind: "all" }
         | { kind: "users"; userIds: Id<"users">[] }
-        | { kind: "grants"; profiles: string[]; scopes: string[] };
+        | { kind: "grants"; profiles: string[]; permissions: string[] };
       if (a.kind === "all") audience = { kind: "all" };
       else if (a.kind === "users") {
         const ids = strList(a, "userIds");
@@ -543,7 +543,7 @@ const routes: Route[] = [
         audience = {
           kind: "grants",
           profiles: strList(a, "profiles") ?? [],
-          scopes: strList(a, "scopes") ?? [],
+          permissions: strList(a, "permissions") ?? [],
         };
       } else {
         bad('"audience.kind" tem de ser "all", "users" ou "grants".');

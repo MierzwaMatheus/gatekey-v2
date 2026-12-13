@@ -485,9 +485,19 @@ describe("Servidor MCP do root", () => {
           name: "access_schema_set",
           arguments: {
             clientId: createdClient.id,
-            profiles: [{ key: "operador", name: "Operador", dimensions: ["loja"] }],
-            scopes: [{ key: "read" }],
-            modifiers: [],
+            profiles: [
+              {
+                key: "operador",
+                name: "Operador",
+                dimensions: ["loja"],
+                permissions: ["read", "write"],
+                defaultPermissions: ["read"],
+              },
+            ],
+            permissions: [
+              { key: "read", description: "Leitura" },
+              { key: "write", description: "Escrita", requires: "read" },
+            ],
             dimensions: [{ key: "loja", name: "Loja", entityType: "loja" }],
           },
         },
@@ -495,6 +505,27 @@ describe("Servidor MCP do root", () => {
       ),
     ) as { version: number };
     expect(schemaVersion.version).toBe(1);
+
+    const schemaRead = parseToolJson(
+      await rpc(
+        root,
+        "tools/call",
+        { name: "access_schema_get", arguments: { clientId: createdClient.id } },
+        adminAKey,
+      ),
+    ) as {
+      permissions: Array<{ key: string; requires?: string }>;
+      profiles: Array<{ key: string; permissions?: string[]; defaultPermissions?: string[] }>;
+    };
+    expect(schemaRead.permissions).toEqual([
+      { key: "read", description: "Leitura" },
+      { key: "write", description: "Escrita", requires: "read" },
+    ]);
+    expect(schemaRead.profiles[0]).toMatchObject({
+      key: "operador",
+      permissions: ["read", "write"],
+      defaultPermissions: ["read"],
+    });
 
     // 5. Grants + confirm: true na revogação
     const granted = parseToolJson(
@@ -507,8 +538,7 @@ describe("Servidor MCP do root", () => {
             clientId: createdClient.id,
             userId: memberId,
             profile: "operador",
-            scopes: ["read"],
-            modifiers: [],
+            permissions: ["read"],
             dimensions: [{ dimension: "loja", entityId: loja.entityId }],
           },
         },
@@ -523,8 +553,9 @@ describe("Servidor MCP do root", () => {
         { name: "grants_list_users", arguments: { clientId: createdClient.id } },
         adminAKey,
       ),
-    ) as { page: Array<{ userId: string }> };
+    ) as { page: Array<{ userId: string; grants: Array<{ permissions?: string[] }> }> };
     expect(usersWithGrants.page.map((u) => u.userId)).toEqual([memberId]);
+    expect(usersWithGrants.page[0]?.grants[0]?.permissions).toEqual(["read"]);
 
     const revokeNoConfirm = parseToolError(
       await rpc(
@@ -554,8 +585,7 @@ describe("Servidor MCP do root", () => {
             clientId: createdClient.id,
             email: "convidado@mmlo.app",
             profile: "operador",
-            scopes: ["read"],
-            modifiers: [],
+            permissions: ["read"],
             dimensions: [{ dimension: "loja", entityId: loja.entityId }],
           },
         },

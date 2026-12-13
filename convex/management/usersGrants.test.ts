@@ -50,12 +50,15 @@ describe("Management API: PUT /grants/users/:userId", () => {
     const userId = await mkMember(harness, app.tenantId);
     await grantTo(harness, app.clientDocId, userId, "gerente");
     const res = await call("PUT", `/grants/users/${userId}`, {
-      grants: [{ profile: "operador", scopes: ["relatorios"] }],
+      grants: [{ profile: "operador", permissions: ["relatorios"] }],
     });
     expect(res.status).toBe(200);
     expect(res.json.data.userId).toBe(userId);
     expect(res.json.data.grants).toHaveLength(1);
-    expect(res.json.data.grants[0]).toMatchObject({ profile: "operador", scopes: ["relatorios"] });
+    expect(res.json.data.grants[0]).toMatchObject({
+      profile: "operador",
+      permissions: ["relatorios"],
+    });
     const listed = await call("GET", `/grants?userId=${userId}`);
     expect(listed.json.data[0].grants.map((g: { profile: string }) => g.profile)).toEqual([
       "operador",
