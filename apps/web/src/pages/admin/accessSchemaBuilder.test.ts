@@ -7,6 +7,7 @@ import {
   fromSchemaDoc,
   slugifyKey,
   toSchemaPayload,
+  togglePermission,
   validateSchemaDraft,
   type SchemaDraft,
 } from "./accessSchemaBuilder";
@@ -28,10 +29,11 @@ describe("accessSchemaBuilder", () => {
     expect(validateSchemaDraft(levels).valid).toBe(true);
     expect(validateSchemaDraft(matrix).valid).toBe(true);
     expect(matrix.dimensions[0]?.entityType).toBe("loja");
+    expect(levels.permissions.map((p) => p.key)).toEqual(["read", "write", "export"]);
     expect(validateSchemaDraft(GUIDE_EXAMPLE_SCHEMA).valid).toBe(true);
   });
 
-  it("validateSchemaDraft detecta ciclos, dependência ausente no perfil e multiple inválido", () => {
+  it("validateSchemaDraft detecta ciclos, dependência ausente no perfil, multiple inválido e regras de permissions", () => {
     const bad: SchemaDraft = {
       dimensions: [
         { key: "regional", name: "Regional", entityType: "regional", dependsOn: "loja" },
@@ -44,11 +46,15 @@ describe("accessSchemaBuilder", () => {
           description: "",
           dimensions: ["loja"],
           multiple: ["regional"],
-          defaultScopes: ["inexistente"],
+          permissions: ["approve"],
+          defaultPermissions: ["inexistente", "read", "approve"],
         },
       ],
-      scopes: [{ key: "read", description: "Ler" }],
-      modifiers: [{ key: "export", description: "Exportar", requires: "export" }],
+      permissions: [
+        { key: "read", description: "Ler", requires: "" },
+        { key: "export", description: "Exportar", requires: "export" },
+        { key: "approve", description: "Aprovar", requires: "export" },
+      ],
     };
 
     const res = validateSchemaDraft(bad);
@@ -57,14 +63,29 @@ describe("accessSchemaBuilder", () => {
     expect(res.profiles[0]?.some((m) => /depende de "regional"/i.test(m))).toBe(true);
     expect(res.profiles[0]?.some((m) => /não está no perfil/i.test(m))).toBe(true);
     expect(res.profiles[0]?.some((m) => /inexistente/i.test(m))).toBe(true);
-    expect(res.modifiers[0]?.some((m) => /si mesmo/i.test(m))).toBe(true);
+    expect(res.profiles[0]?.some((m) => /não aceita "export"/i.test(m))).toBe(true);
+    expect(res.profiles[0]?.some((m) => /vem marcada.*não.*aceita/i.test(m))).toBe(true);
+    expect(res.profiles[0]?.some((m) => /vem marcada sem "export"/i.test(m))).toBe(true);
+    expect(res.permissions[1]?.some((m) => /si mesm/i.test(m))).toBe(true);
+  });
+
+  it("togglePermission puxa cadeia de requires ao marcar e solta dependentes ao desmarcar", () => {
+    const perms = [
+      { key: "homologacao" },
+      { key: "editor", requires: "homologacao" },
+      { key: "gestor", requires: "editor" },
+    ];
+    expect(togglePermission(perms, [], "gestor")).toEqual(["homologacao", "editor", "gestor"]);
+    expect(togglePermission(perms, ["homologacao", "editor", "gestor"], "editor")).toEqual([
+      "homologacao",
+    ]);
   });
 
   it("toSchemaPayload e fromSchemaDoc preservam todas as regras avançadas", () => {
     const payload = toSchemaPayload(GUIDE_EXAMPLE_SCHEMA);
     expect(payload.profiles.find((p) => p.key === "admin")?.managesUsers).toBe(true);
     expect(payload.profiles.find((p) => p.key === "gerente")?.multiple).toEqual(["loja"]);
-    expect(payload.modifiers.find((m) => m.key === "approve")?.requires).toBe("export");
+    expect(payload.permissions.find((p) => p.key === "approve")?.requires).toBe("export");
 
     const roundtrip = fromSchemaDoc({
       ...payload,
@@ -75,10 +96,14 @@ describe("accessSchemaBuilder", () => {
       version: 3,
     });
     expect(roundtrip.profiles.find((p) => p.key === "gerente")?.multiple).toEqual(["loja"]);
-    expect(roundtrip.modifiers.find((m) => m.key === "approve")?.requires).toBe("export");
+    expect(roundtrip.permissions.find((p) => p.key === "approve")?.requires).toBe("export");
+    expect(roundtrip.profiles.find((p) => p.key === "admin")?.defaultPermissions).toEqual([
+      "read",
+      "write",
+    ]);
   });
 
-  it("buildPreviewTokenClaims gera claims reais e aplica mappers do client", () => {
+  it("buildPreviewTokenClaims gera claims reais com permissions e aplica mappers do client", () => {
     const claims = buildPreviewTokenClaims({
       draft: GUIDE_EXAMPLE_SCHEMA,
       clientId: "portal-vendas",
@@ -98,8 +123,7 @@ describe("accessSchemaBuilder", () => {
       ],
       grant: {
         profile: "gerente",
-        scopes: ["read"],
-        modifiers: ["export"],
+        permissions: ["read", "export"],
         dimensions: [
           { dimension: "regional", entityId: "ent_reg_1" },
           { dimension: "loja", entityId: "ent_loja_1" },
@@ -113,12 +137,20 @@ describe("accessSchemaBuilder", () => {
 
     expect(claims.gv).toBe(1);
     expect(claims.roles).toEqual(["gerente"]);
+    expect(claims.access).toEqual({ profiles: ["gerente"], permissions: ["export", "read"] });
     expect(claims.permissoes).toEqual(["gerente:loja-01"]);
     expect(claims.sistema).toBe("gatekey");
     expect(
-      (claims.grants as Array<{ dimensions: Record<string, { id: string }> }>)[0]?.dimensions.loja
-        ?.id,
-    ).toBe("loja-01");
+      (
+        claims.grants as Array<{
+          permissions: string[];
+          dimensions: Record<string, { id: string }>;
+        }>
+      )[0],
+    ).toMatchObject({
+      permissions: ["export", "read"],
+      dimensions: { loja: { id: "loja-01" } },
+    });
   });
 
   it("toSchemaPayload e fromSchemaDoc levam os tipos extras e a trava da dimensão", () => {
