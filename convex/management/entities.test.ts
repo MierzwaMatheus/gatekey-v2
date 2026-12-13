@@ -112,6 +112,9 @@ describe("Management API: entidades", () => {
     const dup = await call("POST", "/entities", { type: "loja", name: "B", externalId: "dup" });
     expect(dup.status).toBe(409);
     expect(dup.json).toEqual({ error: "external_id_taken", message: expect.any(String) });
+    const sameName = await call("POST", "/entities", { type: "loja", name: "a" });
+    expect(sameName.status).toBe(409);
+    expect(sameName.json.error).toBe("entity_name_taken");
     expect((await call("POST", "/entities", { type: "loja" })).json.error).toBe("invalid_request");
     expect((await call("POST", "/entities", { type: 1, name: "x" })).status).toBe(400);
     expect((await call("GET", "/entities/nao-e-um-id")).status).toBe(404);
