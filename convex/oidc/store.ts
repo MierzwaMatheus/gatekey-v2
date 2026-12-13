@@ -11,6 +11,7 @@ import { resolveUserClientAccess } from "../access";
 import { identityForClient } from "../userPrefs";
 import { recordAudit } from "../audit";
 import { scheduleBackchannelLogout } from "../backchannel";
+import { grantPermissions } from "../lib/grantInput";
 import { bumpGrantVersion } from "../lib/grantVersion";
 import { resolveSession } from "../lib/session";
 import { getPrimaryEmail } from "../lib/userEmails";
@@ -732,8 +733,7 @@ async function loadUserTokenContext(
       );
       return {
         profile: g.profile,
-        scopes: g.scopes,
-        modifiers: g.modifiers,
+        permissions: grantPermissions(g),
         dimensions,
       };
     }),

@@ -23,8 +23,7 @@ export type TokenGrantDimension = {
 
 export type TokenGrant = {
   profile: string;
-  scopes: string[];
-  modifiers: string[];
+  permissions: string[];
   dimensions: TokenGrantDimension[];
 };
 
@@ -51,8 +50,7 @@ export type ClaimsDimension = { id: string; type?: string; name?: string };
 
 export type ClaimsGrant = {
   profile: string;
-  scopes: string[];
-  modifiers: string[];
+  permissions: string[];
   dimensions: Record<string, ClaimsDimension>;
 };
 
@@ -65,7 +63,7 @@ export type UserProfileClaims = {
 
 export type BaseAccessClaims = {
   gv: number;
-  access: { profiles: string[]; scopes: string[]; modifiers: string[] };
+  access: { profiles: string[]; permissions: string[] };
   roles: string[];
   grants: ClaimsGrant[];
   profile: UserProfileClaims;
@@ -108,14 +106,13 @@ export function buildBaseAccessClaims(user: TokenUserContext): BaseAccessClaims 
       if (d.name) dim.name = d.name;
       dimensions[d.dimension] = dim;
     }
-    return { profile: g.profile, scopes: [...g.scopes], modifiers: [...g.modifiers], dimensions };
+    return { profile: g.profile, permissions: [...g.permissions], dimensions };
   });
   return {
     gv: user.gv,
     access: {
       profiles,
-      scopes: uniqueSorted(user.grants.flatMap((g) => g.scopes)),
-      modifiers: uniqueSorted(user.grants.flatMap((g) => g.modifiers)),
+      permissions: uniqueSorted(user.grants.flatMap((g) => g.permissions)),
     },
     roles: profiles,
     grants,
