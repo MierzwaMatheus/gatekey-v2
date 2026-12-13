@@ -87,9 +87,7 @@ export function extractAccessFromClaims(
 
   const rawAccess = asRecord(claims.access);
   const accessProfiles = asStringArray(rawAccess?.profiles ?? claims["access.profiles"]);
-  const accessPermissions = asStringArray(
-    rawAccess?.permissions ?? claims["access.permissions"],
-  );
+  const accessPermissions = asStringArray(rawAccess?.permissions ?? claims["access.permissions"]);
 
   const rawRoles = asStringArray(claims.roles);
   const hasGrantsClaim = Array.isArray(claims.grants);

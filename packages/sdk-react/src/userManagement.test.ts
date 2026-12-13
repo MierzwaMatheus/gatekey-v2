@@ -63,7 +63,9 @@ describe("createUserManagementClient", () => {
                 email: "a@b.com",
                 name: null,
                 suspended: false,
-                grants: [{ _id: "g1", profile: "editor", permissions: ["docs:ler"], dimensions: [] }],
+                grants: [
+                  { _id: "g1", profile: "editor", permissions: ["docs:ler"], dimensions: [] },
+                ],
               },
             ],
           }),

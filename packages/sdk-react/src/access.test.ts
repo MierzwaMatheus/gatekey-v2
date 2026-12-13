@@ -56,7 +56,12 @@ describe("access", () => {
     const parsed = extractAccessFromClaims({
       access: { profiles: ["gerente"], scopes: ["pedidos:ler"], modifiers: ["pode_estornar"] },
       grants: [
-        { profile: "gerente", scopes: ["pedidos:ler"], modifiers: ["pode_estornar"], dimensions: {} },
+        {
+          profile: "gerente",
+          scopes: ["pedidos:ler"],
+          modifiers: ["pode_estornar"],
+          dimensions: {},
+        },
       ],
     });
     expect(parsed.access.permissions).toEqual([]);
