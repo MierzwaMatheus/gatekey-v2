@@ -16,6 +16,8 @@ import {
   CONFLICT_MESSAGES,
   dimensionTypes,
   findGrantConflict,
+  profileAccepts,
+  unmetRequires,
   type GrantConflict,
 } from "./lib/accessSchemaRules";
 import { fail } from "./lib/errors";
@@ -36,22 +38,22 @@ export async function listGrants(ctx: QueryCtx, userId: Id<"users">, clientId: I
 
 const normalize = (xs: string[] | undefined) => [...new Set(xs ?? [])].sort();
 
-import { grantInput } from "./lib/grantInput";
-export { grantInput };
+import { grantInput, grantPermissions, type PermissionsLike } from "./lib/grantInput";
+export { grantInput, grantPermissions };
 export type GrantInput = {
   profile: string;
-  scopes?: string[];
-  modifiers?: string[];
+  permissions?: string[];
   dimensions?: Doc<"grants">["dimensions"];
 };
-/** Grant validado contra o accessSchema, com escopos e modificadores normalizados. */
-export type NormalizedGrant = Pick<
-  Doc<"grants">,
-  "profile" | "scopes" | "modifiers" | "dimensions"
->;
+/** Grant validado contra o accessSchema, com permissões normalizadas. */
+export type NormalizedGrant = {
+  profile: string;
+  permissions: string[];
+  dimensions: Doc<"grants">["dimensions"];
+};
 
 /**
- * Valida perfil, escopos, modificadores e dimensões contra o accessSchema do client.
+ * Valida perfil, permissões e dimensões contra o accessSchema do client.
  * Só lê: pode ser chamada dentro de try/catch sem deixar escrita pela metade.
  */
 export async function validateGrantInput(
@@ -66,25 +68,24 @@ export async function validateGrantInput(
   if (!profile) fail("UNKNOWN_PROFILE", `Perfil "${input.profile}" não existe.`);
 
   // Sem permissões no grant, valem as que o perfil traz.
-  const scopes = normalize(input.scopes ?? profile.defaultScopes);
-  const scopeKeys = new Set(schema.scopes.map((s) => s.key));
-  for (const s of scopes) {
-    if (!scopeKeys.has(s)) fail("UNKNOWN_SCOPE", `Escopo "${s}" não existe.`);
-  }
-  const modifiers = normalize(input.modifiers);
-  const modifierKeys = new Set(schema.modifiers.map((m) => m.key));
-  for (const m of modifiers) {
-    if (!modifierKeys.has(m)) fail("UNKNOWN_MODIFIER", `Modificador "${m}" não existe.`);
-    if (profile.modifiers && !profile.modifiers.includes(m)) {
-      fail("MODIFIER_NOT_IN_PROFILE", `O perfil "${profile.key}" não usa o modificador "${m}".`);
+  const permissions = normalize(
+    input.permissions ?? profile.defaultPermissions ?? profile.defaultScopes,
+  );
+  const schemaPermissions = schema.permissions ?? [
+    ...(schema.scopes ?? []),
+    ...(schema.modifiers ?? []),
+  ];
+  const permissionKeys = new Set(schemaPermissions.map((p) => p.key));
+  for (const k of permissions) {
+    if (!permissionKeys.has(k)) fail("UNKNOWN_PERMISSION", `Permissão "${k}" não existe.`);
+    if (!profileAccepts(profile, k)) {
+      fail("PERMISSION_NOT_IN_PROFILE", `O perfil "${profile.key}" não aceita a permissão "${k}".`);
     }
   }
 
-  for (const m of modifiers) {
-    const req = schema.modifiers.find((x) => x.key === m)?.requires;
-    if (req !== undefined && !modifiers.includes(req)) {
-      fail("MODIFIER_REQUIRES", `"${m}" só vale junto com "${req}".`);
-    }
+  const [unmet] = unmetRequires(schemaPermissions, permissions);
+  if (unmet !== undefined) {
+    fail("PERMISSION_REQUIRES", `"${unmet.key}" só vale junto com "${unmet.requires}".`);
   }
 
   // Dimensões: as do perfil, uma entidade cada (ou várias, se o perfil marca `multiple`),
@@ -154,7 +155,7 @@ export async function validateGrantInput(
   const dimensions = [...byDim].flatMap(([dimension, ids]) =>
     ids.map((entityId) => ({ dimension, entityId })),
   );
-  return { grant: { profile: input.profile, scopes, modifiers, dimensions }, schema };
+  return { grant: { profile: input.profile, permissions, dimensions }, schema };
 }
 
 /** Conflito do grant com os que o usuário já tem no client (regra em `findGrantConflict`). */
@@ -270,8 +271,7 @@ export const revoke = internalMutation({
         {
           userId: g.userId,
           profile: g.profile,
-          scopes: g.scopes,
-          modifiers: g.modifiers,
+          permissions: grantPermissions(g),
           dimensions: g.dimensions,
           gv,
         },
@@ -305,12 +305,13 @@ async function assertProfilesStillHeld(
   }
 }
 
-export const grantKey = (g: NormalizedGrant) =>
+export const grantKey = (
+  g: { profile: string; dimensions: Doc<"grants">["dimensions"] } & PermissionsLike,
+) =>
   JSON.stringify([
     g.profile,
     [...g.dimensions].map((d) => `${d.dimension}=${d.entityId}`).sort(),
-    g.scopes,
-    g.modifiers,
+    [...new Set(grantPermissions(g))].sort(),
   ]);
 
 /**
@@ -415,7 +416,7 @@ export async function setUserClientGrants(
     }
     const source = batchId ? { source: "bulk" as const, batchId } : { source: "set" as const };
     for (const g of toDelete) {
-      const { profile, scopes, modifiers, dimensions } = g;
+      const { profile, dimensions } = g;
       await recordAudit(ctx, {
         actor,
         action: "grant.revoked",
@@ -423,7 +424,7 @@ export async function setUserClientGrants(
         tenantId: client.tenantId,
         clientId,
         details: withAuditOrigin(
-          { userId, profile, scopes, modifiers, dimensions, gv, ...source },
+          { userId, profile, permissions: grantPermissions(g), dimensions, gv, ...source },
           auditOrigin,
         ),
       });
