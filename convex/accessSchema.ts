@@ -4,7 +4,14 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { recordAudit, withAuditOrigin } from "./audit";
 import { getEntityType, isSelfOrDescendant } from "./entities";
-import { dimensionTypes, isExclusiveProfile, validateAccessSchema } from "./lib/accessSchemaRules";
+import {
+  dimensionTypes,
+  isExclusiveProfile,
+  unacceptedPermissions,
+  unmetRequires,
+  validateAccessSchema,
+  type AccessSchemaInput,
+} from "./lib/accessSchemaRules";
 import { fail } from "./lib/errors";
 import { actor } from "./lib/validators";
 
@@ -57,7 +64,13 @@ export const set = internalMutation({
     const current = await getAccessSchema(ctx, clientId);
     const version = (current?.version ?? 0) + 1;
     if (current) {
-      await ctx.db.patch("accessSchemas", current._id, { ...input, version });
+      // Gravar no formato novo apaga os campos antigos do documento.
+      await ctx.db.patch("accessSchemas", current._id, {
+        ...input,
+        scopes: undefined,
+        modifiers: undefined,
+        version,
+      });
     } else {
       await ctx.db.insert("accessSchemas", {
         tenantId: client.tenantId,
@@ -85,17 +98,13 @@ export const set = internalMutation({
 async function assertGrantsStillFit(
   ctx: QueryCtx,
   clientId: Id<"clients">,
-  input: {
-    profiles: { key: string; dimensions: string[]; modifiers?: string[]; multiple?: string[] }[];
-    scopes: { key: string }[];
-    modifiers: { key: string }[];
+  input: Omit<AccessSchemaInput, "dimensions"> & {
     dimensions: Doc<"accessSchemas">["dimensions"];
   },
 ) {
   const dims = new Map(input.dimensions.map((d) => [d.key, d]));
   const profiles = new Map(input.profiles.map((p) => [p.key, p]));
-  const scopes = new Set(input.scopes.map((s) => s.key));
-  const modifiers = new Set(input.modifiers.map((m) => m.key));
+  const permissions = new Set(input.permissions.map((p) => p.key));
   const grants = await ctx.db
     .query("grants")
     .withIndex("by_client_user", (q) => q.eq("clientId", clientId))
@@ -108,10 +117,13 @@ async function assertGrantsStillFit(
       p !== undefined &&
       grantDims.size === p.dimensions.length &&
       p.dimensions.every((k) => grantDims.has(k) && (perDim(k) === 1 || p.multiple?.includes(k)));
+    // Grant ainda em scopes + modifiers: as permissões dele são a união dos dois.
+    const granted = [...new Set([...g.scopes, ...g.modifiers])];
     if (
       !sameDims ||
-      g.scopes.some((s) => !scopes.has(s)) ||
-      g.modifiers.some((m) => !modifiers.has(m) || (p.modifiers && !p.modifiers.includes(m)))
+      granted.some((k) => !permissions.has(k)) ||
+      unacceptedPermissions(p, granted).length > 0 ||
+      unmetRequires(input.permissions, granted).length > 0
     ) {
       fail("SCHEMA_IN_USE", `O grant ${g._id} usa algo que o novo schema remove ou muda.`);
     }

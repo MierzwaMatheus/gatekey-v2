@@ -3,10 +3,12 @@ import { assertKey } from "./keys";
 
 export type AccessSchemaInput = {
   profiles: ProfileRule[];
-  scopes: { key: string }[];
-  modifiers: { key: string; requires?: string }[];
+  permissions: PermissionRule[];
   dimensions: DimensionRule[];
 };
+
+/** Permissão do app. `requires`: só vale junto com esta outra (ex.: editor exige homologacao). */
+export type PermissionRule = { key: string; description?: string; requires?: string };
 
 export type DimensionRule = {
   key: string;
@@ -34,10 +36,12 @@ export type ProfileRule = {
   key: string;
   dimensions: string[];
   multiple?: string[];
-  modifiers?: string[];
+  /** Permissões que o perfil aceita. Ausente ou vazia = todas as do app. */
+  permissions?: string[];
+  /** Permissões que vêm marcadas no grant; subconjunto das aceitas. */
+  defaultPermissions?: string[];
   exclusive?: boolean;
   atLeastOne?: boolean;
-  defaultScopes?: string[];
 };
 
 /**
@@ -97,8 +101,7 @@ export function findGrantConflict(
  */
 export function validateAccessSchema(s: AccessSchemaInput) {
   assertUniqueKeys(s.profiles, "Perfil");
-  assertUniqueKeys(s.scopes, "Escopo");
-  assertUniqueKeys(s.modifiers, "Modificador");
+  assertUniqueKeys(s.permissions, "Permissão");
   assertUniqueKeys(s.dimensions, "Dimensão");
 
   const dims = new Map(s.dimensions.map((d) => [d.key, d]));
@@ -142,10 +145,19 @@ export function validateAccessSchema(s: AccessSchemaInput) {
     }
   }
 
-  const modifierKeys = new Set(s.modifiers.map((m) => m.key));
-  for (const m of s.modifiers) {
-    if (m.requires !== undefined && (m.requires === m.key || !modifierKeys.has(m.requires))) {
-      fail("INVALID_REQUIRES", `Modificador "${m.key}" exige "${m.requires}", que não serve.`);
+  const permissionKeys = new Set(s.permissions.map((p) => p.key));
+  for (const p of s.permissions) {
+    if (p.requires !== undefined && !permissionKeys.has(p.requires)) {
+      fail("INVALID_REQUIRES", `Permissão "${p.key}" exige "${p.requires}", que o app não tem.`);
+    }
+  }
+  for (const p of s.permissions) {
+    const visited = new Set<string>([p.key]);
+    let next = p.requires;
+    while (next !== undefined) {
+      if (visited.has(next)) fail("REQUIRES_CYCLE", `Ciclo de requires a partir de "${p.key}".`);
+      visited.add(next);
+      next = s.permissions.find((x) => x.key === next)?.requires;
     }
   }
   for (const p of s.profiles) {
@@ -159,16 +171,34 @@ export function validateAccessSchema(s: AccessSchemaInput) {
     }
   }
   for (const p of s.profiles) {
-    for (const mk of p.modifiers ?? []) {
-      if (!modifierKeys.has(mk))
-        fail("UNKNOWN_MODIFIER", `Perfil "${p.key}" usa modificador "${mk}".`);
+    for (const k of [...(p.permissions ?? []), ...(p.defaultPermissions ?? [])]) {
+      if (!permissionKeys.has(k)) {
+        fail("UNKNOWN_PERMISSION", `Perfil "${p.key}" traz a permissão "${k}", que o app não tem.`);
+      }
     }
-  }
-  const scopeKeySet = new Set(s.scopes.map((sc) => sc.key));
-  for (const p of s.profiles) {
-    for (const sk of p.defaultScopes ?? []) {
-      if (!scopeKeySet.has(sk))
-        fail("UNKNOWN_SCOPE", `Perfil "${p.key}" traz a permissão "${sk}", que o app não tem.`);
+    for (const k of p.permissions ?? []) {
+      const missing = requiresChain(s.permissions, k).find((r) => !profileAccepts(p, r));
+      if (missing !== undefined) {
+        fail(
+          "PROFILE_REQUIRES_NOT_ACCEPTED",
+          `Perfil "${p.key}" aceita "${k}", que exige "${missing}", mas não aceita "${missing}".`,
+        );
+      }
+    }
+    for (const k of p.defaultPermissions ?? []) {
+      if (!profileAccepts(p, k)) {
+        fail(
+          "DEFAULT_NOT_ACCEPTED",
+          `Perfil "${p.key}": a permissão "${k}" vem marcada, mas o perfil não a aceita.`,
+        );
+      }
+    }
+    const [unmet] = unmetRequires(s.permissions, p.defaultPermissions ?? []);
+    if (unmet !== undefined) {
+      fail(
+        "DEFAULT_REQUIRES_UNMET",
+        `Perfil "${p.key}": "${unmet.key}" vem marcada sem "${unmet.requires}", que ela exige.`,
+      );
     }
   }
 
@@ -189,4 +219,50 @@ export function validateAccessSchema(s: AccessSchemaInput) {
       }
     }
   }
+}
+
+/** O perfil aceita esta permissão? Lista ausente ou vazia = aceita todas. */
+export function profileAccepts(profile: { permissions?: string[] }, key: string): boolean {
+  const accepted = profile.permissions ?? [];
+  return accepted.length === 0 || accepted.includes(key);
+}
+
+/**
+ * Cadeia de `requires` de uma permissão, da mais próxima à mais distante
+ * (gestor → ["editor", "homologacao"]). Sem a permissão ou sem requires: [].
+ * Para no primeiro repetido, então não trava num schema ainda não validado.
+ */
+export function requiresChain(permissions: PermissionRule[], key: string): string[] {
+  const byKey = new Map(permissions.map((p) => [p.key, p]));
+  const chain: string[] = [];
+  const seen = new Set<string>([key]);
+  let next = byKey.get(key)?.requires;
+  while (next !== undefined && !seen.has(next)) {
+    chain.push(next);
+    seen.add(next);
+    next = byKey.get(next)?.requires;
+  }
+  return chain;
+}
+
+/** Permissões marcadas sem a que elas exigem (só o requires direto de cada uma). */
+export function unmetRequires(
+  permissions: PermissionRule[],
+  granted: string[],
+): { key: string; requires: string }[] {
+  const has = new Set(granted);
+  const unmet: { key: string; requires: string }[] = [];
+  for (const key of granted) {
+    const requires = permissions.find((p) => p.key === key)?.requires;
+    if (requires !== undefined && !has.has(requires)) unmet.push({ key, requires });
+  }
+  return unmet;
+}
+
+/** Permissões do conjunto que o perfil não aceita. */
+export function unacceptedPermissions(
+  profile: { permissions?: string[] },
+  granted: string[],
+): string[] {
+  return granted.filter((k) => !profileAccepts(profile, k));
 }

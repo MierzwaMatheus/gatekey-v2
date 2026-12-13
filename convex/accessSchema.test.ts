@@ -34,8 +34,11 @@ const valid = {
     { key: "gerente", dimensions: ["regional"] },
     { key: "vendedor", dimensions: ["regional", "loja"] },
   ],
-  scopes: [{ key: "pedidos:read" }, { key: "pedidos:write" }],
-  modifiers: [{ key: "somente_leitura" }],
+  permissions: [
+    { key: "pedidos:read" },
+    { key: "pedidos:write", requires: "pedidos:read" },
+    { key: "somente_leitura" },
+  ],
   dimensions: [
     { key: "regional", entityType: "regional" },
     { key: "loja", entityType: "loja", dependsOn: "regional" },
@@ -54,7 +57,7 @@ describe("accessSchema.set", () => {
       actor: system,
       clientId,
       ...valid,
-      scopes: [...valid.scopes, { key: "relatorios:read" }],
+      permissions: [...valid.permissions, { key: "relatorios:read" }],
     });
     s = await t.query(internal.accessSchema.get, { clientId });
     expect(s?.version).toBe(2);
@@ -69,7 +72,7 @@ describe("accessSchema.set", () => {
         actor: system,
         clientId,
         ...valid,
-        scopes: [{ key: "a" }, { key: "a" }],
+        permissions: [{ key: "a" }, { key: "a" }],
       }),
     ).rejects.toThrow(/DUPLICATE_KEY/);
   });
@@ -164,5 +167,144 @@ describe("accessSchema.set", () => {
     await t.mutation(internal.accessSchema.set, { actor: system, clientId, ...valid });
     const [entry] = await t.query(internal.audit.listByClient, { clientId });
     expect(entry).toMatchObject({ action: "access_schema.updated", details: { version: 1 } });
+  });
+});
+
+describe("accessSchema.set: permissões", () => {
+  test("grava permissões e as do perfil (aceitas e marcadas), sem campos antigos", async () => {
+    const { t, clientId } = await setup();
+    await t.mutation(internal.accessSchema.set, {
+      actor: system,
+      clientId,
+      ...valid,
+      profiles: [
+        {
+          key: "admin",
+          dimensions: [],
+          permissions: ["pedidos:read", "pedidos:write"],
+          defaultPermissions: ["pedidos:read"],
+        },
+      ],
+    });
+    const s = await t.query(internal.accessSchema.get, { clientId });
+    expect(s?.permissions?.map((p) => p.key)).toEqual([
+      "pedidos:read",
+      "pedidos:write",
+      "somente_leitura",
+    ]);
+    expect(s?.permissions?.[1]).toMatchObject({ requires: "pedidos:read" });
+    expect(s?.profiles[0]).toMatchObject({
+      permissions: ["pedidos:read", "pedidos:write"],
+      defaultPermissions: ["pedidos:read"],
+    });
+    expect(s).not.toHaveProperty("scopes");
+    expect(s).not.toHaveProperty("modifiers");
+  });
+
+  test("recusa ciclo em requires", async () => {
+    const { t, clientId } = await setup();
+    await expect(
+      t.mutation(internal.accessSchema.set, {
+        actor: system,
+        clientId,
+        ...valid,
+        permissions: [
+          { key: "a", requires: "b" },
+          { key: "b", requires: "a" },
+        ],
+      }),
+    ).rejects.toThrow(/REQUIRES_CYCLE/);
+  });
+
+  test("a tabela ainda aceita o formato antigo (para a migração)", async () => {
+    const { t, tenantId, clientId } = await setup();
+    await t.run((ctx) =>
+      ctx.db.insert("accessSchemas", {
+        tenantId,
+        clientId,
+        profiles: [{ key: "admin", dimensions: [], modifiers: ["m"], defaultScopes: ["s"] }],
+        scopes: [{ key: "s" }],
+        modifiers: [{ key: "m", requires: undefined }],
+        dimensions: [],
+        version: 1,
+      }),
+    );
+    const s = await t.query(internal.accessSchema.get, { clientId });
+    expect(s?.scopes).toEqual([{ key: "s" }]);
+    expect(s?.permissions).toBeUndefined();
+  });
+
+  /** Grant ainda no formato de scopes + modifiers (a onda dos grants troca por permissions). */
+  async function withGrant(scopes: string[], modifiers: string[]) {
+    const ctx = await setup();
+    await ctx.t.mutation(internal.accessSchema.set, {
+      actor: system,
+      clientId: ctx.clientId,
+      ...valid,
+    });
+    await ctx.t.run(async (db) => {
+      const userId = await db.db.insert("users", { createdAt: Date.now() });
+      await db.db.insert("grants", {
+        tenantId: ctx.tenantId,
+        clientId: ctx.clientId,
+        userId,
+        profile: "admin",
+        scopes,
+        modifiers,
+        dimensions: [],
+      });
+    });
+    return ctx;
+  }
+
+  test("não remove permissão que um grant usa", async () => {
+    const { t, clientId } = await withGrant(["pedidos:read"], ["somente_leitura"]);
+    await expect(
+      t.mutation(internal.accessSchema.set, {
+        actor: system,
+        clientId,
+        ...valid,
+        permissions: [{ key: "pedidos:read" }],
+      }),
+    ).rejects.toThrow(/SCHEMA_IN_USE/);
+  });
+
+  test("não deixa o perfil do grant parar de aceitar a permissão", async () => {
+    const { t, clientId } = await withGrant(["pedidos:read"], []);
+    await expect(
+      t.mutation(internal.accessSchema.set, {
+        actor: system,
+        clientId,
+        ...valid,
+        profiles: [{ key: "admin", dimensions: [], permissions: ["somente_leitura"] }],
+      }),
+    ).rejects.toThrow(/SCHEMA_IN_USE/);
+  });
+
+  test("não cria requires que um grant existente deixa de cumprir", async () => {
+    const { t, clientId } = await withGrant([], ["somente_leitura"]);
+    await expect(
+      t.mutation(internal.accessSchema.set, {
+        actor: system,
+        clientId,
+        ...valid,
+        permissions: [
+          { key: "pedidos:read" },
+          { key: "somente_leitura", requires: "pedidos:read" },
+        ],
+      }),
+    ).rejects.toThrow(/SCHEMA_IN_USE/);
+  });
+
+  test("grant com permissões ainda válidas não impede a alteração", async () => {
+    const { t, clientId } = await withGrant(["pedidos:read", "pedidos:write"], ["somente_leitura"]);
+    await expect(
+      t.mutation(internal.accessSchema.set, {
+        actor: system,
+        clientId,
+        ...valid,
+        permissions: [...valid.permissions, { key: "relatorios:read" }],
+      }),
+    ).resolves.toBe(2);
   });
 });
