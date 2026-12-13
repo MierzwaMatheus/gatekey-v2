@@ -40,9 +40,9 @@ const FLOW_STEPS = [
   },
   {
     icon: ShieldCheck,
-    title: "3. Perfis & Extras",
+    title: "3. Perfis & Permissões",
     badge: "Papel + Trava",
-    desc: "Define o nível (Admin, Gerente) e quais dimensões, escopos e modificadores ele aceita.",
+    desc: "Define o nível (Admin, Gerente) e quais dimensões e permissões ele aceita ou traz marcadas.",
     tone: "border-purple-400/30 bg-purple-500/10 text-purple-200",
   },
   {
@@ -65,19 +65,13 @@ const BLOCK_CARDS = [
     title: "Perfil — papel ou nível do usuário",
     example: "Ex.: Gerente (por Loja) ou Admin Geral (exclusivo)",
     detail:
-      "É o papel principal escolhido na tela de Usuários. Você pode arrastar Dimensões e Modificadores para dentro de um Perfil para vinculá-los.",
+      "É o papel principal escolhido na tela de Usuários. Você pode arrastar Dimensões e Permissões para dentro de um Perfil para vinculá-los.",
   },
   {
-    title: "Escopo — permissões técnicas",
-    example: "Ex.: read, write, delete",
+    title: "Permissão — ações e travas",
+    example: "Ex.: read, write, export, approve (exige export)",
     detail:
-      "Ações que o usuário pode fazer no app. Um Perfil pode trazer escopos padrão marcados automaticamente.",
-  },
-  {
-    title: "Modificador — extras e travas",
-    example: "Ex.: export, approve (exige export)",
-    detail:
-      "Habilidades opcionais que refinam um perfil. Um modificador pode exigir outro, e você pode limitar quais perfis aceitam quais modificadores.",
+      "Ações que o usuário pode fazer no app. Uma permissão pode exigir outra, e cada perfil define quais aceita e quais já vêm marcadas por padrão.",
   },
 ];
 
@@ -109,8 +103,8 @@ export function AccessSchemaGuideModal({ open, onOpenChange, onLoadExample }: Pr
             Como funcionam as Regras de acesso
           </DialogTitle>
           <DialogDescription>
-            Entenda como Entidades, Dimensões, Perfis, Escopos e Modificadores se conectam até
-            chegar ao Token JWT do aplicativo.
+            Entenda como Entidades, Dimensões, Perfis e Permissões se conectam até chegar ao Token
+            JWT do aplicativo.
           </DialogDescription>
         </DialogHeader>
 

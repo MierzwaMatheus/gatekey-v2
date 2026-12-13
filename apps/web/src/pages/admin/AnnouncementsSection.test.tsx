@@ -54,8 +54,7 @@ function setupQueries() {
   queries = {
     "admin/accessSchema:get": {
       profiles: [{ key: "gerente" }, { key: "operador" }],
-      scopes: [{ key: "relatorios" }],
-      modifiers: [],
+      permissions: [{ key: "relatorios" }],
       dimensions: [],
     },
     "admin/announcements:listByClient": [
@@ -110,7 +109,7 @@ describe("AnnouncementsSection (/admin/novidades)", () => {
     expect(mockNotify).toHaveBeenCalledWith("Novidade publicada", expect.stringContaining("2"));
   });
 
-  it("publica novidade por perfil e escopo", async () => {
+  it("publica novidade por perfil e permissão", async () => {
     setupQueries();
     render(<AnnouncementsSection />);
     const form = screen.getByRole("form", { name: "Nova novidade" });
@@ -124,7 +123,7 @@ describe("AnnouncementsSection (/admin/novidades)", () => {
       expect(callsTo("admin/announcements:create")[0]?.audience).toEqual({
         kind: "grants",
         profiles: ["gerente"],
-        scopes: ["relatorios"],
+        permissions: ["relatorios"],
       }),
     );
   });

@@ -4,27 +4,36 @@ import type { FunctionReturnType } from "convex/server";
 import { Plus, X } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { api, type Id } from "../../lib/convexApi";
-import { dimensionCandidates, dimensionTypeKeys } from "./accessSchemaBuilder";
+import {
+  dimensionCandidates,
+  dimensionTypeKeys,
+  profileAcceptsPermission,
+  schemaPermissions,
+  togglePermission,
+} from "./accessSchemaBuilder";
 import { formatError } from "./adminUtils";
 
 type UserApp = FunctionReturnType<typeof api.admin.users.overview>["apps"][number];
 export type Schema = NonNullable<UserApp["schema"]>;
 type Profile = Schema["profiles"][number];
-type Modifier = Schema["modifiers"][number];
+type Permission = { key: string; description?: string; requires?: string };
 
 /** Grant como o painel mostra: do usuário (com _id) ou guardado no convite (sem _id). */
 export type GrantLike = {
   _id?: string;
   profile: string;
-  scopes: string[];
-  modifiers: string[];
+  permissions?: string[];
+  scopes?: string[];
+  modifiers?: string[];
   dimensions: { dimension: string; entityId: Id<"entities"> }[];
 };
 
+const grantPerms = (g: GrantLike): string[] =>
+  g.permissions ?? [...new Set([...(g.scopes ?? []), ...(g.modifiers ?? [])])];
+
 export type GrantInput = {
   profile: string;
-  scopes?: string[];
-  modifiers?: string[];
+  permissions?: string[];
   dimensions?: { dimension: string; entityId: Id<"entities"> }[];
 };
 
@@ -41,21 +50,16 @@ const itemLabel = (m: { key: string; description?: string }) => m.description ??
 const dimLabel = (d: { key: string; name?: string }) => d.name ?? d.key;
 const isExclusive = (p: Profile) => p.exclusive ?? p.dimensions.length === 0;
 
-/** Modificadores que o perfil aceita (ausente na definição = todos os do app). */
-function allowedModifiers(schema: Schema, profile: Profile | undefined): Modifier[] {
+/** Permissões que o perfil aceita (ausente ou vazia na definição = todas as do app). */
+function allowedPermissions(schema: Schema, profile: Profile | undefined): Permission[] {
   if (!profile) return [];
-  return schema.modifiers.filter((m) => !profile.modifiers || profile.modifiers.includes(m.key));
+  return schemaPermissions(schema).filter((p) => profileAcceptsPermission(profile, p.key));
 }
 
 /** Como o app aparece no painel, pelo JSON dele. */
 function layoutOf(schema: Schema): "simple" | "levels" | "matrix" {
   const flat = schema.profiles.every((p) => p.dimensions.length === 0 && isExclusive(p));
-  if (
-    schema.profiles.length === 1 &&
-    flat &&
-    allowedModifiers(schema, schema.profiles[0]).length === 0 &&
-    schema.scopes.length === 0
-  ) {
+  if (schema.profiles.length === 1 && flat && allowedPermissions(schema, schema.profiles[0]).length === 0) {
     return "simple";
   }
   return flat ? "levels" : "matrix";
@@ -63,35 +67,9 @@ function layoutOf(schema: Schema): "simple" | "levels" | "matrix" {
 
 const toInput = (g: GrantLike): GrantInput => ({
   profile: g.profile,
-  scopes: g.scopes,
-  modifiers: g.modifiers,
+  permissions: grantPerms(g),
   dimensions: g.dimensions,
 });
-
-/** Marca/desmarca respeitando "exige": marcar puxa o exigido, desmarcar solta os dependentes. */
-export function toggleModifier(modifiers: Modifier[], selected: string[], key: string): string[] {
-  if (selected.includes(key)) {
-    const drop = new Set([key]);
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const m of modifiers) {
-        if (m.requires && drop.has(m.requires) && !drop.has(m.key)) {
-          drop.add(m.key);
-          changed = true;
-        }
-      }
-    }
-    return selected.filter((k) => !drop.has(k));
-  }
-  const next = new Set([...selected, key]);
-  let req = modifiers.find((m) => m.key === key)?.requires;
-  while (req && !next.has(req)) {
-    next.add(req);
-    req = modifiers.find((m) => m.key === req)?.requires;
-  }
-  return modifiers.map((m) => m.key).filter((k) => next.has(k));
-}
 
 const toggle = (xs: string[], k: string) =>
   xs.includes(k) ? xs.filter((x) => x !== k) : [...xs, k];
@@ -176,10 +154,11 @@ function CheckList({
   );
 }
 
-function modifierItems(schema: Schema, list: Modifier[]) {
-  return list.map((m) => {
-    const req = m.requires ? schema.modifiers.find((x) => x.key === m.requires) : undefined;
-    return { key: m.key, label: itemLabel(m), hint: req ? `Exige: ${itemLabel(req)}` : undefined };
+function permissionItems(schema: Schema, list: Permission[]) {
+  const all = schemaPermissions(schema);
+  return list.map((p) => {
+    const req = p.requires ? all.find((x) => x.key === p.requires) : undefined;
+    return { key: p.key, label: itemLabel(p), hint: req ? `Exige: ${itemLabel(req)}` : undefined };
   });
 }
 
@@ -345,8 +324,7 @@ function DimensionField({
 
 export type GrantValue = {
   profile: string;
-  scopes: string[];
-  modifiers: string[];
+  permissions: string[];
   dimensions: { dimension: string; entityId: string }[];
 };
 
@@ -360,7 +338,7 @@ export function isGrantReady(schema: Schema, value: GrantValue): boolean {
 }
 
 /**
- * Campos de um acesso (perfil, dimensões, modificadores, escopos), controlado por fora.
+ * Campos de um acesso (perfil, dimensões, permissões), controlado por fora.
  * Usado no painel do usuário e no acesso em lote (base e ajuste de cada linha).
  */
 export function GrantEditor({
@@ -389,7 +367,7 @@ export function GrantEditor({
         (next[dk] ?? []).map((entityId) => ({ dimension: dk, entityId })),
       ),
     });
-  const mods = allowedModifiers(schema, profile);
+  const perms = allowedPermissions(schema, profile);
 
   return (
     <div className="grid gap-3">
@@ -400,14 +378,14 @@ export function GrantEditor({
             id={`${idPrefix}-perfil`}
             value={value.profile}
             className={selectClass}
-            onChange={(e) =>
+            onChange={(e) => {
+              const nextProfile = schema.profiles.find((p) => p.key === e.target.value);
               onChange({
                 profile: e.target.value,
-                scopes: value.scopes,
-                modifiers: [],
+                permissions: [...(nextProfile?.defaultPermissions ?? [])],
                 dimensions: [],
-              })
-            }
+              });
+            }}
           >
             <option value="">Selecione...</option>
             {schema.profiles.map((p) => (
@@ -458,21 +436,13 @@ export function GrantEditor({
       ) : null}
 
       <CheckList
-        idPrefix={`${idPrefix}-mod`}
-        items={modifierItems(schema, mods)}
-        selected={value.modifiers}
+        idPrefix={`${idPrefix}-perm`}
+        items={permissionItems(schema, perms)}
+        selected={value.permissions}
         onToggle={(k) =>
-          onChange({ ...value, modifiers: toggleModifier(mods, value.modifiers, k) })
+          onChange({ ...value, permissions: togglePermission(perms, value.permissions, k) })
         }
       />
-      {profile ? (
-        <CheckList
-          idPrefix={`${idPrefix}-scope`}
-          items={schema.scopes.map((s) => ({ key: s.key, label: itemLabel(s) }))}
-          selected={value.scopes}
-          onToggle={(k) => onChange({ ...value, scopes: toggle(value.scopes, k) })}
-        />
-      ) : null}
     </div>
   );
 }
@@ -495,8 +465,7 @@ function GrantForm({
 }) {
   const [value, setValue] = useState<GrantValue>(() => ({
     profile: initial?.profile ?? "",
-    scopes: initial?.scopes ?? [],
-    modifiers: initial?.modifiers ?? [],
+    permissions: initial ? grantPerms(initial) : [],
     dimensions: initial?.dimensions ?? [],
   }));
   const profile = schema.profiles.find((p) => p.key === value.profile);
@@ -529,8 +498,7 @@ function GrantForm({
             onSave(
               {
                 profile: value.profile,
-                scopes: value.scopes,
-                modifiers: value.modifiers,
+                permissions: value.permissions,
                 dimensions: value.dimensions.map((d) => ({
                   dimension: d.dimension,
                   entityId: d.entityId as Id<"entities">,
@@ -549,7 +517,7 @@ function GrantForm({
 
 /**
  * Um app no painel lateral: o acesso da pessoa (ou do convidado) ali, editável no lugar.
- * O formato sai do JSON do app: liga/desliga, níveis ou perfil + dimensões + modificadores.
+ * O formato sai do JSON do app: liga/desliga, níveis ou perfil + dimensões + permissões.
  */
 export function UserAppAccessCard({
   tenantId,
@@ -702,33 +670,23 @@ export function UserAppAccessCard({
               )}
             </div>
             {current && currentProfile ? (
-              <>
-                <CheckList
-                  idPrefix={`${idPrefix}-mod`}
-                  items={modifierItems(schema, allowedModifiers(schema, currentProfile))}
-                  selected={current.modifiers}
-                  onToggle={(k) =>
-                    void save([
-                      {
-                        ...toInput(current),
-                        modifiers: toggleModifier(
-                          allowedModifiers(schema, currentProfile),
-                          current.modifiers,
-                          k,
-                        ),
-                      },
-                    ])
-                  }
-                />
-                <CheckList
-                  idPrefix={`${idPrefix}-scope`}
-                  items={schema.scopes.map((s) => ({ key: s.key, label: itemLabel(s) }))}
-                  selected={current.scopes}
-                  onToggle={(k) =>
-                    void save([{ ...toInput(current), scopes: toggle(current.scopes, k) }])
-                  }
-                />
-              </>
+              <CheckList
+                idPrefix={`${idPrefix}-perm`}
+                items={permissionItems(schema, allowedPermissions(schema, currentProfile))}
+                selected={grantPerms(current)}
+                onToggle={(k) =>
+                  void save([
+                    {
+                      ...toInput(current),
+                      permissions: togglePermission(
+                        allowedPermissions(schema, currentProfile),
+                        grantPerms(current),
+                        k,
+                      ),
+                    },
+                  ])
+                }
+              />
             ) : null}
           </div>
         ) : layout === "matrix" ? (
@@ -774,13 +732,9 @@ export function UserAppAccessCard({
                         </Chip>
                       ));
                     })}
-                    {g.modifiers.map((m) => {
-                      const def = schema.modifiers.find((x) => x.key === m);
-                      return <Chip key={m}>{def ? itemLabel(def) : m}</Chip>;
-                    })}
-                    {g.scopes.map((sc) => {
-                      const def = schema.scopes.find((x) => x.key === sc);
-                      return <Chip key={sc}>{def ? itemLabel(def) : sc}</Chip>;
+                    {grantPerms(g).map((perm) => {
+                      const def = schemaPermissions(schema).find((x) => x.key === perm);
+                      return <Chip key={perm}>{def ? itemLabel(def) : perm}</Chip>;
                     })}
                   </button>
                   <Button

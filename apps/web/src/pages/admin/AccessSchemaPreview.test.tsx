@@ -65,11 +65,10 @@ describe("AccessSchemaPreview", () => {
               description: "",
               dimensions: ["empresa", "area"],
               multiple: ["empresa", "area"],
-              defaultScopes: [],
+              defaultPermissions: [],
             },
           ],
-          scopes: [],
-          modifiers: [],
+          permissions: [],
         }}
       />,
     );
@@ -101,21 +100,26 @@ describe("AccessSchemaPreview", () => {
 
     expect(screen.getByText(/acesso por entidade/i)).toBeInTheDocument();
 
-    // Escolhe o perfil "gerente" e marca um modificador com requires ("approve" puxa "export")
+    // Escolhe o perfil "gerente" (defaultPermissions: ["read"]) e marca "approve" (puxa "export")
     fireEvent.change(screen.getByLabelText(/perfil \(simulação\)/i), {
       target: { value: "gerente" },
     });
+    expect(screen.getByLabelText(/visualizar dados/i)).toBeChecked();
 
     const approveCheckbox = screen.getByLabelText(/aprovar solicitações/i);
     fireEvent.click(approveCheckbox);
     expect(screen.getByLabelText(/exportar relatórios/i)).toBeChecked();
 
-    // Troca para a aba Token JWT e confere o JSON gerado com mapper
+    // Troca para a aba Token JWT e confere o JSON gerado com mapper e permissions
     fireEvent.click(screen.getByRole("tab", { name: /token jwt/i }));
     const pre = screen.getByTestId("jwt-preview-json");
     expect(pre.textContent).toContain('"gerente"');
+    expect(pre.textContent).toContain('"permissions"');
     expect(pre.textContent).toContain('"approve"');
     expect(pre.textContent).toContain('"export"');
+    expect(pre.textContent).toContain('"read"');
+    expect(pre.textContent).not.toContain('"scopes"');
+    expect(pre.textContent).not.toContain('"modifiers"');
     expect(pre.textContent).toContain('"app_tag": "vendas"');
   });
 });

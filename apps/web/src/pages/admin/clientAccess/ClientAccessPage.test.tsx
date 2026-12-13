@@ -18,11 +18,11 @@ const schema = {
       name: "Gerente",
       description: "Cuida de uma regional",
       dimensions: ["regional"],
-      modifiers: ["homologa", "exporta"],
+      permissions: ["pedidos:read", "homologa", "exporta"],
     },
   ],
-  scopes: [{ key: "pedidos:read", description: "Ler pedidos" }],
-  modifiers: [
+  permissions: [
+    { key: "pedidos:read", description: "Ler pedidos" },
     { key: "homologa", description: "Pode homologar?" },
     { key: "exporta", description: "Pode exportar?" },
   ],
@@ -47,8 +47,7 @@ const rows = [
     name: null,
     suspended: false,
     profile: "root",
-    scopes: [],
-    modifiers: [],
+    permissions: [],
     dimensions: [],
   },
   {
@@ -59,8 +58,7 @@ const rows = [
     name: null,
     suspended: true,
     profile: "gerente",
-    scopes: ["pedidos:read"],
-    modifiers: ["homologa"],
+    permissions: ["pedidos:read", "homologa"],
     dimensions: [{ dimension: "regional", entityId: "e_norte" }],
   },
 ];
@@ -138,7 +136,7 @@ describe("ClientAccessPage (acesso em lote)", () => {
     expect(within(atuais).getByText("bia@x.com")).toBeInTheDocument();
     expect(within(atuais).getByText("Norte")).toBeInTheDocument();
     expect(within(atuais).getByText(/suspenso/i)).toBeInTheDocument();
-    expect(within(atuais).getByText("Ler pedidos")).toBeInTheDocument();
+    expect(within(atuais).getByText(/Ler pedidos/)).toBeInTheDocument();
   });
 
   it("monta o lote, ajusta uma linha, resolve o conflito e salva tudo de uma vez", async () => {
@@ -172,8 +170,7 @@ describe("ClientAccessPage (acesso em lote)", () => {
             target: { userId: "u1" },
             grant: {
               profile: "gerente",
-              scopes: [],
-              modifiers: [],
+              permissions: [],
               dimensions: [{ dimension: "regional", entityId: "e_sul" }],
             },
             mode: "add",
@@ -182,8 +179,7 @@ describe("ClientAccessPage (acesso em lote)", () => {
             target: { userId: "u2" },
             grant: {
               profile: "gerente",
-              scopes: [],
-              modifiers: ["homologa"],
+              permissions: ["homologa"],
               dimensions: [{ dimension: "regional", entityId: "e_sul" }],
             },
             mode: "replace",

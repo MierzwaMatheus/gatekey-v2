@@ -52,20 +52,16 @@ export type ProfileDraft = {
   description: string;
   dimensions: string[];
   multiple: string[];
-  /** `undefined` = aceita todos os modificadores do app. Array = apenas os listados. */
-  modifiers?: string[];
+  /** Ausente ou vazia = aceita todas as permissões do app. Preenchida = apenas as listadas. */
+  permissions?: string[];
+  /** Permissões que vêm marcadas no grant; subconjunto das aceitas. */
+  defaultPermissions: string[];
   exclusive?: boolean;
   atLeastOne?: boolean;
   managesUsers?: boolean;
-  defaultScopes: string[];
 };
 
-export type ScopeDraft = {
-  key: string;
-  description: string;
-};
-
-export type ModifierDraft = {
+export type PermissionDraft = {
   key: string;
   description: string;
   requires: string;
@@ -74,8 +70,7 @@ export type ModifierDraft = {
 export type SchemaDraft = {
   dimensions: DimensionDraft[];
   profiles: ProfileDraft[];
-  scopes: ScopeDraft[];
-  modifiers: ModifierDraft[];
+  permissions: PermissionDraft[];
 };
 
 export type SchemaValidationResult = {
@@ -83,9 +78,77 @@ export type SchemaValidationResult = {
   globalErrors: string[];
   dimensions: Record<number, string[]>;
   profiles: Record<number, string[]>;
-  scopes: Record<number, string[]>;
-  modifiers: Record<number, string[]>;
+  permissions: Record<number, string[]>;
 };
+
+/** Marca/desmarca respeitando `requires`: marcar puxa a cadeia exigida, desmarcar solta os dependentes. */
+export function togglePermission(
+  permissions: readonly { key: string; requires?: string }[],
+  selected: readonly string[],
+  key: string,
+): string[] {
+  if (selected.includes(key)) {
+    const drop = new Set([key]);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const p of permissions) {
+        if (p.requires && drop.has(p.requires) && !drop.has(p.key)) {
+          drop.add(p.key);
+          changed = true;
+        }
+      }
+    }
+    return selected.filter((k) => !drop.has(k));
+  }
+  const next = new Set([...selected, key]);
+  let req = permissions.find((p) => p.key === key)?.requires;
+  while (req && !next.has(req)) {
+    next.add(req);
+    req = permissions.find((p) => p.key === req)?.requires;
+  }
+  const ordered = permissions.map((p) => p.key).filter((k) => next.has(k));
+  for (const k of next) {
+    if (!ordered.includes(k)) ordered.push(k);
+  }
+  return ordered;
+}
+
+/** O perfil aceita esta permissão? Lista ausente ou vazia = aceita todas. */
+export function profileAcceptsPermission(
+  profile: { permissions?: readonly string[] } | undefined,
+  key: string,
+): boolean {
+  if (!profile) return false;
+  const accepted = profile.permissions ?? [];
+  return accepted.length === 0 || accepted.includes(key);
+}
+
+/** Permissões de um schema (com fallback para documentos legados ainda não migrados). */
+export function schemaPermissions(
+  schema:
+    | {
+        permissions?: readonly { key: string; description?: string; requires?: string }[];
+        scopes?: readonly { key: string; description?: string }[];
+        modifiers?: readonly { key: string; description?: string; requires?: string }[];
+      }
+    | null
+    | undefined,
+): Array<{ key: string; description?: string; requires?: string }> {
+  if (!schema) return [];
+  if (schema.permissions !== undefined) return [...schema.permissions];
+  const map = new Map<string, { key: string; description?: string; requires?: string }>();
+  for (const s of schema.scopes ?? []) map.set(s.key, { key: s.key, description: s.description });
+  for (const m of schema.modifiers ?? []) {
+    const prev = map.get(m.key);
+    map.set(m.key, {
+      key: m.key,
+      description: m.description ?? prev?.description,
+      requires: m.requires,
+    });
+  }
+  return [...map.values()];
+}
 
 const KEY_REGEX = /^[a-z][a-z0-9_:.-]{0,63}$/;
 
@@ -107,8 +170,7 @@ export function slugifyKey(label: string): string {
 export const EMPTY_SCHEMA_DRAFT: SchemaDraft = {
   dimensions: [],
   profiles: [],
-  scopes: [],
-  modifiers: [],
+  permissions: [],
 };
 
 export const GUIDE_EXAMPLE_SCHEMA: SchemaDraft = {
@@ -124,7 +186,7 @@ export const GUIDE_EXAMPLE_SCHEMA: SchemaDraft = {
       dimensions: ["regional", "loja"],
       multiple: ["loja"],
       exclusive: false,
-      defaultScopes: ["read"],
+      defaultPermissions: ["read"],
     },
     {
       key: "admin",
@@ -135,14 +197,12 @@ export const GUIDE_EXAMPLE_SCHEMA: SchemaDraft = {
       exclusive: true,
       atLeastOne: true,
       managesUsers: true,
-      defaultScopes: ["read", "write"],
+      defaultPermissions: ["read", "write"],
     },
   ],
-  scopes: [
-    { key: "read", description: "Visualizar dados" },
-    { key: "write", description: "Criar e editar registros" },
-  ],
-  modifiers: [
+  permissions: [
+    { key: "read", description: "Visualizar dados", requires: "" },
+    { key: "write", description: "Criar e editar registros", requires: "" },
     { key: "export", description: "Exportar relatórios", requires: "" },
     { key: "approve", description: "Aprovar solicitações", requires: "export" },
   ],
@@ -174,18 +234,17 @@ export const SCHEMA_PRESETS: Record<SchemaPresetId, SchemaPreset> = {
           dimensions: [],
           multiple: [],
           exclusive: true,
-          defaultScopes: [],
+          defaultPermissions: [],
         },
       ],
-      scopes: [],
-      modifiers: [],
+      permissions: [],
     }),
   },
   levels: {
     id: "levels",
     title: "Níveis de acesso",
     subtitle: "Papéis globais (Admin, Editor, Leitor)",
-    description: "Cada pessoa recebe um nível no app inteiro, com permissões e extras.",
+    description: "Cada pessoa recebe um nível no app inteiro, com permissões configuráveis.",
     build: () => ({
       dimensions: [],
       profiles: [
@@ -198,7 +257,7 @@ export const SCHEMA_PRESETS: Record<SchemaPresetId, SchemaPreset> = {
           exclusive: true,
           atLeastOne: true,
           managesUsers: true,
-          defaultScopes: ["read", "write"],
+          defaultPermissions: ["read", "write"],
         },
         {
           key: "editor",
@@ -207,7 +266,7 @@ export const SCHEMA_PRESETS: Record<SchemaPresetId, SchemaPreset> = {
           dimensions: [],
           multiple: [],
           exclusive: true,
-          defaultScopes: ["read", "write"],
+          defaultPermissions: ["read", "write"],
         },
         {
           key: "leitor",
@@ -216,14 +275,15 @@ export const SCHEMA_PRESETS: Record<SchemaPresetId, SchemaPreset> = {
           dimensions: [],
           multiple: [],
           exclusive: true,
-          defaultScopes: ["read"],
+          permissions: ["read"],
+          defaultPermissions: ["read"],
         },
       ],
-      scopes: [
-        { key: "read", description: "Visualizar" },
-        { key: "write", description: "Editar" },
+      permissions: [
+        { key: "read", description: "Visualizar", requires: "" },
+        { key: "write", description: "Editar", requires: "read" },
+        { key: "export", description: "Exportar dados", requires: "" },
       ],
-      modifiers: [{ key: "export", description: "Exportar dados", requires: "" }],
     }),
   },
   matrix: {
@@ -244,7 +304,7 @@ export const SCHEMA_PRESETS: Record<SchemaPresetId, SchemaPreset> = {
             dimensions: [first.key],
             multiple: [first.key],
             exclusive: false,
-            defaultScopes: ["read", "write"],
+            defaultPermissions: ["read", "write"],
           },
           {
             key: "admin",
@@ -254,14 +314,14 @@ export const SCHEMA_PRESETS: Record<SchemaPresetId, SchemaPreset> = {
             multiple: [],
             exclusive: true,
             managesUsers: true,
-            defaultScopes: ["read", "write"],
+            defaultPermissions: ["read", "write"],
           },
         ],
-        scopes: [
-          { key: "read", description: "Visualizar" },
-          { key: "write", description: "Editar" },
+        permissions: [
+          { key: "read", description: "Visualizar", requires: "" },
+          { key: "write", description: "Editar", requires: "read" },
+          { key: "export", description: "Exportar relatórios", requires: "" },
         ],
-        modifiers: [{ key: "export", description: "Exportar relatórios", requires: "" }],
       };
     },
   },
@@ -301,14 +361,12 @@ function validateKeyList(items: { key: string }[], what: string, bucket: Record<
 export function validateSchemaDraft(draft: SchemaDraft): SchemaValidationResult {
   const dimensions: Record<number, string[]> = {};
   const profiles: Record<number, string[]> = {};
-  const scopes: Record<number, string[]> = {};
-  const modifiers: Record<number, string[]> = {};
+  const permissions: Record<number, string[]> = {};
   const globalErrors: string[] = [];
 
   validateKeyList(draft.dimensions, "Dimensão", dimensions);
   validateKeyList(draft.profiles, "Perfil", profiles);
-  validateKeyList(draft.scopes, "Escopo", scopes);
-  validateKeyList(draft.modifiers, "Modificador", modifiers);
+  validateKeyList(draft.permissions, "Permissão", permissions);
 
   const dimMap = new Map(draft.dimensions.map((d) => [d.key.trim(), d]));
   draft.dimensions.forEach((d, idx) => {
@@ -337,32 +395,42 @@ export function validateSchemaDraft(draft: SchemaDraft): SchemaValidationResult 
     }
   });
 
-  const modMap = new Map(draft.modifiers.map((m) => [m.key.trim(), m]));
-  draft.modifiers.forEach((m, idx) => {
-    const req = m.requires.trim();
+  const permMap = new Map(draft.permissions.map((p) => [p.key.trim(), p]));
+  draft.permissions.forEach((p, idx) => {
+    const req = p.requires.trim();
     if (!req) return;
-    if (req === m.key.trim()) {
-      pushErr(modifiers, idx, "Não pode exigir a si mesmo.");
+    if (req === p.key.trim()) {
+      pushErr(permissions, idx, "Não pode exigir a si mesma.");
       return;
     }
-    if (!modMap.has(req)) {
-      pushErr(modifiers, idx, `Exige "${req}", que não existe.`);
+    if (!permMap.has(req)) {
+      pushErr(permissions, idx, `Exige "${req}", que não existe.`);
       return;
     }
-    const visited = new Set<string>([m.key.trim()]);
+    const visited = new Set<string>([p.key.trim()]);
     let cur: string | undefined = req;
     while (cur) {
       if (visited.has(cur)) {
-        pushErr(modifiers, idx, `Ciclo de exigência envolvendo "${m.key.trim()}".`);
+        pushErr(permissions, idx, `Ciclo de exigência envolvendo "${p.key.trim()}".`);
         break;
       }
       visited.add(cur);
-      cur = modMap.get(cur)?.requires.trim() || undefined;
+      cur = permMap.get(cur)?.requires.trim() || undefined;
     }
   });
 
-  const scopeKeys = new Set(draft.scopes.map((s) => s.key.trim()).filter(Boolean));
-  const modKeys = new Set(draft.modifiers.map((m) => m.key.trim()).filter(Boolean));
+  const permKeys = new Set(draft.permissions.map((p) => p.key.trim()).filter(Boolean));
+  const requiresChain = (key: string): string[] => {
+    const chain: string[] = [];
+    const seen = new Set<string>([key]);
+    let next = permMap.get(key)?.requires.trim() || undefined;
+    while (next && !seen.has(next)) {
+      chain.push(next);
+      seen.add(next);
+      next = permMap.get(next)?.requires.trim() || undefined;
+    }
+    return chain;
+  };
 
   draft.profiles.forEach((p, idx) => {
     const ownDims = new Set(p.dimensions);
@@ -386,14 +454,32 @@ export function validateSchemaDraft(draft: SchemaDraft): SchemaValidationResult 
         pushErr(profiles, idx, `"${mk}" marcada como múltiplas entidades não está no perfil.`);
       }
     }
-    for (const modKey of p.modifiers ?? []) {
-      if (!modKeys.has(modKey)) {
-        pushErr(profiles, idx, `Usa modificador "${modKey}" que não existe.`);
+    for (const pk of p.permissions ?? []) {
+      if (!permKeys.has(pk)) {
+        pushErr(profiles, idx, `Usa permissão "${pk}" que não existe.`);
+        continue;
+      }
+      const missing = requiresChain(pk).find((req) => !profileAcceptsPermission(p, req));
+      if (missing) {
+        pushErr(
+          profiles,
+          idx,
+          `Aceita "${pk}", que exige "${missing}", mas não aceita "${missing}".`,
+        );
       }
     }
-    for (const sk of p.defaultScopes) {
-      if (!scopeKeys.has(sk)) {
-        pushErr(profiles, idx, `Escopo padrão "${sk}" não existe nos escopos do app.`);
+    const defaultSet = new Set(p.defaultPermissions);
+    for (const dk of p.defaultPermissions) {
+      if (!permKeys.has(dk)) {
+        pushErr(profiles, idx, `Permissão padrão "${dk}" não existe nas permissões do app.`);
+        continue;
+      }
+      if (!profileAcceptsPermission(p, dk)) {
+        pushErr(profiles, idx, `Permissão "${dk}" vem marcada, mas o perfil não a aceita.`);
+      }
+      const req = permMap.get(dk)?.requires.trim();
+      if (req && !defaultSet.has(req)) {
+        pushErr(profiles, idx, `"${dk}" vem marcada sem "${req}", que ela exige.`);
       }
     }
   });
@@ -404,10 +490,9 @@ export function validateSchemaDraft(draft: SchemaDraft): SchemaValidationResult 
     globalErrors.length === 0 &&
     !hasBucketErrors(dimensions) &&
     !hasBucketErrors(profiles) &&
-    !hasBucketErrors(scopes) &&
-    !hasBucketErrors(modifiers);
+    !hasBucketErrors(permissions);
 
-  return { valid, globalErrors, dimensions, profiles, scopes, modifiers };
+  return { valid, globalErrors, dimensions, profiles, permissions };
 }
 
 export function fromSchemaDoc(schema: Doc<"accessSchemas"> | null | undefined): SchemaDraft {
@@ -421,26 +506,25 @@ export function fromSchemaDoc(schema: Doc<"accessSchemas"> | null | undefined): 
       dependsOn: d.dependsOn ?? "",
       within: [...(d.within ?? [])],
     })),
-    profiles: schema.profiles.map((p) => ({
+    profiles: schema.profiles.map((p) => {
+      const accepted = p.permissions ?? p.modifiers;
+      return {
+        key: p.key,
+        name: p.name ?? "",
+        description: p.description ?? "",
+        dimensions: [...p.dimensions],
+        multiple: [...(p.multiple ?? [])],
+        ...(accepted && accepted.length > 0 ? { permissions: [...accepted] } : {}),
+        ...(p.exclusive !== undefined ? { exclusive: p.exclusive } : {}),
+        ...(p.atLeastOne !== undefined ? { atLeastOne: p.atLeastOne } : {}),
+        ...(p.managesUsers !== undefined ? { managesUsers: p.managesUsers } : {}),
+        defaultPermissions: [...(p.defaultPermissions ?? p.defaultScopes ?? [])],
+      };
+    }),
+    permissions: schemaPermissions(schema).map((p) => ({
       key: p.key,
-      name: p.name ?? "",
       description: p.description ?? "",
-      dimensions: [...p.dimensions],
-      multiple: [...(p.multiple ?? [])],
-      ...(p.modifiers !== undefined ? { modifiers: [...p.modifiers] } : {}),
-      ...(p.exclusive !== undefined ? { exclusive: p.exclusive } : {}),
-      ...(p.atLeastOne !== undefined ? { atLeastOne: p.atLeastOne } : {}),
-      ...(p.managesUsers !== undefined ? { managesUsers: p.managesUsers } : {}),
-      defaultScopes: [...(p.defaultScopes ?? [])],
-    })),
-    scopes: schema.scopes.map((s) => ({
-      key: s.key,
-      description: s.description ?? "",
-    })),
-    modifiers: schema.modifiers.map((m) => ({
-      key: m.key,
-      description: m.description ?? "",
-      requires: m.requires ?? "",
+      requires: p.requires ?? "",
     })),
   };
 }
@@ -453,20 +537,16 @@ export function toSchemaPayload(draft: SchemaDraft) {
       ...(p.description.trim() ? { description: p.description.trim() } : {}),
       dimensions: p.dimensions,
       ...(p.multiple.length > 0 ? { multiple: p.multiple } : {}),
-      ...(p.modifiers !== undefined ? { modifiers: p.modifiers } : {}),
+      ...(p.permissions && p.permissions.length > 0 ? { permissions: p.permissions } : {}),
       ...(p.exclusive !== undefined ? { exclusive: p.exclusive } : {}),
       ...(p.atLeastOne ? { atLeastOne: true } : {}),
       ...(p.managesUsers ? { managesUsers: true } : {}),
-      ...(p.defaultScopes.length > 0 ? { defaultScopes: p.defaultScopes } : {}),
+      ...(p.defaultPermissions.length > 0 ? { defaultPermissions: p.defaultPermissions } : {}),
     })),
-    scopes: draft.scopes.map((s) => ({
-      key: s.key.trim(),
-      ...(s.description.trim() ? { description: s.description.trim() } : {}),
-    })),
-    modifiers: draft.modifiers.map((m) => ({
-      key: m.key.trim(),
-      ...(m.description.trim() ? { description: m.description.trim() } : {}),
-      ...(m.requires.trim() ? { requires: m.requires.trim() } : {}),
+    permissions: draft.permissions.map((p) => ({
+      key: p.key.trim(),
+      ...(p.description.trim() ? { description: p.description.trim() } : {}),
+      ...(p.requires.trim() ? { requires: p.requires.trim() } : {}),
     })),
     dimensions: draft.dimensions.map((d) => ({
       key: d.key.trim(),
@@ -491,8 +571,7 @@ export type PreviewEntity = {
 
 export type PreviewGrantInput = {
   profile: string;
-  scopes: string[];
-  modifiers: string[];
+  permissions: string[];
   dimensions: Array<{ dimension: string; entityId: string }>;
 };
 
@@ -584,7 +663,7 @@ export function buildPreviewTokenClaims({
   if (!profileKey) {
     return {
       gv: 1,
-      access: { profiles: [], scopes: [], modifiers: [] },
+      access: { profiles: [], permissions: [] },
       roles: [],
       grants: [],
       profile: { email: "usuario@empresa.com", email_verified: true, name: "Ana Silva" },
@@ -615,21 +694,18 @@ export function buildPreviewTokenClaims({
     };
   }
 
-  const scopes = [...new Set(grant.scopes)].sort();
-  const modifiers = [...new Set(grant.modifiers)].sort();
+  const permissions = [...new Set(grant.permissions)].sort();
 
   const base: Record<string, unknown> = {
     access: {
       profiles: [profileKey],
-      scopes,
-      modifiers,
+      permissions,
     },
     roles: [profileKey],
     grants: [
       {
         profile: profileKey,
-        scopes,
-        modifiers,
+        permissions,
         dimensions: publicDims,
       },
     ],
