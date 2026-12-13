@@ -72,8 +72,7 @@ describe("estado de MFA da sessão no login por senha", () => {
         clientId,
         userId,
         profile: "admin",
-        scopes: [],
-        modifiers: [],
+        permissions: [],
         dimensions: [],
       });
     });

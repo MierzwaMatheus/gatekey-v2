@@ -22,7 +22,7 @@ import { setUserClientGrants, validateGrantSet, type GrantInput } from "./grants
 import { normalizeEmail } from "./lib/emails";
 import { fail } from "./lib/errors";
 import { dimensionTypes } from "./lib/accessSchemaRules";
-import { grantInput } from "./lib/grantInput";
+import { grantInput, grantPermissions } from "./lib/grantInput";
 import { findUserIdByEmail, getPrimaryEmail } from "./lib/userEmails";
 import { isSuspendedIn } from "./suspension";
 import { pendingAccessOf, pendingTenantInvites } from "./tenantInvites";
@@ -46,8 +46,7 @@ export type ScopedInviteRow = {
   expiresAt: number;
   grants: {
     profile: string;
-    scopes: string[];
-    modifiers: string[];
+    permissions: string[];
     dimensions: { dimension: string; entityId: Id<"entities"> }[];
   }[];
 };
@@ -172,9 +171,15 @@ export async function listScopedInvites(
     const accessRows = await pendingAccessOf(ctx, invite._id);
     const forClient = accessRows.find((r) => r.clientId === clientId);
     if (!forClient) continue;
-    const covered = [];
+    const covered: ScopedInviteRow["grants"] = [];
     for (const g of forClient.grants) {
-      if (await grantCoveredByManager(ctx, scope, g, schema)) covered.push(g);
+      if (await grantCoveredByManager(ctx, scope, g, schema)) {
+        covered.push({
+          profile: g.profile,
+          permissions: grantPermissions(g),
+          dimensions: g.dimensions,
+        });
+      }
     }
     if (covered.length === 0) continue;
     out.push({
@@ -306,8 +311,7 @@ export const prepareInviteOrGrant = internalMutation({
         scope,
         {
           profile: g.profile,
-          scopes: g.scopes,
-          modifiers: g.modifiers,
+          permissions: g.permissions,
           dimensions: g.dimensions ?? [],
         },
         schema,

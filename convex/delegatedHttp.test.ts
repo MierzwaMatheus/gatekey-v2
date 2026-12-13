@@ -62,8 +62,7 @@ describe("HTTP API: /t/<slug>/api/user-management", () => {
         },
         { key: "operador", name: "Operador", dimensions: ["empresa"], exclusive: false },
       ],
-      scopes: [],
-      modifiers: [],
+      permissions: [{ key: "dados:read" }, { key: "dados:write" }],
       dimensions: [{ key: "empresa", name: "Empresa", entityType: "empresa" }],
     });
 
@@ -72,6 +71,7 @@ describe("HTTP API: /t/<slug>/api/user-management", () => {
       clientId: clientDocId,
       userId: adminAzul,
       profile: "admin",
+      permissions: ["dados:read"],
       dimensions: [{ dimension: "empresa", entityId: empAzul }],
     });
     await root.mutation(internal.grants.grant, {
@@ -135,6 +135,35 @@ describe("HTTP API: /t/<slug>/api/user-management", () => {
       grants: [{ profile: "root" }],
     });
     expect(forbiddenRoot.status).toBe(403);
+
+    // Permissão fora das que o gestor possui retorna 403
+    const forbiddenPerm = await call("PUT", `/users/${userAzul}/grants`, {
+      grants: [
+        {
+          profile: "operador",
+          permissions: ["dados:write"],
+          dimensions: [{ dimension: "empresa", entityId: empAzul }],
+        },
+      ],
+    });
+    expect(forbiddenPerm.status).toBe(403);
+
+    // Subconjunto das permissões do gestor via HTTP -> 200 e grava permissions
+    const allowedPerm = await call("PUT", `/users/${userAzul}/grants`, {
+      grants: [
+        {
+          profile: "operador",
+          permissions: ["dados:read"],
+          dimensions: [{ dimension: "empresa", entityId: empAzul }],
+        },
+      ],
+    });
+    expect(allowedPerm.status).toBe(200);
+    const updatedGrants = await root.query(internal.grants.listForUserClient, {
+      userId: userAzul,
+      clientId: clientDocId,
+    });
+    expect(updatedGrants[0]?.permissions).toEqual(["dados:read"]);
 
     // Convidar novo usuário dentro da Empresa Azul -> 201
     const inviteRes = await call("POST", "/users/invite", {

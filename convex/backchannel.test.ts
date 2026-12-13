@@ -67,8 +67,7 @@ async function setup(opts: { uri?: string | null; grantChanges?: boolean } = {})
       { key: "member", dimensions: [] },
       { key: "gerente", dimensions: ["regional"] },
     ],
-    scopes: [],
-    modifiers: [],
+    permissions: [],
     dimensions: [{ key: "regional", entityType: "regional" }],
   });
   const newUser = () => h.root.run((ctx) => ctx.db.insert("users", { createdAt: Date.now() }));
@@ -293,8 +292,7 @@ describe("back-channel logout: quando dispara", () => {
       actor: system,
       clientId: otherId,
       profiles: [{ key: "member", dimensions: [] }],
-      scopes: [],
-      modifiers: [],
+      permissions: [],
       dimensions: [],
     });
     await t.mutation(internal.grants.grant, {

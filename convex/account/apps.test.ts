@@ -40,8 +40,7 @@ describe("account.apps (Meus apps: qualquer usuário vê onde tem acesso)", () =
         actor: system,
         clientId: c,
         profiles: [{ key: "member", name: "Membro", dimensions: [] }],
-        scopes: [],
-        modifiers: [],
+        permissions: [],
         dimensions: [],
       });
     }

@@ -317,8 +317,7 @@ describe("entities.remove", () => {
       actor: system,
       clientId: clientDocId,
       profiles: [{ key: "gerente", dimensions: ["loja"] }],
-      scopes: [],
-      modifiers: [],
+      permissions: [],
       dimensions: [{ key: "loja", entityType: "loja" }],
     });
     await t.run(async (ctx) => {
@@ -328,8 +327,7 @@ describe("entities.remove", () => {
         clientId: clientDocId,
         userId,
         profile: "gerente",
-        scopes: [],
-        modifiers: [],
+        permissions: [],
         dimensions: [{ dimension: "loja", entityId: loja }],
       });
     });

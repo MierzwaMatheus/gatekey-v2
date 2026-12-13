@@ -56,7 +56,7 @@ describe("announcements (núcleo)", () => {
     const pdf = await image("application/pdf");
     await expect(create({ imageStorageIds: [pdf] })).rejects.toThrow(/imagem/i);
     await expect(
-      create({ audience: { kind: "grants", profiles: ["fantasma"], scopes: [] } }),
+      create({ audience: { kind: "grants", profiles: ["fantasma"], permissions: [] } }),
     ).rejects.toThrow(/UNKNOWN_PROFILE/);
   });
 

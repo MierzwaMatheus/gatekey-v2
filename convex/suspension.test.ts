@@ -29,8 +29,7 @@ async function setup() {
       { key: "root", dimensions: [], atLeastOne: true },
       { key: "editor", dimensions: [] },
     ],
-    scopes: [],
-    modifiers: [],
+    permissions: [],
     dimensions: [],
   });
   const user = () => t.run((ctx) => ctx.db.insert("users", { createdAt: Date.now() }));

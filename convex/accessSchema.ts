@@ -13,6 +13,7 @@ import {
   type AccessSchemaInput,
 } from "./lib/accessSchemaRules";
 import { fail } from "./lib/errors";
+import { grantPermissions } from "./lib/grantInput";
 import { actor } from "./lib/validators";
 
 export async function getAccessSchema(ctx: QueryCtx, clientId: Id<"clients">) {
@@ -117,8 +118,7 @@ async function assertGrantsStillFit(
       p !== undefined &&
       grantDims.size === p.dimensions.length &&
       p.dimensions.every((k) => grantDims.has(k) && (perDim(k) === 1 || p.multiple?.includes(k)));
-    // Grant ainda em scopes + modifiers: as permissões dele são a união dos dois.
-    const granted = [...new Set([...g.scopes, ...g.modifiers])];
+    const granted = grantPermissions(g);
     if (
       !sameDims ||
       granted.some((k) => !permissions.has(k)) ||

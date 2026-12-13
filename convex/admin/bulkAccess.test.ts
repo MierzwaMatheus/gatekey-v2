@@ -65,8 +65,7 @@ async function setup() {
     actor: system,
     clientId,
     profiles: [{ key: "usuario", dimensions: [] }],
-    scopes: [],
-    modifiers: [],
+    permissions: [],
     dimensions: [],
   });
   return { root, t, admin, membro, clientId };

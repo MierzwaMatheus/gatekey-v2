@@ -48,8 +48,7 @@ export async function setSchema(harness: OidcTestHarness, clientId: Id<"clients"
       { key: "operador", dimensions: [] },
       { key: "lojista", dimensions: ["loja"] },
     ],
-    scopes: [{ key: "relatorios" }],
-    modifiers: [],
+    permissions: [{ key: "relatorios" }],
     dimensions: [{ key: "loja", entityType: "loja" }],
   });
 }
@@ -122,14 +121,14 @@ export async function grantTo(
   clientId: Id<"clients">,
   userId: Id<"users">,
   profile: string,
-  scopes: string[] = [],
+  permissions: string[] = [],
 ) {
   await harness.root.mutation(internal.grants.grant, {
     actor: SYSTEM,
     clientId,
     userId,
     profile,
-    scopes,
+    permissions,
   });
 }
 
@@ -163,8 +162,7 @@ export async function requireAtLeastOne(
       { key: "operador", dimensions: [] },
       { key: "lojista", dimensions: ["loja"] },
     ],
-    scopes: [{ key: "relatorios" }],
-    modifiers: [],
+    permissions: [{ key: "relatorios" }],
     dimensions: [{ key: "loja", entityType: "loja" }],
   });
 }

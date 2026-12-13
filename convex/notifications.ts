@@ -77,8 +77,9 @@ export async function assertAudience(
       fail("USER_WITHOUT_GRANT", `Usuários sem grant neste client: ${missing.join(", ")}`);
     }
   } else if (audience.kind === "grants") {
-    if (audience.profiles.length === 0 && audience.scopes.length === 0) {
-      fail("INVALID_AUDIENCE", "Informe ao menos um perfil ou escopo.");
+    const permissions = audience.permissions ?? [];
+    if (audience.profiles.length === 0 && permissions.length === 0) {
+      fail("INVALID_AUDIENCE", "Informe ao menos um perfil ou permissão.");
     }
     const schema = await getAccessSchema(ctx, client._id);
     if (!schema) fail("NO_ACCESS_SCHEMA", "O client ainda não tem accessSchema.");
@@ -87,9 +88,13 @@ export async function assertAudience(
         fail("UNKNOWN_PROFILE", `Perfil "${p}" não existe.`);
       }
     }
-    for (const s of audience.scopes) {
-      if (!schema.scopes.some((x) => x.key === s)) {
-        fail("UNKNOWN_SCOPE", `Escopo "${s}" não existe.`);
+    const schemaPermissions = schema.permissions ?? [
+      ...(schema.scopes ?? []),
+      ...(schema.modifiers ?? []),
+    ];
+    for (const p of permissions) {
+      if (!schemaPermissions.some((x) => x.key === p)) {
+        fail("UNKNOWN_PERMISSION", `Permissão "${p}" não existe.`);
       }
     }
   }
@@ -119,7 +124,14 @@ export const create = internalMutation({
     if (client.disabled) fail("CLIENT_DISABLED", "Client desativado.");
     assertText(args.title, args.body, args.link);
 
-    const audience = args.audience;
+    const audience: NotificationAudience =
+      args.audience.kind === "grants"
+        ? {
+            kind: "grants",
+            profiles: args.audience.profiles,
+            permissions: args.audience.permissions ?? [],
+          }
+        : args.audience;
     const recipientCount = await assertAudience(ctx, client, audience);
 
     const notificationId = await ctx.db.insert("notifications", {

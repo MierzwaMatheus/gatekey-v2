@@ -35,8 +35,7 @@ function parseGrants(raw: unknown): GrantInput[] | null {
     if (typeof obj.profile !== "string") return null;
     out.push({
       profile: obj.profile,
-      scopes: Array.isArray(obj.scopes) ? (obj.scopes as string[]) : undefined,
-      modifiers: Array.isArray(obj.modifiers) ? (obj.modifiers as string[]) : undefined,
+      permissions: Array.isArray(obj.permissions) ? (obj.permissions as string[]) : undefined,
       dimensions: Array.isArray(obj.dimensions)
         ? (obj.dimensions as { dimension: string; entityId: Id<"entities"> }[])
         : undefined,

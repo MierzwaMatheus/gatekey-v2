@@ -77,8 +77,7 @@ export async function createTenantAndClient(
       actor: SYSTEM_ACTOR,
       clientId: clientDocId,
       profiles: [{ key: "member", dimensions: [] }],
-      scopes: [],
-      modifiers: [],
+      permissions: [],
       dimensions: [],
     });
   }
