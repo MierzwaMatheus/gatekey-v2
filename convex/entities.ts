@@ -32,6 +32,34 @@ export async function isSelfOrDescendant(
   return false;
 }
 
+/** Nome comparável: sem acento, sem diferença de maiúsculas e de espaços nas pontas. */
+export function comparableName(name: string) {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+/** Recusa se o pai (ou a raiz, sem pai) já tem outra filha com o mesmo nome, de qualquer tipo. */
+async function assertSiblingNameFree(
+  ctx: QueryCtx,
+  tenantId: Id<"tenants">,
+  parentId: Id<"entities"> | undefined,
+  name: string,
+  exceptId?: Id<"entities">,
+) {
+  const wanted = comparableName(name);
+  for await (const sibling of ctx.db
+    .query("entities")
+    .withIndex("by_tenant_parent", (q) => q.eq("tenantId", tenantId).eq("parentId", parentId))) {
+    if (sibling._id !== exceptId && comparableName(sibling.name) === wanted) {
+      fail("ENTITY_NAME_TAKEN", `Já existe "${sibling.name}" no mesmo nível.`);
+    }
+  }
+}
+
 export const createType = internalMutation({
   args: {
     actor,
@@ -100,6 +128,7 @@ export const create = internalMutation({
         .first();
       if (dup) fail("EXTERNAL_ID_TAKEN", `externalId "${args.externalId}" já existe.`);
     }
+    await assertSiblingNameFree(ctx, args.tenantId, args.parentId, args.name);
     const id = await ctx.db.insert("entities", {
       tenantId: args.tenantId,
       type: args.type,
@@ -226,6 +255,15 @@ export const update = internalMutation({
       changed.push("externalId");
     }
 
+    if (patch.name !== undefined || "parentId" in patch) {
+      await assertSiblingNameFree(
+        ctx,
+        args.tenantId,
+        "parentId" in patch ? patch.parentId : entity.parentId,
+        patch.name ?? entity.name,
+        entity._id,
+      );
+    }
     if (changed.length > 0) await ctx.db.patch("entities", entity._id, patch);
     await recordAudit(ctx, {
       actor: args.actor,

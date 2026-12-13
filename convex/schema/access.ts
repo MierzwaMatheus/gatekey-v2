@@ -77,7 +77,8 @@ export const accessTables = {
   })
     .index("by_tenant_type", ["tenantId", "type"])
     .index("by_tenant_type_externalId", ["tenantId", "type", "externalId"])
-    .index("by_parent", ["parentId"]),
+    .index("by_parent", ["parentId"])
+    .index("by_tenant_parent", ["tenantId", "parentId"]),
 
   /** O que um client sabe conceder (#7, #8). Um por client. */
   accessSchemas: defineTable({
