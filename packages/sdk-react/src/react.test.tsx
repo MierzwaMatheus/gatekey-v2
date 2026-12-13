@@ -49,15 +49,13 @@ describe("GateKeyProvider, hooks e RequireAccess", () => {
           gv: 4,
           access: {
             profiles: ["gerente"],
-            scopes: ["pedidos:ler", "pedidos:escrever"],
-            modifiers: ["pode_estornar"],
+            permissions: ["pedidos:ler", "pedidos:escrever", "pode_estornar"],
           },
           roles: ["gerente"],
           grants: [
             {
               profile: "gerente",
-              scopes: ["pedidos:ler", "pedidos:escrever"],
-              modifiers: ["pode_estornar"],
+              permissions: ["pedidos:ler", "pedidos:escrever", "pode_estornar"],
               dimensions: { unidade: { id: "loja-sp", name: "Loja SP" } },
             },
           ],
@@ -117,21 +115,23 @@ describe("GateKeyProvider, hooks e RequireAccess", () => {
 
     function StatusView() {
       const { status, user, accessToken } = useGateKey();
-      const { can, roles } = useAccess();
+      const { can, roles, hasPermission } = useAccess();
       return (
         <div>
           <span data-testid="status">{status}</span>
           <span data-testid="email">{user?.email}</span>
           <span data-testid="has-token">{accessToken ? "yes" : "no"}</span>
           <span data-testid="roles">{roles.join(",")}</span>
+          <span data-testid="has-estornar">{String(hasPermission("pode_estornar"))}</span>
+          <span data-testid="has-fechar">{String(hasPermission("financeiro:fechar"))}</span>
           <span data-testid="can-sp">
             {String(
-              can("gerente", { scope: "pedidos:escrever", dimension: { unidade: "loja-sp" } }),
+              can("gerente", { permission: "pedidos:escrever", dimension: { unidade: "loja-sp" } }),
             )}
           </span>
           <span data-testid="can-rj">
             {String(
-              can("gerente", { scope: "pedidos:escrever", dimension: { unidade: "loja-rj" } }),
+              can("gerente", { permission: "pedidos:escrever", dimension: { unidade: "loja-rj" } }),
             )}
           </span>
         </div>
@@ -155,6 +155,8 @@ describe("GateKeyProvider, hooks e RequireAccess", () => {
     expect(screen.getByTestId("email")).toHaveTextContent("alice@mmlo.app");
     expect(screen.getByTestId("has-token")).toHaveTextContent("yes");
     expect(screen.getByTestId("roles")).toHaveTextContent("gerente");
+    expect(screen.getByTestId("has-estornar")).toHaveTextContent("true");
+    expect(screen.getByTestId("has-fechar")).toHaveTextContent("false");
     expect(screen.getByTestId("can-sp")).toHaveTextContent("true");
     expect(screen.getByTestId("can-rj")).toHaveTextContent("false");
 
@@ -173,7 +175,7 @@ describe("GateKeyProvider, hooks e RequireAccess", () => {
       >
         <RequireAccess
           profile="gerente"
-          scope="pedidos:escrever"
+          permission="pedidos:escrever"
           dimension={{ unidade: "loja-sp" }}
           fallback={<span>negado-sp</span>}
         >
@@ -181,7 +183,7 @@ describe("GateKeyProvider, hooks e RequireAccess", () => {
         </RequireAccess>
         <RequireAccess
           profile="gerente"
-          scope="pedidos:escrever"
+          permission="pedidos:escrever"
           dimension={{ unidade: "loja-rj" }}
           fallback={<span>negado-rj</span>}
         >

@@ -5,23 +5,20 @@ const SAMPLE_CLAIMS: Record<string, unknown> = {
   gv: 2,
   access: {
     profiles: ["gerente"],
-    scopes: ["pedidos:escrever", "pedidos:ler"],
-    modifiers: ["pode_estornar"],
+    permissions: ["pedidos:escrever", "pedidos:ler", "pode_estornar"],
   },
   roles: ["gerente"],
   grants: [
     {
       profile: "gerente",
-      scopes: ["pedidos:escrever", "pedidos:ler"],
-      modifiers: ["pode_estornar"],
+      permissions: ["pedidos:escrever", "pedidos:ler", "pode_estornar"],
       dimensions: {
         unidade: { id: "loja-sp", type: "loja", name: "Loja SP" },
       },
     },
     {
       profile: "gerente",
-      scopes: ["pedidos:ler"],
-      modifiers: [],
+      permissions: ["pedidos:ler"],
       dimensions: {
         unidade: { id: "loja-rj", type: "loja", name: "Loja RJ" },
       },
@@ -35,13 +32,39 @@ describe("access", () => {
     expect(parsed.gv).toBe(2);
     expect(parsed.roles).toEqual(["gerente"]);
     expect(parsed.access.profiles).toEqual(["gerente"]);
-    expect(parsed.access.scopes).toEqual(["pedidos:escrever", "pedidos:ler"]);
-    expect(parsed.access.modifiers).toEqual(["pode_estornar"]);
+    expect(parsed.access.permissions).toEqual(["pedidos:escrever", "pedidos:ler", "pode_estornar"]);
     expect(parsed.grants).toHaveLength(2);
+    expect(parsed.grants[0]?.permissions).toEqual([
+      "pedidos:escrever",
+      "pedidos:ler",
+      "pode_estornar",
+    ]);
     expect(parsed.grants[0]?.dimensions.unidade?.id).toBe("loja-sp");
   });
 
-  it("avalia can() combinando perfil, escopo e dimensão no mesmo grant", () => {
+  it("deriva access.permissions dos grants quando o bloco access não as traz", () => {
+    const parsed = extractAccessFromClaims({
+      grants: [
+        { profile: "gerente", permissions: ["b", "a"], dimensions: {} },
+        { profile: "gerente", permissions: ["a", "c"], dimensions: {} },
+      ],
+    });
+    expect(parsed.access.permissions).toEqual(["a", "b", "c"]);
+  });
+
+  it("ignora os campos antigos scopes e modifiers (virada sem compatibilidade)", () => {
+    const parsed = extractAccessFromClaims({
+      access: { profiles: ["gerente"], scopes: ["pedidos:ler"], modifiers: ["pode_estornar"] },
+      grants: [
+        { profile: "gerente", scopes: ["pedidos:ler"], modifiers: ["pode_estornar"], dimensions: {} },
+      ],
+    });
+    expect(parsed.access.permissions).toEqual([]);
+    expect(parsed.grants[0]?.permissions).toEqual([]);
+    expect(evaluateAccess(parsed, "gerente", { permission: "pedidos:ler" })).toBe(false);
+  });
+
+  it("avalia can() combinando perfil, permissão e dimensão no mesmo grant", () => {
     const parsed = extractAccessFromClaims(SAMPLE_CLAIMS);
 
     expect(evaluateAccess(parsed, "gerente")).toBe(true);
@@ -50,22 +73,22 @@ describe("access", () => {
     // Em loja-sp tem pedidos:escrever e pode_estornar
     expect(
       evaluateAccess(parsed, "gerente", {
-        scope: "pedidos:escrever",
+        permission: "pedidos:escrever",
         dimension: { unidade: "loja-sp" },
       }),
     ).toBe(true);
 
-    // Em loja-rj só tem pedidos:ler (não pode cruzar escopo de um grant com dimensão de outro!)
+    // Em loja-rj só tem pedidos:ler (não pode cruzar permissão de um grant com dimensão de outro!)
     expect(
       evaluateAccess(parsed, "gerente", {
-        scope: "pedidos:escrever",
+        permission: "pedidos:escrever",
         dimension: { unidade: "loja-rj" },
       }),
     ).toBe(false);
 
     expect(
       evaluateAccess(parsed, "gerente", {
-        scope: "pedidos:ler",
+        permission: "pedidos:ler",
         dimension: { unidade: "loja-rj" },
       }),
     ).toBe(true);
@@ -73,30 +96,29 @@ describe("access", () => {
     // Suporta também formato { key, id } para dimensão única
     expect(
       evaluateAccess(parsed, "gerente", {
-        scope: "pedidos:ler",
+        permission: "pedidos:ler",
         dimension: { key: "unidade", id: "loja-rj" },
       }),
     ).toBe(true);
 
-    // Modificador respeita o grant
     expect(
       evaluateAccess(parsed, "gerente", {
-        modifier: "pode_estornar",
+        permission: "pode_estornar",
         dimension: { unidade: "loja-sp" },
       }),
     ).toBe(true);
     expect(
       evaluateAccess(parsed, "gerente", {
-        modifier: "pode_estornar",
+        permission: "pode_estornar",
         dimension: { unidade: "loja-rj" },
       }),
     ).toBe(false);
   });
 
-  it("permite checar escopo sem fixar perfil quando profile é omitido", () => {
+  it("permite checar permissão sem fixar perfil quando profile é omitido", () => {
     const parsed = extractAccessFromClaims(SAMPLE_CLAIMS);
-    expect(evaluateAccess(parsed, undefined, { scope: "pedidos:escrever" })).toBe(true);
-    expect(evaluateAccess(parsed, undefined, { scope: "financeiro:fechar" })).toBe(false);
+    expect(evaluateAccess(parsed, undefined, { permission: "pedidos:escrever" })).toBe(true);
+    expect(evaluateAccess(parsed, undefined, { permission: "financeiro:fechar" })).toBe(false);
   });
 
   it("usa fallback de access/roles quando token é reduzido (gk_truncated, sem grants) e recusa checagem de dimensão", () => {
@@ -105,18 +127,17 @@ describe("access", () => {
       gk_truncated: true,
       access: {
         profiles: ["gerente"],
-        scopes: ["pedidos:ler"],
-        modifiers: [],
+        permissions: ["pedidos:ler"],
       },
     });
 
     expect(reduced.roles).toEqual(["gerente"]);
     expect(evaluateAccess(reduced, "gerente")).toBe(true);
-    expect(evaluateAccess(reduced, "gerente", { scope: "pedidos:ler" })).toBe(true);
-    expect(evaluateAccess(reduced, "gerente", { scope: "pedidos:escrever" })).toBe(false);
+    expect(evaluateAccess(reduced, "gerente", { permission: "pedidos:ler" })).toBe(true);
+    expect(evaluateAccess(reduced, "gerente", { permission: "pedidos:escrever" })).toBe(false);
     expect(
       evaluateAccess(reduced, "gerente", {
-        scope: "pedidos:ler",
+        permission: "pedidos:ler",
         dimension: { unidade: "loja-sp" },
       }),
     ).toBe(false);

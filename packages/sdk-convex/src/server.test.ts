@@ -37,7 +37,7 @@ describe("@gatekey/convex server", () => {
     await expect(requireAuth(ctx)).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
   });
 
-  it("requireAccess valida profile, scope, modifier e dimension a partir das claims de ctx.auth.getUserIdentity()", async () => {
+  it("requireAccess valida profile, permission e dimension a partir das claims de ctx.auth.getUserIdentity()", async () => {
     const identity = {
       tokenIdentifier: "https://auth.mmlo.app/t/mmlo|user_1",
       subject: "user_1",
@@ -47,22 +47,19 @@ describe("@gatekey/convex server", () => {
       roles: ["gerente"],
       access: {
         profiles: ["gerente"],
-        scopes: ["pedidos:escrever", "pedidos:ler"],
-        modifiers: ["pode_estornar"],
+        permissions: ["pedidos:escrever", "pedidos:ler", "pode_estornar"],
       },
       grants: [
         {
           profile: "gerente",
-          scopes: ["pedidos:escrever", "pedidos:ler"],
-          modifiers: ["pode_estornar"],
+          permissions: ["pedidos:escrever", "pedidos:ler", "pode_estornar"],
           dimensions: {
             unidade: { id: "loja-sp", type: "loja", name: "Loja SP" },
           },
         },
         {
           profile: "gerente",
-          scopes: ["pedidos:ler"],
-          modifiers: [],
+          permissions: ["pedidos:ler"],
           dimensions: {
             unidade: { id: "loja-rj", type: "loja", name: "Loja RJ" },
           },
@@ -74,19 +71,25 @@ describe("@gatekey/convex server", () => {
 
     const ok = await requireAccess(ctx, {
       profile: "gerente",
-      scope: "pedidos:escrever",
+      permission: "pedidos:escrever",
       dimension: { unidade: "loja-sp" },
     });
     expect(ok.identity.subject).toBe("user_1");
     expect(ok.access.gv).toBe(2);
 
-    // Escopo pedidos:escrever não existe na loja-rj
+    // Permissão pedidos:escrever não existe na loja-rj
     await expect(
       requireAccess(ctx, {
         profile: "gerente",
-        scope: "pedidos:escrever",
+        permission: "pedidos:escrever",
         dimension: { unidade: "loja-rj" },
       }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    // Permissão sem fixar perfil, inclusive o antigo modificador
+    await expect(requireAccess(ctx, { permission: "pode_estornar" })).resolves.toBeTruthy();
+    await expect(
+      requireAccess(ctx, { permission: "pode_estornar", dimension: { unidade: "loja-rj" } }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
     // Perfil inexistente
@@ -102,13 +105,12 @@ describe("@gatekey/convex server", () => {
       issuer: "https://auth.mmlo.app/t/mmlo",
       gv: 5,
       "access.profiles": ["operador"],
-      "access.scopes": ["estoque:ler"],
-      "access.modifiers": [],
+      "access.permissions": ["estoque:ler"],
     };
 
     const parsed = getAccessFromIdentity(identity);
     expect(parsed.gv).toBe(5);
     expect(parsed.roles).toEqual(["operador"]);
-    expect(parsed.access.scopes).toEqual(["estoque:ler"]);
+    expect(parsed.access.permissions).toEqual(["estoque:ler"]);
   });
 });
