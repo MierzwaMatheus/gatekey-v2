@@ -3,6 +3,7 @@ import {
   GUIDE_EXAMPLE_SCHEMA,
   SCHEMA_PRESETS,
   buildPreviewTokenClaims,
+  dimensionCandidates,
   fromSchemaDoc,
   slugifyKey,
   toSchemaPayload,
@@ -118,5 +119,74 @@ describe("accessSchemaBuilder", () => {
       (claims.grants as Array<{ dimensions: Record<string, { id: string }> }>)[0]?.dimensions.loja
         ?.id,
     ).toBe("loja-01");
+  });
+
+  it("toSchemaPayload e fromSchemaDoc levam os tipos extras e a trava da dimensão", () => {
+    const draft: SchemaDraft = {
+      ...GUIDE_EXAMPLE_SCHEMA,
+      dimensions: [
+        {
+          key: "divisao",
+          name: "Divisão",
+          entityType: "area",
+          extraTypes: ["departamento"],
+          dependsOn: "",
+          within: ["e1", "e2"],
+        },
+      ],
+      profiles: [],
+    };
+    const payload = toSchemaPayload(draft);
+    expect(payload.dimensions[0]).toEqual({
+      key: "divisao",
+      name: "Divisão",
+      entityType: "area",
+      entityTypes: ["area", "departamento"],
+      within: ["e1", "e2"],
+    });
+    const back = fromSchemaDoc({ ...payload, version: 1 } as never);
+    expect(back.dimensions[0]).toMatchObject({
+      extraTypes: ["departamento"],
+      within: ["e1", "e2"],
+    });
+
+    const plain = toSchemaPayload({
+      ...draft,
+      dimensions: [
+        { key: "d", name: "", entityType: "area", dependsOn: "", extraTypes: [], within: [] },
+      ],
+    });
+    expect(plain.dimensions[0]).toEqual({ key: "d", entityType: "area" });
+  });
+
+  it("dimensionCandidates filtra por tipos aceitos e pela trava, em qualquer profundidade", () => {
+    const e = (id: string, type: string, name: string, parentId?: string) => ({
+      _id: id,
+      type,
+      name,
+      ...(parentId ? { parentId } : {}),
+    });
+    const entities = [
+      e("inbot", "empresa", "InBot"),
+      e("azul", "empresa", "Azul"),
+      e("dev", "departamento", "Desenvolvimento", "inbot"),
+      e("bots", "area", "Bots", "inbot"),
+      e("sub", "departamento", "Front", "dev"),
+      e("vendas", "departamento", "Vendas", "azul"),
+    ];
+    const ids = (xs: { _id: string }[]) => xs.map((x) => x._id).sort();
+    expect(ids(dimensionCandidates({ entityType: "departamento" }, entities))).toEqual([
+      "dev",
+      "sub",
+      "vendas",
+    ]);
+    expect(
+      ids(
+        dimensionCandidates(
+          { entityType: "area", entityTypes: ["area", "departamento"], within: ["inbot"] },
+          entities,
+        ),
+      ),
+    ).toEqual(["bots", "dev", "sub"]);
   });
 });
