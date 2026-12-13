@@ -26,12 +26,11 @@ const inskills = {
       name: "Acesso",
       dimensions: ["departamento"],
       multiple: ["departamento"],
-      modifiers: ["homologacao", "editor"],
+      permissions: ["homologacao", "editor"],
       exclusive: true,
     },
   ],
-  scopes: [],
-  modifiers: [
+  permissions: [
     { key: "homologacao", description: "Vê homologação" },
     { key: "editor", description: "Edita e publica", requires: "homologacao" },
   ],
@@ -87,7 +86,7 @@ describe("JSON de acesso no nível do inuser", () => {
     await set(t, clientId, ana, [
       {
         profile: "acesso",
-        modifiers: ["homologacao", "editor"],
+        permissions: ["homologacao", "editor"],
         dimensions: [
           { dimension: "departamento", entityId: rh },
           { dimension: "departamento", entityId: fin },
@@ -126,11 +125,11 @@ describe("JSON de acesso no nível do inuser", () => {
       set(t, clientId, ana, [
         {
           profile: "acesso",
-          modifiers: ["editor"],
+          permissions: ["editor"],
           dimensions: [{ dimension: "departamento", entityId: rh }],
         },
       ]),
-    ).rejects.toThrow(/MODIFIER_REQUIRES/);
+    ).rejects.toThrow(/PERMISSION_REQUIRES/);
   });
 
   test("perfil com dimensão marcado como exclusivo não convive com outro", async () => {
@@ -168,7 +167,7 @@ describe("JSON de acesso no nível do inuser", () => {
       await expect(
         t.mutation(internal.accessSchema.set, { actor: system, clientId, ...inskills, ...patch }),
       ).rejects.toThrow();
-    await bad({ modifiers: [{ key: "editor", description: "x", requires: "nao_existe" }] });
+    await bad({ permissions: [{ key: "editor", description: "x", requires: "nao_existe" }] });
     await bad({
       profiles: [{ key: "x", name: "X", dimensions: [], multiple: ["departamento"] } as never],
     });
@@ -195,11 +194,10 @@ describe("permissões que vêm com o perfil", () => {
       actor: system,
       clientId,
       profiles: [
-        { key: "usuario", dimensions: [], defaultScopes: ["links:read", "links:write"] },
-        { key: "leitor", dimensions: [], defaultScopes: ["links:read"] },
+        { key: "usuario", dimensions: [], defaultPermissions: ["links:read", "links:write"] },
+        { key: "leitor", dimensions: [], defaultPermissions: ["links:read"] },
       ],
-      scopes: [{ key: "links:read" }, { key: "links:write" }],
-      modifiers: [],
+      permissions: [{ key: "links:read" }, { key: "links:write" }],
       dimensions: [],
     });
     const userId = await t.run((ctx) => ctx.db.insert("users", { createdAt: Date.now() }));
@@ -215,7 +213,7 @@ describe("permissões que vêm com o perfil", () => {
       grants: [{ profile: "usuario" }],
     });
     const [g] = await t.query(internal.grants.listForUserClient, { userId, clientId });
-    expect(g!.scopes).toEqual(["links:read", "links:write"]);
+    expect(g!.permissions).toEqual(["links:read", "links:write"]);
   });
 
   test("permissões explícitas valem no lugar das do perfil", async () => {
@@ -224,10 +222,10 @@ describe("permissões que vêm com o perfil", () => {
       actor: system,
       clientId,
       userId,
-      grants: [{ profile: "usuario", scopes: ["links:read"] }],
+      grants: [{ profile: "usuario", permissions: ["links:read"] }],
     });
     const [g] = await t.query(internal.grants.listForUserClient, { userId, clientId });
-    expect(g!.scopes).toEqual(["links:read"]);
+    expect(g!.permissions).toEqual(["links:read"]);
   });
 
   test("JSON com permissão do perfil que o app não tem é recusado", async () => {
@@ -236,12 +234,11 @@ describe("permissões que vêm com o perfil", () => {
       t.mutation(internal.accessSchema.set, {
         actor: system,
         clientId,
-        profiles: [{ key: "usuario", dimensions: [], defaultScopes: ["nao:existe"] }],
-        scopes: [{ key: "links:read" }],
-        modifiers: [],
+        profiles: [{ key: "usuario", dimensions: [], defaultPermissions: ["nao:existe"] }],
+        permissions: [{ key: "links:read" }],
         dimensions: [],
       }),
-    ).rejects.toThrow(/UNKNOWN_SCOPE/);
+    ).rejects.toThrow(/UNKNOWN_PERMISSION/);
   });
 
   test("dimensão pai com multiple aceita dimensão dependente de qualquer pai selecionado", async () => {
@@ -320,8 +317,7 @@ describe("permissões que vêm com o perfil", () => {
           multiple: ["empresa", "area"],
         },
       ],
-      scopes: [],
-      modifiers: [],
+      permissions: [],
       dimensions: [
         { key: "empresa", entityType: "empresa" },
         { key: "area", entityType: "area", dependsOn: "empresa" },

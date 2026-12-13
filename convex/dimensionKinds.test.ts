@@ -40,8 +40,7 @@ async function setup() {
     t.mutation(internal.accessSchema.set, {
       actor: system,
       clientId,
-      scopes: [],
-      modifiers: [],
+      permissions: [],
       profiles: (profiles ?? [
         { key: "membro", dimensions: dimensions.map((d) => d.key), multiple: [] },
       ]) as never,

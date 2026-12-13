@@ -134,8 +134,7 @@ describe("convex/admin endpoints (entities, schema, grants, invites, access, aud
         { key: "admin", name: "Admin", dimensions: [] },
         { key: "operador", name: "Operador", dimensions: ["loja"] },
       ],
-      scopes: [{ key: "read" }, { key: "write" }],
-      modifiers: [{ key: "export" }],
+      permissions: [{ key: "read" }, { key: "write" }, { key: "export" }],
       dimensions: [{ key: "loja", name: "Loja", entityType: "loja" }],
     });
     const schema = await asAdminA.query(api.admin.accessSchema.get, {
@@ -148,7 +147,7 @@ describe("convex/admin endpoints (entities, schema, grants, invites, access, aud
       clientId: createdClient.id,
       userId: member.userId,
       profile: "operador",
-      scopes: ["read"],
+      permissions: ["read"],
       dimensions: [{ dimension: "loja", entityId: lojaId }],
     });
     const usersPage = await asAdminA.query(api.admin.grants.listUsersByClient, {

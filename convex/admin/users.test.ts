@@ -67,8 +67,7 @@ async function setup() {
     actor: system,
     clientId: short,
     profiles: [{ key: "usuario", name: "Usuário", dimensions: [] }],
-    scopes: [],
-    modifiers: [],
+    permissions: [],
     dimensions: [],
   });
   await root.mutation(internal.accessSchema.set, {
@@ -78,8 +77,7 @@ async function setup() {
       { key: "root", name: "Root", dimensions: [] },
       { key: "admin", name: "Admin", dimensions: [] },
     ],
-    scopes: [],
-    modifiers: [],
+    permissions: [],
     dimensions: [],
   });
   await root.mutation(internal.grants.grant, {
