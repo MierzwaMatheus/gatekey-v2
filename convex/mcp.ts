@@ -409,7 +409,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 
     access_schema_set: tool({
       description:
-        "Define ou atualiza o accessSchema de um client (perfis, escopos, modificadores e dimensões) e retorna a nova versão. Perfis com managesUsers: true habilitam gestão delegada de usuários no app (painel /admin/users e API /t/<slug>/api/user-management/*): perfis sem dimensões gerenciam o app todo; perfis com dimensões ficam restritos às entidades do gestor (e filhas via dependsOn) e aos seus scopes/modifiers.",
+        "Define ou atualiza o accessSchema de um client (perfis, escopos, modificadores e dimensões) e retorna a nova versão. Perfis com managesUsers: true habilitam gestão delegada de usuários no app (painel /admin/users e API /t/<slug>/api/user-management/*): perfis sem dimensões gerenciam o app todo; perfis com dimensões ficam restritos às entidades do gestor (e filhas via dependsOn) e aos seus scopes/modifiers. Numa dimensão, entityTypes (inclui entityType) aceita mais de um tipo (ex.: área ou departamento; o token traz o tipo escolhido) e within trava a escolha dentro de uma ou várias entidades (ex.: só departamentos da empresa InBot). O schema é recusado se deixar de fora um acesso que já existe.",
       args: {
         clientId: v.id("clients"),
         ...accessSchemaFields,
