@@ -19,7 +19,7 @@ import { ClientSelector, useTenantClients } from "./ClientSelector";
 import { GrantFormFields, type GrantDraft } from "./GrantFormFields";
 import { formatError, formatTimestamp } from "./adminUtils";
 
-const EMPTY_GRANT: GrantDraft = { profile: "", scopes: [], modifiers: [], dimensions: [] };
+const EMPTY_GRANT: GrantDraft = { profile: "", permissions: [], dimensions: [] };
 
 export function InvitesSection() {
   const { selectedTenantId, notify } = useAdminContext();
@@ -56,8 +56,7 @@ export function InvitesSection() {
         clientId: selectedClientId,
         email: email.trim(),
         profile: draft.profile,
-        scopes: draft.scopes,
-        modifiers: draft.modifiers,
+        permissions: draft.permissions,
         dimensions: draft.dimensions.map((d) => ({
           dimension: d.dimension,
           entityId: d.entityId as Id<"entities">,
