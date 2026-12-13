@@ -4,6 +4,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Plus, X } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { api, type Id } from "../../lib/convexApi";
+import { dimensionCandidates, dimensionTypeKeys } from "./accessSchemaBuilder";
 import { formatError } from "./adminUtils";
 
 type UserApp = FunctionReturnType<typeof api.admin.users.overview>["apps"][number];
@@ -104,15 +105,32 @@ export type ScopedEntity = {
 
 const ScopedEntitiesContext = createContext<ScopedEntity[] | null>(null);
 
-function useEntities(tenantId: Id<"tenants">, type: string) {
+function useTenantEntities(tenantId: Id<"tenants">): ScopedEntity[] {
   const scoped = useContext(ScopedEntitiesContext);
-  const queried = useQuery(api.admin.entities.listByType, scoped ? "skip" : { tenantId, type });
-  if (scoped) return scoped.filter((e) => e.type === type);
-  return queried ?? [];
+  const queried = useQuery(api.admin.entities.listAll, scoped ? "skip" : { tenantId });
+  return scoped ?? queried ?? [];
 }
 
-function EntityName({ tenantId, type, id }: { tenantId: Id<"tenants">; type: string; id: string }) {
-  const entities = useEntities(tenantId, type);
+/** Nome do tipo de entidade; na gestão delegada (sem acesso aos tipos) fica a chave. */
+function useTypeNames(tenantId: Id<"tenants">): (key: string) => string {
+  const scoped = useContext(ScopedEntitiesContext);
+  const types = useQuery(api.admin.entities.listTypes, scoped ? "skip" : { tenantId });
+  return (key) => types?.find((t) => t.key === key)?.name ?? key;
+}
+
+/** Entidades que cabem na dimensão. Na gestão delegada a lista já vem restrita ao gestor. */
+function useDimensionEntities(
+  tenantId: Id<"tenants">,
+  dimension: Schema["dimensions"][number] | undefined,
+): ScopedEntity[] {
+  const scoped = useContext(ScopedEntitiesContext);
+  const all = useTenantEntities(tenantId);
+  if (!dimension) return [];
+  return dimensionCandidates(scoped ? { ...dimension, within: undefined } : dimension, all);
+}
+
+function EntityName({ tenantId, id }: { tenantId: Id<"tenants">; id: string }) {
+  const entities = useTenantEntities(tenantId);
   return <>{entities.find((e) => e._id === id)?.name ?? "…"}</>;
 }
 
@@ -175,24 +193,48 @@ function DimensionGroup({
   entities,
   values,
   onChange,
+  groupLabel,
 }: {
   id: string;
   label: string;
   multiple: boolean;
-  entities: { _id: string; name: string }[];
+  entities: { _id: string; name: string; type: string }[];
   values: string[];
   onChange: (values: string[]) => void;
+  /** Com mais de um tipo na dimensão: separa a lista por tipo, com este rótulo. */
+  groupLabel?: (type: string) => string;
 }) {
+  const groups = groupLabel
+    ? [...new Set(entities.map((e) => e.type))].map((type) => ({
+        type,
+        label: groupLabel(type),
+        items: entities.filter((e) => e.type === type),
+      }))
+    : null;
   if (multiple) {
     return (
       <fieldset className="grid gap-1.5">
         <legend className="mb-1 text-sm font-medium text-gk-fg-strong">{label}</legend>
-        <CheckList
-          idPrefix={id}
-          items={entities.map((e) => ({ key: e._id, label: e.name }))}
-          selected={values}
-          onToggle={(k) => onChange(toggle(values, k))}
-        />
+        {groups ? (
+          groups.map((g) => (
+            <div key={g.type} className="grid gap-1">
+              <p className="text-xs text-gk-muted">{g.label}</p>
+              <CheckList
+                idPrefix={`${id}-${g.type}`}
+                items={g.items.map((e) => ({ key: e._id, label: e.name }))}
+                selected={values}
+                onToggle={(k) => onChange(toggle(values, k))}
+              />
+            </div>
+          ))
+        ) : (
+          <CheckList
+            idPrefix={id}
+            items={entities.map((e) => ({ key: e._id, label: e.name }))}
+            selected={values}
+            onToggle={(k) => onChange(toggle(values, k))}
+          />
+        )}
         {entities.length === 0 ? (
           <p className="text-xs text-gk-muted">Nenhum cadastrado em Entidades.</p>
         ) : null}
@@ -209,11 +251,21 @@ function DimensionGroup({
         className={selectClass}
       >
         <option value="">Selecione...</option>
-        {entities.map((e) => (
-          <option key={e._id} value={e._id}>
-            {e.name}
-          </option>
-        ))}
+        {groups
+          ? groups.map((g) => (
+              <optgroup key={g.type} label={g.label}>
+                {g.items.map((e) => (
+                  <option key={e._id} value={e._id}>
+                    {e.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))
+          : entities.map((e) => (
+              <option key={e._id} value={e._id}>
+                {e.name}
+              </option>
+            ))}
       </select>
     </div>
   );
@@ -226,7 +278,7 @@ function DimensionField({
   multiple,
   values,
   parentEntityIds,
-  parentEntityType,
+  parentDimension,
   onChange,
 }: {
   id: string;
@@ -235,12 +287,14 @@ function DimensionField({
   multiple: boolean;
   values: string[];
   parentEntityIds: string[];
-  parentEntityType?: string;
+  parentDimension?: Schema["dimensions"][number];
   onChange: (values: string[]) => void;
 }) {
-  const allEntities = useEntities(tenantId, dimension.entityType);
-  const parentEntitiesAll = useEntities(tenantId, parentEntityType ?? "__none__");
-  const selectedParents = parentEntityType
+  const allEntities = useDimensionEntities(tenantId, dimension);
+  const parentEntitiesAll = useDimensionEntities(tenantId, parentDimension);
+  const typeName = useTypeNames(tenantId);
+  const groupLabel = dimensionTypeKeys(dimension).length > 1 ? typeName : undefined;
+  const selectedParents = parentDimension
     ? parentEntitiesAll.filter((p) => parentEntityIds.includes(p._id))
     : [];
 
@@ -258,6 +312,7 @@ function DimensionField({
               label={`${dimLabel(dimension)} · ${parent.name}`}
               multiple={multiple}
               entities={groupEntities}
+              groupLabel={groupLabel}
               values={groupSelected}
               onChange={(nextGroup) => {
                 const others = values.filter((v) => !groupIds.has(v));
@@ -281,6 +336,7 @@ function DimensionField({
       label={dimLabel(dimension)}
       multiple={multiple}
       entities={entities}
+      groupLabel={groupLabel}
       values={values}
       onChange={onChange}
     />
@@ -381,7 +437,7 @@ export function GrantEditor({
             multiple={profile.multiple?.includes(dk) ?? false}
             values={dims[dk] ?? []}
             parentEntityIds={def.dependsOn ? (dims[def.dependsOn] ?? []) : []}
-            parentEntityType={parentDef?.entityType}
+            parentDimension={parentDef}
             onChange={(values) => {
               const next = { ...dims, [dk]: values };
               // Trocar o pai limpa os filhos que dependem dele.
@@ -714,7 +770,7 @@ export function UserAppAccessCard({
                         return <Chip key={d.key}>{`Todos os ${dimLabel(d)}`}</Chip>;
                       return values.map((value) => (
                         <Chip key={`${d.key}-${value.entityId}`}>
-                          <EntityName tenantId={tenantId} type={d.entityType} id={value.entityId} />
+                          <EntityName tenantId={tenantId} id={value.entityId} />
                         </Chip>
                       ));
                     })}
