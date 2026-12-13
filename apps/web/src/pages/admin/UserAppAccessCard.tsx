@@ -22,9 +22,14 @@ type Permission = { key: string; description?: string; requires?: string };
 export type GrantLike = {
   _id?: string;
   profile: string;
-  permissions: string[];
+  permissions?: string[];
+  scopes?: string[];
+  modifiers?: string[];
   dimensions: { dimension: string; entityId: Id<"entities"> }[];
 };
+
+const grantPerms = (g: GrantLike): string[] =>
+  g.permissions ?? [...new Set([...(g.scopes ?? []), ...(g.modifiers ?? [])])];
 
 export type GrantInput = {
   profile: string;
@@ -62,7 +67,7 @@ function layoutOf(schema: Schema): "simple" | "levels" | "matrix" {
 
 const toInput = (g: GrantLike): GrantInput => ({
   profile: g.profile,
-  permissions: g.permissions,
+  permissions: grantPerms(g),
   dimensions: g.dimensions,
 });
 
@@ -460,7 +465,7 @@ function GrantForm({
 }) {
   const [value, setValue] = useState<GrantValue>(() => ({
     profile: initial?.profile ?? "",
-    permissions: initial?.permissions ?? [],
+    permissions: initial ? grantPerms(initial) : [],
     dimensions: initial?.dimensions ?? [],
   }));
   const profile = schema.profiles.find((p) => p.key === value.profile);
@@ -668,14 +673,14 @@ export function UserAppAccessCard({
               <CheckList
                 idPrefix={`${idPrefix}-perm`}
                 items={permissionItems(schema, allowedPermissions(schema, currentProfile))}
-                selected={current.permissions}
+                selected={grantPerms(current)}
                 onToggle={(k) =>
                   void save([
                     {
                       ...toInput(current),
                       permissions: togglePermission(
                         allowedPermissions(schema, currentProfile),
-                        current.permissions,
+                        grantPerms(current),
                         k,
                       ),
                     },
@@ -727,7 +732,7 @@ export function UserAppAccessCard({
                         </Chip>
                       ));
                     })}
-                    {g.permissions.map((perm) => {
+                    {grantPerms(g).map((perm) => {
                       const def = schemaPermissions(schema).find((x) => x.key === perm);
                       return <Chip key={perm}>{def ? itemLabel(def) : perm}</Chip>;
                     })}
