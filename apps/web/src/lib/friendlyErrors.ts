@@ -121,6 +121,7 @@ const BACKEND: Record<string, Msg> = {
   CLIENT_ID_TAKEN: "Este ID já é de outro app. Escolha outro.",
   CLIENT_ID_EXHAUSTED: "Não deu para gerar um ID livre agora. Tente de novo.",
   EXTERNAL_ID_TAKEN: "Este identificador externo já está em uso.",
+  ENTITY_NAME_TAKEN: "Já existe um item com este nome no mesmo nível. Use outro nome.",
   ENTITY_TYPE_TAKEN: "Já existe um tipo com esta chave.",
   ENTITY_IN_USE: "Esta entidade está em uso por acessos ou convites. Remova-os antes.",
   ENTITY_HAS_CHILDREN: "Esta entidade tem outras abaixo dela. Apague ou mova-as antes.",
