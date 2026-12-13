@@ -11,7 +11,7 @@ import {
 } from "./_generated/server";
 import { recordAudit, withAuditOrigin } from "./audit";
 import { createGrant, validateGrantInput } from "./grants";
-import { grantInput } from "./lib/grantInput";
+import { grantInput, grantPermissions } from "./lib/grantInput";
 import { findGrantConflict } from "./lib/accessSchemaRules";
 import { normalizeEmail } from "./lib/emails";
 import { fail } from "./lib/errors";
@@ -48,11 +48,10 @@ export async function pendingInvitesFor(
   return all.filter((i) => i.status === "pending" && i.expiresAt > now);
 }
 
-function inviteGrantInput(invite: Doc<"invites">) {
+export function inviteGrantInput(invite: Doc<"invites">) {
   return {
     profile: invite.profile,
-    scopes: invite.scopes,
-    modifiers: invite.modifiers,
+    permissions: grantPermissions(invite),
     dimensions: invite.dimensions,
   };
 }

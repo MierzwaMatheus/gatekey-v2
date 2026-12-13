@@ -8,7 +8,7 @@ import { getClientAccess } from "./clientAccess";
 import { acceptOpenTenantInvites } from "./tenantInvites";
 import { checkGrantConflict, createGrant, validateGrantInput } from "./grants";
 import { grantInput } from "./lib/grantInput";
-import { acceptInvite, pendingInvitesFor } from "./invites";
+import { acceptInvite, inviteGrantInput, pendingInvitesFor } from "./invites";
 import { fail } from "./lib/errors";
 import { getNormalizedVerifiedEmails, getPrimaryEmail } from "./lib/userEmails";
 import { actor, type Actor } from "./lib/validators";
@@ -58,7 +58,7 @@ async function acceptPendingInvites(
     for (const invite of await pendingInvitesFor(ctx, client._id, email)) {
       try {
         // Só leitura: pode falhar sem deixar escrita pela metade.
-        const { grant, schema } = await validateGrantInput(ctx, client, invite);
+        const { grant, schema } = await validateGrantInput(ctx, client, inviteGrantInput(invite));
         if (await checkGrantConflict(ctx, schema, userId, grant)) continue;
       } catch {
         continue;
