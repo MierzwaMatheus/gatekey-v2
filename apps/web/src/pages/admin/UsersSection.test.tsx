@@ -22,6 +22,13 @@ const departamentos = [
   { _id: "e_fin", name: "Financeiro", type: "departamento" },
 ];
 
+let allEntities: unknown[] = departamentos;
+const entityTypes = [
+  { key: "empresa", name: "Empresa" },
+  { key: "departamento", name: "Departamento" },
+  { key: "area", name: "Área" },
+];
+
 const baseSchema = { scopes: [], modifiers: [], dimensions: [] };
 
 function makeOverview(gestaoGrants: unknown[]) {
@@ -80,6 +87,8 @@ vi.mock("convex/react", () => ({
     if (name === "admin/users:listByTenant") return users;
     if (name === "admin/users:overview") return overview;
     if (name === "admin/entities:listByType") return departamentos;
+    if (name === "admin/entities:listAll") return allEntities;
+    if (name === "admin/entities:listTypes") return entityTypes;
     return undefined;
   },
   useMutation: () => mockMutation,
@@ -87,6 +96,7 @@ vi.mock("convex/react", () => ({
 }));
 
 afterEach(() => {
+  allEntities = departamentos;
   cleanup();
   vi.clearAllMocks();
 });
@@ -209,5 +219,37 @@ describe("UsersSection (tela central de usuários)", () => {
         role: "admin",
       }),
     );
+  });
+
+  it("campo com área ou departamento travado na InBot: lista agrupada, sem o que está fora", () => {
+    allEntities = [
+      { _id: "e_inbot", name: "InBot", type: "empresa" },
+      { _id: "e_azul", name: "Azul", type: "empresa" },
+      { _id: "e_dev", name: "Desenvolvimento", type: "departamento", parentId: "e_inbot" },
+      { _id: "e_bots", name: "Bots", type: "area", parentId: "e_inbot" },
+      { _id: "e_vendas", name: "Vendas", type: "departamento", parentId: "e_azul" },
+    ];
+    const o = makeOverview([]) as { apps: { schema: { dimensions: unknown[] } }[] };
+    o.apps[0]!.schema.dimensions = [
+      {
+        key: "departamento",
+        name: "Departamentos",
+        entityType: "departamento",
+        entityTypes: ["departamento", "area"],
+        within: ["e_inbot"],
+      },
+    ];
+    overview = o;
+    openAna();
+    const card = screen.getByRole("region", { name: "Gestão" });
+    fireEvent.click(within(card).getByRole("button", { name: /adicionar acesso/i }));
+    fireEvent.change(within(card).getByLabelText(/^perfil$/i), { target: { value: "comum" } });
+    const select = within(card).getByLabelText(/departamentos/i);
+    const options = within(select)
+      .getAllByRole("option")
+      .map((x) => x.textContent);
+    expect(options).toEqual(["Selecione...", "Desenvolvimento", "Bots"]);
+    expect(within(select).getByRole("group", { name: "Departamento" })).toBeInTheDocument();
+    expect(within(select).getByRole("group", { name: "Área" })).toBeInTheDocument();
   });
 });
