@@ -60,4 +60,15 @@ describe("Sidebar", () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("no desktop fica presa na altura da tela, e só o menu rola", () => {
+    const { container } = render(<Sidebar navItems={navItems} user={{ name: "Matheus" }} />);
+    const aside = container.querySelector("aside")!;
+    expect(aside.className).toMatch(/lg:sticky/);
+    expect(aside.className).toMatch(/lg:h-screen/);
+    expect(aside.className).not.toMatch(/lg:static/);
+    expect(screen.getByRole("navigation", { name: "Navegação principal" }).className).toMatch(
+      /overflow-y-auto/,
+    );
+  });
 });
