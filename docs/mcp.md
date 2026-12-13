@@ -73,7 +73,7 @@ claude mcp add --transport http gatekey https://<deployment>.convex.site/mcp \
 | Tool | Escopo | Autorização | Descrição |
 |---|---|---|---|
 | `access_schema_get` | `admin:read` | Admin do client | Consulta o `accessSchema` atual de um client. |
-| `access_schema_set` | `admin:write` | Admin do client | Define ou atualiza perfis, escopos, modificadores e dimensões do `accessSchema` de um client. |
+| `access_schema_set` | `admin:write` | Admin do client | Define ou atualiza perfis (`permissions?`, `defaultPermissions?`), permissões (`key`, `description?`, `requires?`) e dimensões do `accessSchema` de um client. |
 
 ### Entidades
 
@@ -92,7 +92,7 @@ claude mcp add --transport http gatekey https://<deployment>.convex.site/mcp \
 | Tool | Escopo | Autorização | Descrição |
 |---|---|---|---|
 | `grants_list_users` | `admin:read` | Admin do client | Lista usuários com grants no client (paginado via `numItems?`, `cursor?`). |
-| `grants_grant` | `admin:write` | Admin do client | Concede um grant (`profile`, `scopes?`, `modifiers?`, `dimensions?`) a um usuário. |
+| `grants_grant` | `admin:write` | Admin do client | Concede um grant (`profile`, `permissions?`, `dimensions?`) a um usuário. |
 | `grants_revoke` | `admin:write` | Admin do tenant | Revoga um grant pelo ID (derruba refresh tokens se for o último). **Exige `confirm: true`.** |
 
 ### Acesso em lote
@@ -149,4 +149,4 @@ Libera ou revoga o acesso de até 200 pessoas num app de uma vez, igual à tela 
 | `notifications_send` | `admin:write` | Admin do tenant do client | Envia notificação (`title`, `body`, `link?`, `audience`). |
 
 `audience`: `{"kind":"all"}` (todos com grant no client), `{"kind":"users","userIds":[...]}` (todos
-precisam ter grant) ou `{"kind":"grants","profiles":[...],"scopes":[...]}` (qualquer perfil ou escopo).
+precisam ter grant) ou `{"kind":"grants","profiles":[...],"permissions":[...]}` (qualquer perfil ou permissão).

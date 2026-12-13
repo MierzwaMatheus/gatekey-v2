@@ -1,12 +1,17 @@
 import { Label } from "@gatekey/ui";
 import { useQuery } from "convex/react";
 import { api, type Doc, type Id } from "../../lib/convexApi";
-import { dimensionCandidates, dimensionTypeKeys } from "./accessSchemaBuilder";
+import {
+  dimensionCandidates,
+  dimensionTypeKeys,
+  profileAcceptsPermission,
+  schemaPermissions,
+  togglePermission,
+} from "./accessSchemaBuilder";
 
 export type GrantDraft = {
   profile: string;
-  scopes: string[];
-  modifiers: string[];
+  permissions: string[];
   dimensions: { dimension: string; entityId: string }[];
 };
 
@@ -60,12 +65,10 @@ function DimensionEntitySelect({
 export function GrantFormFields({ tenantId, schema, value, onChange }: Props) {
   const selectedProfile = schema.profiles.find((p) => p.key === value.profile);
   const requiredDims = selectedProfile?.dimensions ?? [];
-
-  function toggleItem(field: "scopes" | "modifiers", key: string) {
-    const current = value[field];
-    const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
-    onChange({ ...value, [field]: next });
-  }
+  const allPermissions = schemaPermissions(schema);
+  const allowedPermissions = selectedProfile
+    ? allPermissions.filter((p) => profileAcceptsPermission(selectedProfile, p.key))
+    : allPermissions;
 
   return (
     <div className="grid gap-4">
@@ -81,6 +84,7 @@ export function GrantFormFields({ tenantId, schema, value, onChange }: Props) {
             onChange({
               ...value,
               profile: nextProfile,
+              permissions: [...(prof?.defaultPermissions ?? [])],
               dimensions: value.dimensions.filter((d) => allowedDims.has(d.dimension)),
             });
           }}
@@ -97,42 +101,27 @@ export function GrantFormFields({ tenantId, schema, value, onChange }: Props) {
         </select>
       </div>
 
-      {schema.scopes.length > 0 ? (
+      {allowedPermissions.length > 0 ? (
         <div className="grid gap-1.5">
-          <Label>Escopos</Label>
+          <Label>Permissões</Label>
           <div className="flex flex-wrap gap-2">
-            {schema.scopes.map((s) => (
+            {allowedPermissions.map((p) => (
               <label
-                key={s.key}
+                key={p.key}
+                title={p.requires ? `Exige: ${p.requires}` : undefined}
                 className="flex cursor-pointer items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-gk-fg"
               >
                 <input
                   type="checkbox"
-                  checked={value.scopes.includes(s.key)}
-                  onChange={() => toggleItem("scopes", s.key)}
+                  checked={value.permissions.includes(p.key)}
+                  onChange={() =>
+                    onChange({
+                      ...value,
+                      permissions: togglePermission(allowedPermissions, value.permissions, p.key),
+                    })
+                  }
                 />
-                <span className="font-mono">{s.key}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {schema.modifiers.length > 0 ? (
-        <div className="grid gap-1.5">
-          <Label>Modificadores</Label>
-          <div className="flex flex-wrap gap-2">
-            {schema.modifiers.map((m) => (
-              <label
-                key={m.key}
-                className="flex cursor-pointer items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-gk-fg"
-              >
-                <input
-                  type="checkbox"
-                  checked={value.modifiers.includes(m.key)}
-                  onChange={() => toggleItem("modifiers", m.key)}
-                />
-                <span className="font-mono">{m.key}</span>
+                <span className="font-mono">{p.key}</span>
               </label>
             ))}
           </div>

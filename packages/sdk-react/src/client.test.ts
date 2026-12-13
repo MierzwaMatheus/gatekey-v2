@@ -46,15 +46,13 @@ describe("GateKeyClient", () => {
       gv: options.gv ?? 1,
       access: {
         profiles: ["gerente"],
-        scopes: ["pedidos:ler"],
-        modifiers: [],
+        permissions: ["pedidos:ler"],
       },
       roles: ["gerente"],
       grants: [
         {
           profile: "gerente",
-          scopes: ["pedidos:ler"],
-          modifiers: [],
+          permissions: ["pedidos:ler"],
           dimensions: { unidade: { id: "loja-sp" } },
         },
       ],

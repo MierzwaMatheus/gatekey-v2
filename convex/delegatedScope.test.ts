@@ -100,8 +100,7 @@ async function setupInTable() {
         exclusive: false,
       },
     ],
-    scopes: [],
-    modifiers: [],
+    permissions: [{ key: "dados:read" }, { key: "dados:write" }, { key: "faturamento:write" }],
     dimensions: [
       { key: "empresa", name: "Empresa", entityType: "empresa" },
       { key: "area", name: "Área", entityType: "area", dependsOn: "empresa" },
@@ -119,6 +118,7 @@ async function setupInTable() {
     clientId,
     userId: adminAzul,
     profile: "admin",
+    permissions: ["dados:read", "dados:write"],
     dimensions: [{ dimension: "empresa", entityId: empAzul }],
   });
   await root.mutation(internal.grants.grant, {
@@ -238,14 +238,31 @@ describe("delegatedScope", () => {
         ),
       ).toBe(false);
 
-      // Escopos ou modificadores fora do que o gestor possui -> negado
+      // Subconjunto das permissões do gestor -> permitido
       expect(
         await grantCoveredByManager(
           ctx,
           scope,
           {
             profile: "acesso",
-            scopes: ["faturamento:write"],
+            permissions: ["dados:read"],
+            dimensions: [
+              { dimension: "empresa", entityId: empAzul },
+              { dimension: "area", entityId: areaAzulRh },
+            ],
+          },
+          schema,
+        ),
+      ).toBe(true);
+
+      // Permissão fora das que o gestor possui -> negado
+      expect(
+        await grantCoveredByManager(
+          ctx,
+          scope,
+          {
+            profile: "acesso",
+            permissions: ["faturamento:write"],
             dimensions: [
               { dimension: "empresa", entityId: empAzul },
               { dimension: "area", entityId: areaAzulRh },
@@ -260,7 +277,7 @@ describe("delegatedScope", () => {
           scope,
           {
             profile: "acesso",
-            modifiers: ["homologador"],
+            permissions: ["dados:read", "faturamento:write"],
             dimensions: [
               { dimension: "empresa", entityId: empAzul },
               { dimension: "area", entityId: areaAzulRh },
@@ -283,8 +300,7 @@ describe("delegatedScope", () => {
       const existing = [
         {
           profile: "acesso",
-          scopes: [] as string[],
-          modifiers: [] as string[],
+          permissions: ["dados:read"],
           dimensions: [
             { dimension: "empresa", entityId: empAzul },
             { dimension: "area", entityId: areaAzulRh },
@@ -292,8 +308,7 @@ describe("delegatedScope", () => {
         },
         {
           profile: "admin",
-          scopes: [] as string[],
-          modifiers: [] as string[],
+          permissions: ["dados:read"],
           dimensions: [{ dimension: "empresa", entityId: empVerde }],
         },
       ];
@@ -302,6 +317,7 @@ describe("delegatedScope", () => {
       const mergedEmpty = await mergeScopedGrants(ctx, scope, existing, [], schema);
       expect(mergedEmpty).toHaveLength(1);
       expect(mergedEmpty[0]?.dimensions?.[0]?.entityId).toBe(empVerde);
+      expect(mergedEmpty[0]?.permissions).toEqual(["dados:read"]);
 
       // Admin Azul tenta enviar grant da Verde -> falha com FORBIDDEN
       await expect(

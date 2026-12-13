@@ -36,7 +36,7 @@ describe("Management API: POST /invites", () => {
     const res = await call("POST", "/invites", {
       email: "Nova@Pessoa.com",
       profile: "gerente",
-      scopes: ["relatorios"],
+      permissions: ["relatorios"],
       name: "Nova",
     });
     expect(res.status).toBe(201);
@@ -57,7 +57,7 @@ describe("Management API: POST /invites", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ clientId: app.clientDocId, inviteId: res.json.data.id });
     expect(rows[0]!.grants).toEqual([
-      { profile: "gerente", scopes: ["relatorios"], modifiers: [], dimensions: [] },
+      { profile: "gerente", permissions: ["relatorios"], dimensions: [] },
     ]);
 
     // o e-mail (mock do Resend) leva o link com o token; a API nunca devolve o token
@@ -119,7 +119,7 @@ describe("Management API: POST /invites", () => {
     expect(await inviteMails("a@b.com")).toHaveLength(0);
   });
 
-  test("corpo ruim: sem e-mail/perfil, e-mail inválido, scopes que não é lista", async () => {
+  test("corpo ruim: sem e-mail/perfil, e-mail inválido, permissions que não é lista", async () => {
     const { call } = await env();
     expect((await call("POST", "/invites", { profile: "gerente" })).json.error).toBe(
       "invalid_request",
@@ -131,7 +131,7 @@ describe("Management API: POST /invites", () => {
       (await call("POST", "/invites", { email: "sem-arroba", profile: "gerente" })).status,
     ).toBe(400);
     expect(
-      (await call("POST", "/invites", { email: "x@y.com", profile: "gerente", scopes: "a" }))
+      (await call("POST", "/invites", { email: "x@y.com", profile: "gerente", permissions: "a" }))
         .status,
     ).toBe(400);
   });

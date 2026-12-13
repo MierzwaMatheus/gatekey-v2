@@ -29,7 +29,7 @@ const entityTypes = [
   { key: "area", name: "Área" },
 ];
 
-const baseSchema = { scopes: [], modifiers: [], dimensions: [] };
+const baseSchema = { permissions: [], dimensions: [] };
 
 function makeOverview(gestaoGrants: unknown[]) {
   return {
@@ -40,17 +40,18 @@ function makeOverview(gestaoGrants: unknown[]) {
         schema: {
           ...baseSchema,
           dimensions: [{ key: "departamento", name: "Departamentos", entityType: "departamento" }],
-          modifiers: [
-            { key: "gestor", description: "É gestor do departamento?" },
+          permissions: [
             { key: "homologador", description: "Pode homologar?" },
+            { key: "gestor", description: "É gestor do departamento?", requires: "homologador" },
           ],
           profiles: [
-            { key: "admin", name: "Admin", dimensions: [], modifiers: [] },
+            { key: "admin", name: "Admin", dimensions: [] },
             {
               key: "comum",
               name: "Usuário comum",
               dimensions: ["departamento"],
-              modifiers: ["gestor", "homologador"],
+              permissions: ["homologador", "gestor"],
+              defaultPermissions: ["homologador"],
             },
           ],
         },
@@ -73,7 +74,7 @@ function makeOverview(gestaoGrants: unknown[]) {
             { key: "usuario", name: "Usuário", dimensions: [] },
           ],
         },
-        grants: [{ _id: "g2", profile: "usuario", scopes: [], modifiers: [], dimensions: [] }],
+        grants: [{ _id: "g2", profile: "usuario", permissions: [], dimensions: [] }],
         access: null,
       },
     ],
@@ -104,8 +105,7 @@ afterEach(() => {
 const grantFin = {
   _id: "g3",
   profile: "comum",
-  scopes: [],
-  modifiers: ["homologador"],
+  permissions: ["homologador"],
   dimensions: [{ dimension: "departamento", entityId: "e_fin" }],
 };
 
@@ -163,6 +163,8 @@ describe("UsersSection (tela central de usuários)", () => {
 
     fireEvent.click(within(card).getByRole("button", { name: /adicionar acesso/i }));
     fireEvent.change(within(card).getByLabelText(/^perfil$/i), { target: { value: "comum" } });
+    // defaultPermissions do perfil comum já vem marcada
+    expect(within(card).getByRole("checkbox", { name: /pode homologar/i })).toBeChecked();
     fireEvent.change(within(card).getByLabelText(/departamentos/i), { target: { value: "e_rh" } });
     fireEvent.click(within(card).getByRole("checkbox", { name: /é gestor/i }));
     fireEvent.click(within(card).getByRole("button", { name: /salvar acesso/i }));
@@ -174,14 +176,12 @@ describe("UsersSection (tela central de usuários)", () => {
         grants: [
           {
             profile: "comum",
-            scopes: [],
-            modifiers: ["homologador"],
+            permissions: ["homologador"],
             dimensions: [{ dimension: "departamento", entityId: "e_fin" }],
           },
           {
             profile: "comum",
-            scopes: [],
-            modifiers: ["gestor"],
+            permissions: ["homologador", "gestor"],
             dimensions: [{ dimension: "departamento", entityId: "e_rh" }],
           },
         ],
@@ -190,9 +190,7 @@ describe("UsersSection (tela central de usuários)", () => {
   });
 
   it("perfil sem departamento aparece como acesso a todos", () => {
-    overview = makeOverview([
-      { _id: "g4", profile: "admin", scopes: [], modifiers: [], dimensions: [] },
-    ]);
+    overview = makeOverview([{ _id: "g4", profile: "admin", permissions: [], dimensions: [] }]);
     openAna();
     const card = screen.getByRole("region", { name: "Gestão" });
     expect(within(card).getByText(/todos os departamentos/i)).toBeInTheDocument();

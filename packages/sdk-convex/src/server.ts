@@ -31,15 +31,13 @@ export type GateKeyGrantDimension = {
 
 export type GateKeyGrant = {
   profile: string;
-  scopes: string[];
-  modifiers: string[];
+  permissions: string[];
   dimensions: Record<string, GateKeyGrantDimension>;
 };
 
 export type GateKeyAccessSummary = {
   profiles: string[];
-  scopes: string[];
-  modifiers: string[];
+  permissions: string[];
 };
 
 export type ParsedGateKeyAccess = {
@@ -55,8 +53,7 @@ export type DimensionMatch = Record<string, string> | { key: string; id: string 
 
 export type RequireAccessOptions = {
   profile?: string;
-  scope?: string;
-  modifier?: string;
+  permission?: string;
   dimension?: DimensionMatch;
 };
 
@@ -148,8 +145,7 @@ function parseGrant(raw: unknown): GateKeyGrant | null {
 
   return {
     profile: obj.profile,
-    scopes: asStringArray(obj.scopes),
-    modifiers: asStringArray(obj.modifiers),
+    permissions: asStringArray(obj.permissions),
     dimensions,
   };
 }
@@ -174,7 +170,7 @@ export function getAccessFromIdentity(
   if (!identity) {
     return {
       gv: null,
-      access: { profiles: [], scopes: [], modifiers: [] },
+      access: { profiles: [], permissions: [] },
       roles: [],
       grants: [],
       hasGrantsClaim: false,
@@ -189,11 +185,8 @@ export function getAccessFromIdentity(
   const accessProfiles = asStringArray(
     rawAccess?.profiles ?? parseMaybeJson(identity["access.profiles"]),
   );
-  const accessScopes = asStringArray(
-    rawAccess?.scopes ?? parseMaybeJson(identity["access.scopes"]),
-  );
-  const accessModifiers = asStringArray(
-    rawAccess?.modifiers ?? parseMaybeJson(identity["access.modifiers"]),
+  const accessPermissions = asStringArray(
+    rawAccess?.permissions ?? parseMaybeJson(identity["access.permissions"]),
   );
 
   const rawRoles = asStringArray(parseMaybeJson(identity.roles));
@@ -216,14 +209,10 @@ export function getAccessFromIdentity(
     gv,
     access: {
       profiles,
-      scopes:
-        accessScopes.length > 0
-          ? accessScopes
-          : [...new Set(grants.flatMap((g) => g.scopes))].sort(),
-      modifiers:
-        accessModifiers.length > 0
-          ? accessModifiers
-          : [...new Set(grants.flatMap((g) => g.modifiers))].sort(),
+      permissions:
+        accessPermissions.length > 0
+          ? accessPermissions
+          : [...new Set(grants.flatMap((g) => g.permissions))].sort(),
     },
     roles,
     grants,
@@ -249,14 +238,13 @@ function normalizeDimensionMatch(dimension?: DimensionMatch): Array<[string, str
 }
 
 export function hasAccess(parsed: ParsedGateKeyAccess, requirement: RequireAccessOptions): boolean {
-  const { profile, scope, modifier, dimension } = requirement;
+  const { profile, permission, dimension } = requirement;
   const requiredDims = normalizeDimensionMatch(dimension);
 
   if (parsed.hasGrantsClaim) {
     return parsed.grants.some((grant) => {
       if (profile && grant.profile !== profile) return false;
-      if (scope && !grant.scopes.includes(scope)) return false;
-      if (modifier && !grant.modifiers.includes(modifier)) return false;
+      if (permission && !grant.permissions.includes(permission)) return false;
       for (const [dimKey, dimId] of requiredDims) {
         if (grant.dimensions[dimKey]?.id !== dimId) return false;
       }
@@ -268,10 +256,9 @@ export function hasAccess(parsed: ParsedGateKeyAccess, requirement: RequireAcces
   if (profile && !parsed.access.profiles.includes(profile) && !parsed.roles.includes(profile)) {
     return false;
   }
-  if (scope && !parsed.access.scopes.includes(scope)) return false;
-  if (modifier && !parsed.access.modifiers.includes(modifier)) return false;
+  if (permission && !parsed.access.permissions.includes(permission)) return false;
 
-  if (!profile && !scope && !modifier) {
+  if (!profile && !permission) {
     return parsed.access.profiles.length > 0 || parsed.roles.length > 0;
   }
   return true;
@@ -289,7 +276,7 @@ export async function requireAuth(ctx: ConvexAuthCtxLike): Promise<ConvexUserIde
 }
 
 /**
- * Garante autenticação e verifica `profile`, `scope`, `modifier` e/ou `dimension`
+ * Garante autenticação e verifica `profile`, `permission` e/ou `dimension`
  * contra as claims emitidas pelo GateKey no JWT (`ctx.auth.getUserIdentity()`).
  */
 export async function requireAccess(

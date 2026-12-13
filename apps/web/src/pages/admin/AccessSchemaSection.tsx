@@ -39,22 +39,23 @@ import {
   SCHEMA_PRESETS,
   dimensionCandidates,
   fromSchemaDoc,
+  profileAcceptsPermission,
   slugifyKey,
   toSchemaPayload,
+  togglePermission,
   validateSchemaDraft,
   type ClientSummary,
   type DimensionDraft,
-  type ModifierDraft,
+  type PermissionDraft,
   type ProfileDraft,
   type SchemaDraft,
   type SchemaPresetId,
-  type ScopeDraft,
 } from "./accessSchemaBuilder";
 
 type DragPayload =
   | { kind: "entityType"; key: string; name: string }
   | { kind: "dimension"; key: string }
-  | { kind: "modifier"; key: string };
+  | { kind: "permission"; key: string };
 
 function readDragPayload(e: DragEvent): DragPayload | null {
   try {
@@ -190,10 +191,7 @@ function AccessSchemaEditor({
   const validation = useMemo(() => validateSchemaDraft(draft), [draft]);
   const allEntities = useQuery(api.admin.entities.listAll, { tenantId });
   const isEmpty =
-    draft.dimensions.length === 0 &&
-    draft.profiles.length === 0 &&
-    draft.scopes.length === 0 &&
-    draft.modifiers.length === 0;
+    draft.dimensions.length === 0 && draft.profiles.length === 0 && draft.permissions.length === 0;
 
   const usedEntityTypes = useMemo(
     () => new Set(draft.dimensions.map((d) => d.entityType).filter(Boolean)),
@@ -210,12 +208,8 @@ function AccessSchemaEditor({
     setDraft((prev) => ({ ...prev, profiles: next }));
   }
 
-  function setScopes(next: ScopeDraft[]) {
-    setDraft((prev) => ({ ...prev, scopes: next }));
-  }
-
-  function setModifiers(next: ModifierDraft[]) {
-    setDraft((prev) => ({ ...prev, modifiers: next }));
+  function setPermissions(next: PermissionDraft[]) {
+    setDraft((prev) => ({ ...prev, permissions: next }));
   }
 
   function addDimensionFromEntityType(et: { key: string; name: string }) {
@@ -251,13 +245,66 @@ function AccessSchemaEditor({
     setProfiles(next);
   }
 
-  function attachModifierToProfile(profileIdx: number, modKey: string) {
+  const permRules = useMemo(
+    () =>
+      draft.permissions
+        .filter((p) => p.key.trim())
+        .map((p) => ({ key: p.key.trim(), requires: p.requires.trim() || undefined })),
+    [draft.permissions],
+  );
+
+  function attachPermissionToProfile(profileIdx: number, permKey: string) {
     const prof = draft.profiles[profileIdx];
     if (!prof) return;
-    const current = prof.modifiers ?? draft.modifiers.map((m) => m.key).filter(Boolean);
-    const nextMods = current.includes(modKey) ? current : [...current, modKey];
+    const current = prof.permissions ?? [];
+    const nextPerms = current.includes(permKey)
+      ? current
+      : togglePermission(permRules, current, permKey);
     const next = [...draft.profiles];
-    next[profileIdx] = { ...prof, modifiers: nextMods };
+    next[profileIdx] = { ...prof, permissions: nextPerms };
+    setProfiles(next);
+  }
+
+  function toggleProfileAcceptedPermission(profileIdx: number, permKey: string) {
+    const prof = draft.profiles[profileIdx];
+    if (!prof) return;
+    const nextAccepted = togglePermission(permRules, prof.permissions ?? [], permKey);
+    const nextProfile: ProfileDraft = {
+      ...prof,
+      permissions: nextAccepted.length > 0 ? nextAccepted : undefined,
+    };
+    if (nextAccepted.length > 0) {
+      let nextDefaults = prof.defaultPermissions.filter((k) =>
+        profileAcceptsPermission(nextProfile, k),
+      );
+      for (const dk of [...nextDefaults]) {
+        const req = permRules.find((r) => r.key === dk)?.requires;
+        if (req && !nextDefaults.includes(req)) {
+          nextDefaults = togglePermission(permRules, nextDefaults, dk);
+        }
+      }
+      nextProfile.defaultPermissions = nextDefaults;
+    }
+    const next = [...draft.profiles];
+    next[profileIdx] = nextProfile;
+    setProfiles(next);
+  }
+
+  function toggleProfileDefaultPermission(profileIdx: number, permKey: string) {
+    const prof = draft.profiles[profileIdx];
+    if (!prof) return;
+    const nextDefaults = togglePermission(permRules, prof.defaultPermissions, permKey);
+    let nextAccepted = prof.permissions;
+    if (nextAccepted && nextAccepted.length > 0) {
+      const merged = new Set([...nextAccepted, ...nextDefaults]);
+      nextAccepted = permRules.map((p) => p.key).filter((k) => merged.has(k));
+    }
+    const next = [...draft.profiles];
+    next[profileIdx] = {
+      ...prof,
+      ...(nextAccepted && nextAccepted.length > 0 ? { permissions: nextAccepted } : {}),
+      defaultPermissions: nextDefaults,
+    };
     setProfiles(next);
   }
 
@@ -558,7 +605,7 @@ function AccessSchemaEditor({
               <div>
                 <h2 className="font-semibold text-gk-fg-strong">Perfis</h2>
                 <p className="text-xs text-gk-muted">
-                  Nível ou papel do usuário. Solte Dimensões ou Modificadores dentro do card para
+                  Nível ou papel do usuário. Solte Dimensões ou Permissões dentro do card para
                   vincular.
                 </p>
               </div>
@@ -575,7 +622,7 @@ function AccessSchemaEditor({
                       description: "",
                       dimensions: [],
                       multiple: [],
-                      defaultScopes: [],
+                      defaultPermissions: [],
                     },
                   ])
                 }
@@ -607,8 +654,8 @@ function AccessSchemaEditor({
                     if (payload.kind === "dimension" && !prof.dimensions.includes(payload.key)) {
                       toggleProfileDimension(idx, payload.key);
                     }
-                    if (payload.kind === "modifier") {
-                      attachModifierToProfile(idx, payload.key);
+                    if (payload.kind === "permission") {
+                      attachPermissionToProfile(idx, payload.key);
                     }
                   }}
                   className={`grid gap-3 rounded-lg border p-3 transition-colors ${
@@ -788,87 +835,63 @@ function AccessSchemaEditor({
                           </div>
                         ) : null}
 
-                        {draft.scopes.length > 0 ? (
-                          <div className="grid gap-1">
-                            <span className="text-[11px] text-gk-muted">
-                              Escopos padrão deste perfil:
-                            </span>
-                            <div className="flex flex-wrap gap-2">
-                              {draft.scopes
-                                .filter((s) => s.key.trim())
-                                .map((s) => (
-                                  <label
-                                    key={s.key}
-                                    className="flex cursor-pointer items-center gap-1.5"
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={prof.defaultScopes.includes(s.key)}
-                                      onChange={() => {
-                                        const nextScopes = prof.defaultScopes.includes(s.key)
-                                          ? prof.defaultScopes.filter((x) => x !== s.key)
-                                          : [...prof.defaultScopes, s.key];
-                                        const next = [...draft.profiles];
-                                        next[idx] = { ...prof, defaultScopes: nextScopes };
-                                        setProfiles(next);
-                                      }}
-                                    />
-                                    <span className="font-mono">{s.key}</span>
-                                  </label>
-                                ))}
-                            </div>
-                          </div>
-                        ) : null}
-
-                        {draft.modifiers.length > 0 ? (
-                          <div className="grid gap-1">
-                            <div className="flex items-center justify-between gap-2">
+                        {draft.permissions.some((p) => p.key.trim()) ? (
+                          <div className="grid gap-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="text-[11px] text-gk-muted">
-                                Modificadores aceitos neste perfil:
+                                Permissões do perfil (sem nada em Aceita = aceita todas):
                               </span>
-                              <label className="flex cursor-pointer items-center gap-1 text-[11px]">
-                                <input
-                                  type="checkbox"
-                                  checked={prof.modifiers === undefined}
-                                  onChange={(e) => {
-                                    const next = [...draft.profiles];
-                                    next[idx] = {
-                                      ...prof,
-                                      modifiers: e.target.checked ? undefined : [],
-                                    };
-                                    setProfiles(next);
-                                  }}
-                                />
-                                <span>Aceitar todos</span>
-                              </label>
                             </div>
-                            {prof.modifiers !== undefined ? (
-                              <div className="flex flex-wrap gap-2">
-                                {draft.modifiers
-                                  .filter((m) => m.key.trim())
-                                  .map((m) => (
-                                    <label
-                                      key={m.key}
-                                      className="flex cursor-pointer items-center gap-1.5"
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        checked={prof.modifiers?.includes(m.key) ?? false}
-                                        onChange={() => {
-                                          const list = prof.modifiers ?? [];
-                                          const nextMods = list.includes(m.key)
-                                            ? list.filter((x) => x !== m.key)
-                                            : [...list, m.key];
-                                          const next = [...draft.profiles];
-                                          next[idx] = { ...prof, modifiers: nextMods };
-                                          setProfiles(next);
-                                        }}
-                                      />
-                                      <span className="font-mono">{m.key}</span>
-                                    </label>
-                                  ))}
+                            <div className="grid gap-1 rounded border border-white/10 bg-black/20 p-2">
+                              <div className="grid grid-cols-[1fr_auto_auto] items-center gap-3 border-b border-white/10 pb-1 text-[10px] uppercase tracking-wider text-gk-muted">
+                                <span>Permissão</span>
+                                <span className="w-16 text-center">Aceita</span>
+                                <span className="w-24 text-center">Vem marcada</span>
                               </div>
-                            ) : null}
+                              {draft.permissions
+                                .filter((p) => p.key.trim())
+                                .map((p) => {
+                                  const key = p.key.trim();
+                                  const acceptedChecked = prof.permissions?.includes(key) ?? false;
+                                  const defaultChecked = prof.defaultPermissions.includes(key);
+                                  return (
+                                    <div
+                                      key={key}
+                                      className="grid grid-cols-[1fr_auto_auto] items-center gap-3 py-0.5"
+                                    >
+                                      <div className="min-w-0">
+                                        <span className="font-mono text-gk-fg-strong">{key}</span>
+                                        {p.description.trim() ? (
+                                          <span className="ml-1.5 text-gk-muted">
+                                            {p.description.trim()}
+                                          </span>
+                                        ) : null}
+                                        {p.requires.trim() ? (
+                                          <span className="ml-1.5 text-[10px] text-amber-300/90">
+                                            (exige {p.requires.trim()})
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                      <label className="flex w-16 cursor-pointer justify-center">
+                                        <input
+                                          type="checkbox"
+                                          aria-label={`Aceita ${key}`}
+                                          checked={acceptedChecked}
+                                          onChange={() => toggleProfileAcceptedPermission(idx, key)}
+                                        />
+                                      </label>
+                                      <label className="flex w-24 cursor-pointer justify-center">
+                                        <input
+                                          type="checkbox"
+                                          aria-label={`Vem marcada ${key}`}
+                                          checked={defaultChecked}
+                                          onChange={() => toggleProfileDefaultPermission(idx, key)}
+                                        />
+                                      </label>
+                                    </div>
+                                  );
+                                })}
+                            </div>
                           </div>
                         ) : null}
                       </div>
@@ -881,148 +904,107 @@ function AccessSchemaEditor({
             })}
           </HudPanel>
 
-          {/* Escopos e Modificadores */}
-          <div className="grid gap-4 md:grid-cols-2">
-            <HudPanel className="grid gap-3 p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="font-semibold text-gk-fg-strong">Escopos</h2>
-                  <p className="text-[11px] text-gk-muted">Permissões técnicas (read, write...)</p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setScopes([...draft.scopes, { key: "", description: "" }])}
-                >
-                  <Plus className="mr-1 h-3.5 w-3.5" />
-                  Escopo
-                </Button>
+          {/* Permissões */}
+          <HudPanel className="grid gap-3 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-semibold text-gk-fg-strong">Permissões</h2>
+                <p className="text-xs text-gk-muted">
+                  Ações e extras do app (ex.: read, write, homologacao). Arraste para um Perfil para
+                  restringir.
+                </p>
               </div>
-              {draft.scopes.map((s, idx) => (
-                <div key={idx} className="grid gap-1.5">
-                  <div className="flex gap-2">
-                    <Input
-                      placeholder="key (ex: read)"
-                      value={s.key}
-                      onChange={(e) => {
-                        const next = [...draft.scopes];
-                        next[idx] = { ...s, key: e.target.value };
-                        setScopes(next);
-                      }}
-                    />
-                    <Input
-                      placeholder="Descrição"
-                      value={s.description}
-                      onChange={(e) => {
-                        const next = [...draft.scopes];
-                        next[idx] = { ...s, description: e.target.value };
-                        setScopes(next);
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setScopes(draft.scopes.filter((_, j) => j !== idx))}
-                    >
-                      <Trash2 className="h-4 w-4 text-red-400" />
-                    </Button>
-                  </div>
-                  <InlineErrors errors={validation.scopes[idx]} />
-                </div>
-              ))}
-            </HudPanel>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setPermissions([...draft.permissions, { key: "", description: "", requires: "" }])
+                }
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Permissão
+              </Button>
+            </div>
 
-            <HudPanel className="grid gap-3 p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="font-semibold text-gk-fg-strong">Modificadores</h2>
-                  <p className="text-[11px] text-gk-muted">
-                    Extras arrastáveis para dentro de um Perfil
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setModifiers([...draft.modifiers, { key: "", description: "", requires: "" }])
-                  }
-                >
-                  <Plus className="mr-1 h-3.5 w-3.5" />
-                  Modificador
-                </Button>
-              </div>
-              {draft.modifiers.map((m, idx) => (
-                <div key={idx} className="grid gap-2 rounded border border-white/10 p-2.5">
-                  <div className="flex items-center gap-2">
-                    {m.key.trim() ? (
-                      <span
-                        draggable
-                        onDragStart={(e) => {
-                          e.dataTransfer.setData(
-                            "application/gatekey-block",
-                            JSON.stringify({ kind: "modifier", key: m.key.trim() }),
-                          );
-                        }}
-                        className="cursor-grab text-gk-muted"
-                        title="Arraste para um Perfil"
-                      >
-                        <GripVertical className="h-4 w-4" />
-                      </span>
-                    ) : null}
-                    <Input
-                      placeholder="key (ex: export)"
-                      value={m.key}
-                      onChange={(e) => {
-                        const next = [...draft.modifiers];
-                        next[idx] = { ...m, key: e.target.value };
-                        setModifiers(next);
+            {draft.permissions.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-white/10 p-3 text-xs text-gk-muted">
+                Sem permissões configuradas. Clique em <strong>+ Permissão</strong> se o app
+                controla ações além do perfil.
+              </p>
+            ) : null}
+
+            {draft.permissions.map((perm, idx) => (
+              <div
+                key={idx}
+                className="grid gap-2 rounded border border-white/10 bg-black/20 p-2.5"
+              >
+                <div className="flex items-center gap-2">
+                  {perm.key.trim() ? (
+                    <span
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData(
+                          "application/gatekey-block",
+                          JSON.stringify({ kind: "permission", key: perm.key.trim() }),
+                        );
                       }}
-                    />
-                    <Input
-                      placeholder="Descrição"
-                      value={m.description}
-                      onChange={(e) => {
-                        const next = [...draft.modifiers];
-                        next[idx] = { ...m, description: e.target.value };
-                        setModifiers(next);
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setModifiers(draft.modifiers.filter((_, j) => j !== idx))}
+                      className="cursor-grab text-gk-muted"
+                      title="Arraste para um Perfil"
                     >
-                      <Trash2 className="h-4 w-4 text-red-400" />
-                    </Button>
-                  </div>
-                  <select
-                    aria-label="Exige modificador"
-                    value={m.requires}
+                      <GripVertical className="h-4 w-4" />
+                    </span>
+                  ) : null}
+                  <Input
+                    placeholder="key (ex: read)"
+                    value={perm.key}
                     onChange={(e) => {
-                      const next = [...draft.modifiers];
-                      next[idx] = { ...m, requires: e.target.value };
-                      setModifiers(next);
+                      const next = [...draft.permissions];
+                      next[idx] = { ...perm, key: e.target.value };
+                      setPermissions(next);
                     }}
-                    className="h-8 rounded-md border border-white/15 bg-gk-surface px-2 text-xs text-gk-fg-strong"
+                  />
+                  <Input
+                    placeholder="Descrição"
+                    value={perm.description}
+                    onChange={(e) => {
+                      const next = [...draft.permissions];
+                      next[idx] = { ...perm, description: e.target.value };
+                      setPermissions(next);
+                    }}
+                  />
+                  <select
+                    aria-label="Exige permissão"
+                    value={perm.requires}
+                    onChange={(e) => {
+                      const next = [...draft.permissions];
+                      next[idx] = { ...perm, requires: e.target.value };
+                      setPermissions(next);
+                    }}
+                    className="h-10 rounded-md border border-white/15 bg-gk-surface px-2 text-xs text-gk-fg-strong"
                   >
-                    <option value="">Não exige outro modificador</option>
-                    {draft.modifiers
-                      .filter((_, j) => j !== idx && draft.modifiers[j]?.key.trim())
+                    <option value="">Não exige outra permissão</option>
+                    {draft.permissions
+                      .filter((_, j) => j !== idx && draft.permissions[j]?.key.trim())
                       .map((other) => (
                         <option key={other.key} value={other.key}>
                           exige: {other.key}
                         </option>
                       ))}
                   </select>
-                  <InlineErrors errors={validation.modifiers[idx]} />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPermissions(draft.permissions.filter((_, j) => j !== idx))}
+                  >
+                    <Trash2 className="h-4 w-4 text-red-400" />
+                  </Button>
                 </div>
-              ))}
-            </HudPanel>
-          </div>
+                <InlineErrors errors={validation.permissions[idx]} />
+              </div>
+            ))}
+          </HudPanel>
         </div>
 
         {/* Coluna do Preview ao vivo */}

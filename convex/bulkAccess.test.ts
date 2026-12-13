@@ -10,10 +10,9 @@ const system = { type: "system" as const };
 const accessSchema = {
   profiles: [
     { key: "root", dimensions: [], atLeastOne: true },
-    { key: "gerente", dimensions: ["regional"], modifiers: ["homologa", "exporta"] },
+    { key: "gerente", dimensions: ["regional"], permissions: ["homologa", "exporta"] },
   ],
-  scopes: [{ key: "pedidos:read" }],
-  modifiers: [{ key: "homologa" }, { key: "exporta" }],
+  permissions: [{ key: "pedidos:read" }, { key: "homologa" }, { key: "exporta" }],
   dimensions: [{ key: "regional", entityType: "regional" }],
 };
 
@@ -68,9 +67,9 @@ async function setup() {
 }
 
 type Ctx = Awaited<ReturnType<typeof setup>>;
-const gerente = (entityId: Id<"entities">, modifiers: string[] = []) => ({
+const gerente = (entityId: Id<"entities">, permissions: string[] = []) => ({
   profile: "gerente",
-  modifiers,
+  permissions,
   dimensions: [{ dimension: "regional", entityId }],
 });
 const grantsOf = (c: Ctx, userId: Id<"users">) =>
@@ -97,7 +96,7 @@ describe("bulkAccess.applyAdd", () => {
     });
     expect(applied).toBe(2);
     expect(await grantsOf(c, ana)).toHaveLength(2);
-    expect((await grantsOf(c, bia))[0]).toMatchObject({ modifiers: ["exporta"] });
+    expect((await grantsOf(c, bia))[0]).toMatchObject({ permissions: ["exporta"] });
     const audit = await c.t.run((ctx) => ctx.db.query("auditLog").collect());
     const bulk = audit.filter(
       (e) => e.action === "grant.created" && e.details?.batchId === batchId,
@@ -259,7 +258,26 @@ describe("bulkAccess.listAppAccess", () => {
     const rows = await c.t.query(internal.bulkAccess.listAppAccess, { clientId: c.clientId });
     expect(rows.filter((r) => r.kind === "user")).toHaveLength(3);
     const inv = rows.find((r) => r.kind === "invite");
-    expect(inv).toMatchObject({ email: "leo@mmlo.app", profile: "gerente" });
+    expect(inv).toMatchObject({ email: "leo@mmlo.app", profile: "gerente", permissions: [] });
+  });
+
+  test("lê grant legado (scopes/modifiers) expondo permissions", async () => {
+    const c = await setup();
+    const bia = await c.member();
+    await c.t.run((ctx) =>
+      ctx.db.insert("grants", {
+        tenantId: c.tenantId,
+        clientId: c.clientId,
+        userId: bia,
+        profile: "gerente",
+        scopes: ["pedidos:read"],
+        modifiers: ["homologa"],
+        dimensions: [{ dimension: "regional", entityId: c.sul }],
+      }),
+    );
+    const rows = await c.t.query(internal.bulkAccess.listAppAccess, { clientId: c.clientId });
+    const biaRow = rows.find((r) => r.kind === "user" && r.userId === bia);
+    expect(biaRow?.permissions).toEqual(["homologa", "pedidos:read"]);
   });
 });
 

@@ -88,8 +88,7 @@ describe("MCP: novidades e notificações (T15)", () => {
       actor: SYSTEM,
       clientId,
       profiles: [{ key: "member", dimensions: [] }],
-      scopes: [],
-      modifiers: [],
+      permissions: [],
       dimensions: [],
     });
     await root.mutation(internal.grants.grant, {
@@ -97,7 +96,7 @@ describe("MCP: novidades e notificações (T15)", () => {
       clientId,
       userId: otherId,
       profile: "member",
-      scopes: [],
+      permissions: [],
     });
 
     const { as: asAdmin } = await signIn(client, "admin@mmlo.app");

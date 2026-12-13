@@ -29,7 +29,7 @@ async function env() {
     clientId: app.clientDocId,
     userId: outsider.userId,
     profile: "member",
-    scopes: [],
+    permissions: [],
   });
   const fields = () => ({
     title: "Nova tela",

@@ -70,8 +70,16 @@ describe("AccessSchemaSection — nova UX", () => {
       expect(mockMutationFn).toHaveBeenCalledWith(
         expect.objectContaining({
           clientId: CLIENT_ID,
+          permissions: expect.arrayContaining([
+            expect.objectContaining({ key: "read" }),
+            expect.objectContaining({ key: "write", requires: "read" }),
+          ]),
           profiles: expect.arrayContaining([
-            expect.objectContaining({ key: "admin", managesUsers: true }),
+            expect.objectContaining({
+              key: "admin",
+              managesUsers: true,
+              defaultPermissions: ["read", "write"],
+            }),
           ]),
         }),
       );
@@ -170,8 +178,7 @@ describe("AccessSchemaSection — nova UX", () => {
           _id: "s1",
           version: 1,
           profiles: [{ key: "membro", dimensions: ["time"] }],
-          scopes: [],
-          modifiers: [],
+          permissions: [],
           dimensions: [{ key: "time", name: "Time", entityType: "departamento" }],
         };
       }
@@ -211,6 +218,63 @@ describe("AccessSchemaSection — nova UX", () => {
               entityTypes: ["departamento", "area"],
               within: ["e_inbot"],
             },
+          ],
+        }),
+      );
+    });
+  });
+
+  it("edita permissões com requires e configura aceita/vem marcada no perfil", async () => {
+    queryResolver = (name) => {
+      if (name === "admin/clients:listByTenant") {
+        return [{ _id: CLIENT_ID, name: "Portal", clientId: "gk_1", tenantId: TENANT_ID }];
+      }
+      if (name === "admin/accessSchema:get") {
+        return {
+          _id: "s1",
+          version: 1,
+          profiles: [{ key: "membro", name: "Membro", dimensions: [] }],
+          permissions: [
+            { key: "homologacao", description: "Homologação" },
+            { key: "editor", description: "Editor", requires: "homologacao" },
+          ],
+          dimensions: [],
+        };
+      }
+      if (name === "admin/entities:listTypes") return [];
+      return null;
+    };
+    mockMutationFn.mockResolvedValueOnce(2);
+
+    renderSection();
+
+    expect(screen.getByRole("heading", { name: /^permissões$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^escopos$/i })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^modificadores$/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /regras avançadas do perfil/i }));
+    // Marca "aceita" para editor -> puxa homologacao automaticamente
+    fireEvent.click(screen.getByRole("checkbox", { name: /aceita editor/i }));
+    expect(screen.getByRole("checkbox", { name: /aceita homologacao/i })).toBeChecked();
+
+    // Marca "vem marcada" para editor -> puxa homologacao automaticamente
+    fireEvent.click(screen.getByRole("checkbox", { name: /vem marcada editor/i }));
+    expect(screen.getByRole("checkbox", { name: /vem marcada homologacao/i })).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: /salvar schema/i }));
+    await waitFor(() => {
+      expect(mockMutationFn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          permissions: [
+            { key: "homologacao", description: "Homologação" },
+            { key: "editor", description: "Editor", requires: "homologacao" },
+          ],
+          profiles: [
+            expect.objectContaining({
+              key: "membro",
+              permissions: ["homologacao", "editor"],
+              defaultPermissions: ["homologacao", "editor"],
+            }),
           ],
         }),
       );

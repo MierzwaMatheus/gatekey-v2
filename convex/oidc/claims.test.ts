@@ -14,8 +14,7 @@ const alice: TokenUserContext = {
   grants: [
     {
       profile: "gerente",
-      scopes: ["pedidos:ler", "pedidos:escrever"],
-      modifiers: ["pode_estornar"],
+      permissions: ["pedidos:ler", "pedidos:escrever", "pode_estornar"],
       dimensions: [
         {
           dimension: "unidade",
@@ -28,8 +27,7 @@ const alice: TokenUserContext = {
     },
     {
       profile: "vendedor",
-      scopes: ["pedidos:ler", "relatorios:ler"],
-      modifiers: [],
+      permissions: ["pedidos:ler", "relatorios:ler"],
       dimensions: [
         { dimension: "unidade", entityId: "ent_2", entityType: "loja", name: "Loja RJ" },
       ],
@@ -45,21 +43,18 @@ describe("buildAccessClaims — base fixa (#12)", () => {
       gv: 3,
       access: {
         profiles: ["gerente", "vendedor"],
-        scopes: ["pedidos:escrever", "pedidos:ler", "relatorios:ler"],
-        modifiers: ["pode_estornar"],
+        permissions: ["pedidos:escrever", "pedidos:ler", "pode_estornar", "relatorios:ler"],
       },
       roles: ["gerente", "vendedor"],
       grants: [
         {
           profile: "gerente",
-          scopes: ["pedidos:ler", "pedidos:escrever"],
-          modifiers: ["pode_estornar"],
+          permissions: ["pedidos:ler", "pedidos:escrever", "pode_estornar"],
           dimensions: { unidade: { id: "loja-sp", type: "loja", name: "Loja SP" } },
         },
         {
           profile: "vendedor",
-          scopes: ["pedidos:ler", "relatorios:ler"],
-          modifiers: [],
+          permissions: ["pedidos:ler", "relatorios:ler"],
           dimensions: { unidade: { id: "ent_2", type: "loja", name: "Loja RJ" } },
         },
       ],
@@ -80,7 +75,7 @@ describe("buildAccessClaims — base fixa (#12)", () => {
     expect(claims.profile).toEqual({});
     expect(claims.roles).toEqual([]);
     expect(claims.grants).toEqual([]);
-    expect(claims.access).toEqual({ profiles: [], scopes: [], modifiers: [] });
+    expect(claims.access).toEqual({ profiles: [], permissions: [] });
   });
 
   test("nome e foto vêm das preferências (T15) e caem no metadata quando faltam", () => {
@@ -133,17 +128,16 @@ describe("mappers no access token (#13)", () => {
   test("rename move a claim, inclusive para caminho aninhado, e ignora origem ausente", () => {
     const claims = access([
       { kind: "rename", from: "roles", to: "perfis" },
-      { kind: "rename", from: "access.scopes", to: "app.escopos" },
+      { kind: "rename", from: "access.permissions", to: "app.permissoes" },
       { kind: "rename", from: "naoexiste", to: "outra" },
     ]);
     expect(claims).not.toHaveProperty("roles");
     expect(claims.perfis).toEqual(["gerente", "vendedor"]);
     expect(claims.app).toEqual({
-      escopos: ["pedidos:escrever", "pedidos:ler", "relatorios:ler"],
+      permissoes: ["pedidos:escrever", "pedidos:ler", "pode_estornar", "relatorios:ler"],
     });
     expect(claims.access).toEqual({
       profiles: ["gerente", "vendedor"],
-      modifiers: ["pode_estornar"],
     });
     expect(claims).not.toHaveProperty("outra");
   });
@@ -167,9 +161,9 @@ describe("mappers no access token (#13)", () => {
     const user: TokenUserContext = {
       ...alice,
       grants: [
-        { profile: "admin", scopes: [], modifiers: [], dimensions: [] },
+        { profile: "admin", permissions: [], dimensions: [] },
         ...alice.grants,
-        { ...alice.grants[0]!, scopes: [] },
+        { ...alice.grants[0]!, permissions: [] },
       ],
     };
     const claims = access(
@@ -288,8 +282,7 @@ describe("níveis reduzidos do access token (limite de tamanho)", () => {
       gv: 3,
       access: {
         profiles: ["gerente", "vendedor"],
-        scopes: ["pedidos:escrever", "pedidos:ler", "relatorios:ler"],
-        modifiers: ["pode_estornar"],
+        permissions: ["pedidos:escrever", "pedidos:ler", "pode_estornar", "relatorios:ler"],
       },
       gk_truncated: true,
     });

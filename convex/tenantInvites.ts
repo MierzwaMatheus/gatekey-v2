@@ -19,7 +19,7 @@ import { requireVerifiedUser } from "./admin/auth";
 import { setUserClientGrants, validateGrantSet, type GrantInput } from "./grants";
 import { normalizeEmail } from "./lib/emails";
 import { fail } from "./lib/errors";
-import { grantInput } from "./lib/grantInput";
+import { grantInput, grantPermissions } from "./lib/grantInput";
 import { generateInviteToken, hashInviteToken } from "./lib/inviteTokens";
 import { getNormalizedVerifiedEmails, getPrimaryEmail } from "./lib/userEmails";
 import { getEffectivePrefs } from "./userPrefs";
@@ -292,17 +292,21 @@ export async function acceptTenantInvite(
       .query("grants")
       .withIndex("by_user_client", (q) => q.eq("userId", userId).eq("clientId", client._id))
       .collect();
-    const current = existing.map(({ profile, scopes, modifiers, dimensions }) => ({
-      profile,
-      scopes,
-      modifiers,
-      dimensions,
+    const current = existing.map((g) => ({
+      profile: g.profile,
+      permissions: grantPermissions(g),
+      dimensions: g.dimensions,
     }));
-    let next = [...current, ...row.grants];
+    const pendingGrants = row.grants.map((g) => ({
+      profile: g.profile,
+      permissions: grantPermissions(g),
+      dimensions: g.dimensions,
+    }));
+    let next = [...current, ...pendingGrants];
     try {
       await validateGrantSet(ctx, client, next);
     } catch {
-      next = row.grants;
+      next = pendingGrants;
     }
     try {
       await setUserClientGrants(ctx, { actor: by, clientId: client._id, userId, grants: next });

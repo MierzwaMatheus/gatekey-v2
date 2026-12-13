@@ -28,15 +28,20 @@ async function setup() {
       { key: "gerente", dimensions: [] },
       { key: "operador", dimensions: [] },
     ],
-    scopes: [{ key: "relatorios" }],
-    modifiers: [],
+    permissions: [{ key: "relatorios" }],
     dimensions: [],
   });
-  const mkUser = async (profile: string, scopes: string[] = []) => {
+  const mkUser = async (profile: string, permissions: string[] = []) => {
     const userId: Id<"users"> = await t.run((ctx) =>
       ctx.db.insert("users", { createdAt: Date.now() }),
     );
-    await t.mutation(internal.grants.grant, { actor: system, clientId, userId, profile, scopes });
+    await t.mutation(internal.grants.grant, {
+      actor: system,
+      clientId,
+      userId,
+      profile,
+      permissions,
+    });
     return userId;
   };
   const ana = await mkUser("gerente", ["relatorios"]);
@@ -94,28 +99,28 @@ describe("notifications.create", () => {
     ).rejects.toThrow(/USER_WITHOUT_GRANT/);
   });
 
-  test("por perfil ou escopo de grant", async () => {
+  test("por perfil ou permissão de grant", async () => {
     const { t, clientId } = await setup();
     const byProfile = await t.mutation(internal.notifications.create, {
       actor: system,
       clientId,
       ...base,
-      audience: { kind: "grants", profiles: ["operador"], scopes: [] },
+      audience: { kind: "grants", profiles: ["operador"], permissions: [] },
     });
     expect(byProfile.recipientCount).toBe(1);
-    const byScope = await t.mutation(internal.notifications.create, {
+    const byPermission = await t.mutation(internal.notifications.create, {
       actor: system,
       clientId,
       ...base,
-      audience: { kind: "grants", profiles: [], scopes: ["relatorios"] },
+      audience: { kind: "grants", profiles: [], permissions: ["relatorios"] },
     });
-    expect(byScope.recipientCount).toBe(1);
+    expect(byPermission.recipientCount).toBe(1);
     await expect(
       t.mutation(internal.notifications.create, {
         actor: system,
         clientId,
         ...base,
-        audience: { kind: "grants", profiles: ["fantasma"], scopes: [] },
+        audience: { kind: "grants", profiles: ["fantasma"], permissions: [] },
       }),
     ).rejects.toThrow(/UNKNOWN_PROFILE/);
     await expect(
@@ -123,7 +128,15 @@ describe("notifications.create", () => {
         actor: system,
         clientId,
         ...base,
-        audience: { kind: "grants", profiles: [], scopes: [] },
+        audience: { kind: "grants", profiles: [], permissions: ["fantasma"] },
+      }),
+    ).rejects.toThrow(/UNKNOWN_PERMISSION/);
+    await expect(
+      t.mutation(internal.notifications.create, {
+        actor: system,
+        clientId,
+        ...base,
+        audience: { kind: "grants", profiles: [], permissions: [] },
       }),
     ).rejects.toThrow(/INVALID_AUDIENCE/);
   });

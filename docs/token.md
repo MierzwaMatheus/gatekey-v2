@@ -22,7 +22,7 @@ tamanho: `convex/oidc/issueTokens.ts`.
 
 | Bloco | Formato | Conteúdo |
 |---|---|---|
-| `access` | `{ profiles: string[], scopes: string[], modifiers: string[] }` | Resumo do que o usuário pode no client: união dos grants, sem repetição, em ordem alfabética. |
+| `access` | `{ profiles: string[], permissions: string[] }` | Resumo do que o usuário pode no client: união dos grants, sem repetição, em ordem alfabética. |
 | `roles` | `string[]` | Perfis (igual a `access.profiles`). |
 | `grants` | `Grant[]` | Lista estruturada, um item por grant. |
 | `profile` | `{ email?, email_verified?, name?, picture? }` | Perfil do usuário. |
@@ -32,8 +32,7 @@ tamanho: `convex/oidc/issueTokens.ts`.
 ```ts
 {
   profile: string;            // perfil do accessSchema
-  scopes: string[];           // escopos deste grant
-  modifiers: string[];        // modificadores deste grant
+  permissions: string[];      // permissões deste grant
   dimensions: {
     [dimension: string]: {
       id: string;             // externalId da entidade (o id que o app conhece) ou, sem ele, o id do GateKey
@@ -68,21 +67,18 @@ tamanho: `convex/oidc/issueTokens.ts`.
   "gv": 2,
   "access": {
     "profiles": ["gerente"],
-    "scopes": ["pedidos:escrever", "pedidos:ler"],
-    "modifiers": ["pode_estornar"]
+    "permissions": ["pedidos:escrever", "pedidos:ler", "pode_estornar"]
   },
   "roles": ["gerente"],
   "grants": [
     {
       "profile": "gerente",
-      "scopes": ["pedidos:escrever", "pedidos:ler"],
-      "modifiers": ["pode_estornar"],
+      "permissions": ["pedidos:escrever", "pedidos:ler", "pode_estornar"],
       "dimensions": { "unidade": { "id": "loja-sp", "type": "loja", "name": "Loja SP" } }
     },
     {
       "profile": "gerente",
-      "scopes": ["pedidos:ler"],
-      "modifiers": [],
+      "permissions": ["pedidos:ler"],
       "dimensions": { "unidade": { "id": "jd7f2k9m4n1p8q3r", "type": "loja", "name": "Loja RJ" } }
     }
   ],
@@ -116,7 +112,7 @@ Cada nível: letras, números e `_ - : / $`; até 64 caracteres no total.
 | `kind` | Campos | Efeito |
 |---|---|---|
 | `block` | `block` (`access`, `roles`, `grants`, `profile`), `enabled` | Liga/desliga um bloco da base. No access token todos começam ligados; no id_token e no `/userinfo`, `enabled: true` acrescenta o bloco. |
-| `rename` | `from`, `to` | Move a claim (inclusive aninhada, ex. `access.scopes` → `app.escopos`). Origem ausente: nada muda. |
+| `rename` | `from`, `to` | Move a claim (inclusive aninhada, ex. `access.permissions` → `app.permissoes`). Origem ausente: nada muda. |
 | `flattenGrants` | `claim`, `template` | Achata os grants num array de strings pelo molde. Marcadores: `{profile}`, `{dimension.<chave>}` (= `id`), `{dimension.<chave>.id}`, `.externalId`, `.name`, `.type`. Grant que não preenche todos os marcadores fica de fora; valores repetidos aparecem uma vez. |
 | `fixedClaim` | `claim`, `value` | Claim com valor fixo (qualquer JSON, até 2 KB). |
 | `userAttribute` | `claim`, `path` | Copia um valor do `metadata` livre do usuário. `path` começa com `metadata.` (ex. `metadata.departamento`, `metadata.empresa.cnpj`). Valor ausente: a claim não aparece. |

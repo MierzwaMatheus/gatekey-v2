@@ -5,6 +5,7 @@ import { isSuperAdminUser } from "./admin/auth";
 import { isSelfOrDescendant } from "./entities";
 import type { GrantInput } from "./grants";
 import { fail } from "./lib/errors";
+import { grantPermissions, type PermissionsLike } from "./lib/grantInput";
 import { isUserBlocked } from "./oidc/store";
 import { isSuspendedIn } from "./suspension";
 
@@ -12,8 +13,7 @@ export type DimensionEntry = { dimension: string; entityId: Id<"entities"> };
 
 export type ManagerGrant = {
   profile: string;
-  scopes: string[];
-  modifiers: string[];
+  permissions: string[];
   dimensions: DimensionEntry[];
 };
 
@@ -75,8 +75,7 @@ export async function resolveClientManagerScope(
     if (profile.dimensions.length === 0) return { kind: "full" };
     managerGrants.push({
       profile: g.profile,
-      scopes: g.scopes,
-      modifiers: g.modifiers,
+      permissions: grantPermissions(g),
       dimensions: g.dimensions,
     });
   }
@@ -88,10 +87,8 @@ async function singleGrantCovers(
   manager: ManagerGrant,
   target: {
     profile: string;
-    scopes?: string[];
-    modifiers?: string[];
     dimensions: DimensionEntry[];
-  },
+  } & PermissionsLike,
   schema: Doc<"accessSchemas">,
 ): Promise<boolean> {
   const mProfile = schema.profiles.find((p) => p.key === manager.profile);
@@ -99,13 +96,14 @@ async function singleGrantCovers(
   if (!mProfile || !tProfile) return false;
   if (mProfile.dimensions.length === 0) return true;
 
-  const allowedScopes = new Set(manager.scopes);
-  const effectiveScopes = target.scopes ?? tProfile.defaultScopes ?? [];
-  if (effectiveScopes.some((s) => !allowedScopes.has(s))) return false;
-
-  const allowedModifiers = new Set(manager.modifiers);
-  const effectiveModifiers = target.modifiers ?? [];
-  if (effectiveModifiers.some((m) => !allowedModifiers.has(m))) return false;
+  const allowedPermissions = new Set(manager.permissions);
+  const effectivePermissions =
+    target.permissions !== undefined
+      ? target.permissions
+      : target.scopes !== undefined || target.modifiers !== undefined
+        ? grantPermissions(target)
+        : (tProfile.defaultPermissions ?? tProfile.defaultScopes ?? []);
+  if (effectivePermissions.some((p) => !allowedPermissions.has(p))) return false;
 
   // O perfil alvo precisa ter todas as dimensões do perfil gestor (ex.: Root [] nunca cabe em Admin ["empresa"]).
   for (const dimKey of mProfile.dimensions) {
@@ -137,10 +135,8 @@ export async function grantCoveredByManager(
   scope: ClientManagerScope,
   target: {
     profile: string;
-    scopes?: string[];
-    modifiers?: string[];
     dimensions: DimensionEntry[];
-  },
+  } & PermissionsLike,
   schema: Doc<"accessSchemas">,
 ): Promise<boolean> {
   if (scope.kind === "none") return false;
@@ -158,12 +154,10 @@ export async function grantCoveredByManager(
 export async function mergeScopedGrants(
   ctx: QueryCtx,
   scope: ClientManagerScope,
-  existing: {
+  existing: ({
     profile: string;
-    scopes: string[];
-    modifiers: string[];
     dimensions: DimensionEntry[];
-  }[],
+  } & PermissionsLike)[],
   submitted: GrantInput[],
   schema: Doc<"accessSchemas">,
 ): Promise<GrantInput[]> {
@@ -178,8 +172,7 @@ export async function mergeScopedGrants(
       scope,
       {
         profile: g.profile,
-        scopes: g.scopes,
-        modifiers: g.modifiers,
+        permissions: g.permissions,
         dimensions: g.dimensions ?? [],
       },
       schema,
@@ -195,8 +188,7 @@ export async function mergeScopedGrants(
     if (!covered) {
       preserved.push({
         profile: g.profile,
-        scopes: g.scopes,
-        modifiers: g.modifiers,
+        permissions: grantPermissions(g),
         dimensions: g.dimensions,
       });
     }

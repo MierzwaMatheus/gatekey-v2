@@ -69,15 +69,28 @@ async function withImageUrls(ctx: QueryCtx, doc: Doc<"announcements">) {
   return { ...doc, imageUrls: imageUrls.filter((u): u is string => u !== null) };
 }
 
+function normalizeAudience(
+  audience: Doc<"announcements">["audience"],
+): Doc<"announcements">["audience"] {
+  if (audience.kind !== "grants") return audience;
+  return {
+    kind: "grants",
+    profiles: audience.profiles,
+    permissions: audience.permissions ?? [],
+  };
+}
+
 export const create = internalMutation({
   args: { actor, auditOrigin: v.optional(v.string()), clientId: v.id("clients"), ...fields },
   handler: async (ctx, { actor, auditOrigin, clientId, ...args }) => {
     const client = await loadClient(ctx, clientId);
-    const recipientCount = await validate(ctx, client, args);
+    const audience = normalizeAudience(args.audience);
+    const recipientCount = await validate(ctx, client, { ...args, audience });
     const announcementId = await ctx.db.insert("announcements", {
       tenantId: client.tenantId,
       clientId: client._id,
       ...args,
+      audience,
       title: args.title.trim(),
       createdAt: Date.now(),
       createdBy: actor,
@@ -108,13 +121,15 @@ export const update = internalMutation({
     const existing = await ctx.db.get("announcements", announcementId);
     if (!existing) fail("NOT_FOUND", "Novidade não encontrada.");
     const client = await loadClient(ctx, existing.clientId);
-    const recipientCount = await validate(ctx, client, args);
+    const audience = normalizeAudience(args.audience);
+    const recipientCount = await validate(ctx, client, { ...args, audience });
     // Imagem pertence a uma novidade só: a que saiu vai embora do storage.
     for (const id of existing.imageStorageIds) {
       if (!args.imageStorageIds.includes(id)) await ctx.storage.delete(id);
     }
     await ctx.db.patch("announcements", announcementId, {
       ...args,
+      audience,
       title: args.title.trim(),
       link: args.link,
       updatedAt: Date.now(),

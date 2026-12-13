@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import { userMatchesAudience } from "./notificationAudience";
 
 const grants = [
-  { profile: "gerente", scopes: ["relatorios"] },
-  { profile: "operador", scopes: [] as string[] },
+  { profile: "gerente", permissions: ["relatorios"] },
+  { profile: "operador", permissions: [] as string[] },
 ];
 
 describe("userMatchesAudience", () => {
@@ -19,18 +19,37 @@ describe("userMatchesAudience", () => {
     expect(userMatchesAudience(a, "u1", [])).toBe(false);
   });
 
-  test("`grants`: perfil OU escopo bate com algum grant", () => {
+  test("`grants`: perfil OU permissão bate com algum grant", () => {
     expect(
-      userMatchesAudience({ kind: "grants", profiles: ["gerente"], scopes: [] }, "u1", grants),
+      userMatchesAudience({ kind: "grants", profiles: ["gerente"], permissions: [] }, "u1", grants),
     ).toBe(true);
+    expect(
+      userMatchesAudience(
+        { kind: "grants", profiles: [], permissions: ["relatorios"] },
+        "u1",
+        grants,
+      ),
+    ).toBe(true);
+    expect(
+      userMatchesAudience(
+        { kind: "grants", profiles: ["admin"], permissions: ["x"] },
+        "u1",
+        grants,
+      ),
+    ).toBe(false);
+    expect(
+      userMatchesAudience({ kind: "grants", profiles: ["admin"], permissions: [] }, "u1", []),
+    ).toBe(false);
+  });
+
+  test("`grants`: leitura legada (notificação ou grant ainda com scopes/modifiers)", () => {
     expect(
       userMatchesAudience({ kind: "grants", profiles: [], scopes: ["relatorios"] }, "u1", grants),
     ).toBe(true);
     expect(
-      userMatchesAudience({ kind: "grants", profiles: ["admin"], scopes: ["x"] }, "u1", grants),
-    ).toBe(false);
-    expect(userMatchesAudience({ kind: "grants", profiles: ["admin"], scopes: [] }, "u1", [])).toBe(
-      false,
-    );
+      userMatchesAudience({ kind: "grants", profiles: [], permissions: ["homologa"] }, "u1", [
+        { profile: "gerente", scopes: ["relatorios"], modifiers: ["homologa"] },
+      ]),
+    ).toBe(true);
   });
 });

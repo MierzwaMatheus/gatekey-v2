@@ -6,15 +6,13 @@ export type GateKeyGrantDimension = {
 
 export type GateKeyGrant = {
   profile: string;
-  scopes: string[];
-  modifiers: string[];
+  permissions: string[];
   dimensions: Record<string, GateKeyGrantDimension>;
 };
 
 export type GateKeyAccessSummary = {
   profiles: string[];
-  scopes: string[];
-  modifiers: string[];
+  permissions: string[];
 };
 
 export type ParsedAccess = {
@@ -29,14 +27,13 @@ export type ParsedAccess = {
 export type DimensionMatch = Record<string, string> | { key: string; id: string };
 
 export type CanOptions = {
-  scope?: string;
-  modifier?: string;
+  permission?: string;
   dimension?: DimensionMatch;
 };
 
 export const EMPTY_ACCESS: ParsedAccess = {
   gv: null,
-  access: { profiles: [], scopes: [], modifiers: [] },
+  access: { profiles: [], permissions: [] },
   roles: [],
   grants: [],
   hasGrantsClaim: false,
@@ -75,8 +72,7 @@ function parseGrant(raw: unknown): GateKeyGrant | null {
 
   return {
     profile: obj.profile,
-    scopes: asStringArray(obj.scopes),
-    modifiers: asStringArray(obj.modifiers),
+    permissions: asStringArray(obj.permissions),
     dimensions,
   };
 }
@@ -91,8 +87,7 @@ export function extractAccessFromClaims(
 
   const rawAccess = asRecord(claims.access);
   const accessProfiles = asStringArray(rawAccess?.profiles ?? claims["access.profiles"]);
-  const accessScopes = asStringArray(rawAccess?.scopes ?? claims["access.scopes"]);
-  const accessModifiers = asStringArray(rawAccess?.modifiers ?? claims["access.modifiers"]);
+  const accessPermissions = asStringArray(rawAccess?.permissions ?? claims["access.permissions"]);
 
   const rawRoles = asStringArray(claims.roles);
   const hasGrantsClaim = Array.isArray(claims.grants);
@@ -115,14 +110,10 @@ export function extractAccessFromClaims(
     gv,
     access: {
       profiles,
-      scopes:
-        accessScopes.length > 0
-          ? accessScopes
-          : [...new Set(grants.flatMap((g) => g.scopes))].sort(),
-      modifiers:
-        accessModifiers.length > 0
-          ? accessModifiers
-          : [...new Set(grants.flatMap((g) => g.modifiers))].sort(),
+      permissions:
+        accessPermissions.length > 0
+          ? accessPermissions
+          : [...new Set(grants.flatMap((g) => g.permissions))].sort(),
     },
     roles,
     grants,
@@ -153,14 +144,12 @@ export function evaluateAccess(
   options?: CanOptions,
 ): boolean {
   const requiredDims = normalizeDimensionMatch(options?.dimension);
-  const requiredScope = options?.scope;
-  const requiredModifier = options?.modifier;
+  const requiredPermission = options?.permission;
 
   if (parsed.hasGrantsClaim) {
     return parsed.grants.some((grant) => {
       if (profile && grant.profile !== profile) return false;
-      if (requiredScope && !grant.scopes.includes(requiredScope)) return false;
-      if (requiredModifier && !grant.modifiers.includes(requiredModifier)) return false;
+      if (requiredPermission && !grant.permissions.includes(requiredPermission)) return false;
       for (const [dimKey, dimId] of requiredDims) {
         if (grant.dimensions[dimKey]?.id !== dimId) return false;
       }
@@ -173,10 +162,9 @@ export function evaluateAccess(
   if (profile && !parsed.access.profiles.includes(profile) && !parsed.roles.includes(profile)) {
     return false;
   }
-  if (requiredScope && !parsed.access.scopes.includes(requiredScope)) return false;
-  if (requiredModifier && !parsed.access.modifiers.includes(requiredModifier)) return false;
+  if (requiredPermission && !parsed.access.permissions.includes(requiredPermission)) return false;
 
-  if (!profile && !requiredScope && !requiredModifier) {
+  if (!profile && !requiredPermission) {
     return parsed.access.profiles.length > 0 || parsed.roles.length > 0;
   }
   return true;

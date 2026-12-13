@@ -24,10 +24,16 @@ describe("Management API: grants", () => {
     const res = await call("POST", "/grants", {
       userId,
       profile: "gerente",
-      scopes: ["relatorios"],
+      permissions: ["relatorios"],
     });
     expect(res.status).toBe(201);
-    expect(res.json.data).toMatchObject({ userId, profile: "gerente", scopes: ["relatorios"] });
+    expect(res.json.data).toMatchObject({
+      userId,
+      profile: "gerente",
+      permissions: ["relatorios"],
+    });
+    expect(res.json.data).not.toHaveProperty("scopes");
+    expect(res.json.data).not.toHaveProperty("modifiers");
     const row = (await auditRows(harness)).find((a) => a.action === "grant.created");
     expect(row?.actor).toEqual({ type: "client", clientId: app.clientDocId });
     expect(row?.clientId).toBe(app.clientDocId);

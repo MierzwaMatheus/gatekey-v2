@@ -8,14 +8,21 @@ export const dimensionValue = v.object({
   entityId: v.id("entities"),
 });
 
-/** Item com chave e descrição (escopo). */
-export const accessKeyed = v.object({ key: v.string(), description: v.optional(v.string()) });
-
-/** Modificador do app (ex.: "Pode homologar?"). */
-export const accessModifier = v.object({
+/** Permissão do app (ex.: "pedidos:write", "homologacao"). Vai no token em `permissions`. */
+export const accessPermission = v.object({
   key: v.string(),
   description: v.optional(v.string()),
-  /** Só pode ser marcado junto com este outro modificador (ex.: edição exige homologação). */
+  /** Só pode ser marcada junto com esta outra (cadeia: gestor → editor → homologacao). */
+  requires: v.optional(v.string()),
+});
+
+/** Formato antigo: escopo. Só para os documentos que a migração ainda vai converter. */
+const legacyAccessKeyed = v.object({ key: v.string(), description: v.optional(v.string()) });
+
+/** Formato antigo: modificador. Só para os documentos que a migração ainda vai converter. */
+const legacyAccessModifier = v.object({
+  key: v.string(),
+  description: v.optional(v.string()),
   requires: v.optional(v.string()),
 });
 
@@ -28,15 +35,19 @@ export const accessProfile = v.object({
   dimensions: v.array(v.string()),
   /** Dimensões que aceitam várias entidades num mesmo grant (ex.: vários departamentos). */
   multiple: v.optional(v.array(v.string())),
-  /** Modificadores que este perfil aceita. Ausente = todos os do client. */
-  modifiers: v.optional(v.array(v.string())),
+  /** Permissões que este perfil aceita. Ausente ou vazia = todas as do app. */
+  permissions: v.optional(v.array(v.string())),
+  /** Permissões que vêm marcadas no grant (subconjunto das aceitas). */
+  defaultPermissions: v.optional(v.array(v.string())),
   /** Não convive com outro grant no app. Ausente = exclusivo só se não tiver dimensão. */
   exclusive: v.optional(v.boolean()),
   /** O app nunca pode ficar sem ninguém neste perfil (ex.: root). */
   atLeastOne: v.optional(v.boolean()),
   /** Quem tem este perfil gerencia as pessoas deste app (painel, MCP e API). */
   managesUsers: v.optional(v.boolean()),
-  /** Permissões que o grant recebe quando não informa as próprias (cadastro, convite, painel). */
+  /** Formato antigo (migração converte em `permissions`). */
+  modifiers: v.optional(v.array(v.string())),
+  /** Formato antigo (migração converte em `defaultPermissions`). */
   defaultScopes: v.optional(v.array(v.string())),
 });
 
@@ -54,11 +65,10 @@ export const accessDimension = v.object({
   within: v.optional(v.array(v.id("entities"))),
 });
 
-/** O JSON de acesso de um app (#7, #8, #26). */
+/** O JSON de acesso de um app (#7, #8, #26), como entra na API. */
 export const accessSchemaFields = {
   profiles: v.array(accessProfile),
-  scopes: v.array(accessKeyed),
-  modifiers: v.array(accessModifier),
+  permissions: v.array(accessPermission),
   dimensions: v.array(accessDimension),
 };
 
@@ -89,7 +99,14 @@ export const accessTables = {
   accessSchemas: defineTable({
     tenantId: v.id("tenants"),
     clientId: v.id("clients"),
-    ...accessSchemaFields,
+    profiles: accessSchemaFields.profiles,
+    dimensions: accessSchemaFields.dimensions,
+    /** Opcional só até a migração converter os documentos antigos. */
+    permissions: v.optional(accessSchemaFields.permissions),
+    /** Formato antigo, removido depois da migração. */
+    scopes: v.optional(v.array(legacyAccessKeyed)),
+    /** Formato antigo, removido depois da migração. */
+    modifiers: v.optional(v.array(legacyAccessModifier)),
     /** Sobe a cada alteração. */
     version: v.number(),
   }).index("by_client", ["clientId"]),
@@ -100,8 +117,12 @@ export const accessTables = {
     clientId: v.id("clients"),
     userId: v.id("users"),
     profile: v.string(),
-    scopes: v.array(v.string()),
-    modifiers: v.array(v.string()),
+    /** Opcional só até a migração converter os documentos antigos. */
+    permissions: v.optional(v.array(v.string())),
+    /** Formato antigo, removido depois da migração. */
+    scopes: v.optional(v.array(v.string())),
+    /** Formato antigo, removido depois da migração. */
+    modifiers: v.optional(v.array(v.string())),
     dimensions: v.array(dimensionValue),
   })
     .index("by_user_client", ["userId", "clientId"])
@@ -168,8 +189,10 @@ export const accessTables = {
     grants: v.array(
       v.object({
         profile: v.string(),
-        scopes: v.array(v.string()),
-        modifiers: v.array(v.string()),
+        permissions: v.optional(v.array(v.string())),
+        /** Formato antigo, removido depois da migração. */
+        scopes: v.optional(v.array(v.string())),
+        modifiers: v.optional(v.array(v.string())),
         dimensions: v.array(dimensionValue),
       }),
     ),
@@ -187,8 +210,12 @@ export const accessTables = {
     /** E-mail normalizado (minúsculas, sem espaços). */
     email: v.string(),
     profile: v.string(),
-    scopes: v.array(v.string()),
-    modifiers: v.array(v.string()),
+    /** Opcional só até a migração converter os documentos antigos. */
+    permissions: v.optional(v.array(v.string())),
+    /** Formato antigo, removido depois da migração. */
+    scopes: v.optional(v.array(v.string())),
+    /** Formato antigo, removido depois da migração. */
+    modifiers: v.optional(v.array(v.string())),
     dimensions: v.array(dimensionValue),
     /** Hash do token do link; o token em claro só vai no e-mail. */
     tokenHash: v.string(),

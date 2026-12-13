@@ -5,18 +5,33 @@ import { useId, useState, type FormEvent } from "react";
 import { api, type Id } from "../../lib/convexApi";
 import { useAdminContext } from "./AdminContext";
 import { ClientSelector, useTenantClients } from "./ClientSelector";
+import { schemaPermissions } from "./accessSchemaBuilder";
 import { formatError, formatTimestamp, splitLinesOrCommas } from "./adminUtils";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type AudienceKind = "all" | "grants" | "users";
-type AudienceDraft = { kind: AudienceKind; profiles: string[]; scopes: string[]; userIds: string };
+type AudienceDraft = {
+  kind: AudienceKind;
+  profiles: string[];
+  permissions: string[];
+  userIds: string;
+};
 type Audience =
   | { kind: "all" }
   | { kind: "users"; userIds: Id<"users">[] }
-  | { kind: "grants"; profiles: string[]; scopes: string[] };
+  | { kind: "grants"; profiles: string[]; permissions: string[] };
+type AudienceView =
+  | { kind: "all" }
+  | { kind: "users"; userIds: Id<"users">[] }
+  | { kind: "grants"; profiles: string[]; permissions?: string[]; scopes?: string[] };
 
-const EMPTY_AUDIENCE: AudienceDraft = { kind: "all", profiles: [], scopes: [], userIds: "" };
+const EMPTY_AUDIENCE: AudienceDraft = {
+  kind: "all",
+  profiles: [],
+  permissions: [],
+  userIds: "",
+};
 
 const selectClass =
   "h-9 rounded-md border border-white/15 bg-gk-surface px-3 text-sm text-gk-fg-strong focus:border-gk-accent focus:outline-none";
@@ -28,32 +43,32 @@ function toAudience(draft: AudienceDraft): Audience {
     return { kind: "users", userIds: splitLinesOrCommas(draft.userIds) as Id<"users">[] };
   }
   if (draft.kind === "grants") {
-    return { kind: "grants", profiles: draft.profiles, scopes: draft.scopes };
+    return { kind: "grants", profiles: draft.profiles, permissions: draft.permissions };
   }
   return { kind: "all" };
 }
 
-function describeAudience(audience: Audience): string {
+function describeAudience(audience: AudienceView): string {
   if (audience.kind === "all") return "todos com grant";
   if (audience.kind === "users") return `${audience.userIds.length} usuário(s)`;
-  return [...audience.profiles, ...audience.scopes].join(", ");
+  return [...audience.profiles, ...(audience.permissions ?? audience.scopes ?? [])].join(", ");
 }
 
 function toggle(list: string[], key: string): string[] {
   return list.includes(key) ? list.filter((k) => k !== key) : [...list, key];
 }
 
-/** Público por client e por grant (#22, #23): todos, perfis/escopos ou usuários escolhidos. */
+/** Público por client e por grant (#22, #23): todos, perfis/permissões ou usuários escolhidos. */
 function AudienceFields({
   value,
   onChange,
   profiles,
-  scopes,
+  permissions,
 }: {
   value: AudienceDraft;
   onChange: (next: AudienceDraft) => void;
   profiles: string[];
-  scopes: string[];
+  permissions: string[];
 }) {
   const id = useId();
   return (
@@ -66,18 +81,18 @@ function AudienceFields({
         className={selectClass}
       >
         <option value="all">Todos com grant no app</option>
-        <option value="grants">Por perfil ou escopo</option>
+        <option value="grants">Por perfil ou permissão</option>
         <option value="users">Usuários escolhidos</option>
       </select>
 
       {value.kind === "grants" ? (
         <div className="grid gap-2 rounded border border-white/10 p-3">
           <p className="text-xs text-gk-muted">
-            Quem tiver qualquer um dos perfis ou escopos marcados.
+            Quem tiver qualquer um dos perfis ou permissões marcados.
           </p>
           {[
             { title: "Perfis", keys: profiles, field: "profiles" as const },
-            { title: "Escopos", keys: scopes, field: "scopes" as const },
+            { title: "Permissões", keys: permissions, field: "permissions" as const },
           ].map((group) => (
             <fieldset key={group.field} className="flex flex-wrap gap-3">
               <legend className="mb-1 font-mono text-[11px] uppercase text-gk-muted">
@@ -128,11 +143,11 @@ function dateInputValue(ts: number): string {
 function AnnouncementForm({
   clientId,
   profiles,
-  scopes,
+  permissions,
 }: {
   clientId: Id<"clients">;
   profiles: string[];
-  scopes: string[];
+  permissions: string[];
 }) {
   const { notify } = useAdminContext();
   const create = useMutation(api.admin.announcements.create);
@@ -247,7 +262,12 @@ function AnnouncementForm({
           className="text-xs text-gk-muted"
         />
       </div>
-      <AudienceFields value={audience} onChange={setAudience} profiles={profiles} scopes={scopes} />
+      <AudienceFields
+        value={audience}
+        onChange={setAudience}
+        profiles={profiles}
+        permissions={permissions}
+      />
       {error ? (
         <p role="alert" className="text-xs text-red-300">
           {error}
@@ -265,11 +285,11 @@ function AnnouncementForm({
 function NotificationForm({
   clientId,
   profiles,
-  scopes,
+  permissions,
 }: {
   clientId: Id<"clients">;
   profiles: string[];
-  scopes: string[];
+  permissions: string[];
 }) {
   const { notify } = useAdminContext();
   const send = useMutation(api.admin.notifications.send);
@@ -337,7 +357,12 @@ function NotificationForm({
           onChange={(e) => setLink(e.target.value)}
         />
       </div>
-      <AudienceFields value={audience} onChange={setAudience} profiles={profiles} scopes={scopes} />
+      <AudienceFields
+        value={audience}
+        onChange={setAudience}
+        profiles={profiles}
+        permissions={permissions}
+      />
       {error ? (
         <p role="alert" className="text-xs text-red-300">
           {error}
@@ -365,7 +390,7 @@ export function AnnouncementsSection() {
   const [now] = useState(() => Date.now());
 
   const profiles = schema?.profiles.map((p) => p.key) ?? [];
-  const scopes = schema?.scopes.map((s) => s.key) ?? [];
+  const permissions = schemaPermissions(schema).map((p) => p.key);
 
   async function handleRemove(announcementId: Id<"announcements">) {
     try {
@@ -391,7 +416,11 @@ export function AnnouncementsSection() {
             <h3 className="flex items-center gap-2 font-mono text-sm text-gk-fg-strong">
               <Megaphone className="h-4 w-4" /> Novidades (WhatsNew)
             </h3>
-            <AnnouncementForm clientId={selectedClientId} profiles={profiles} scopes={scopes} />
+            <AnnouncementForm
+              clientId={selectedClientId}
+              profiles={profiles}
+              permissions={permissions}
+            />
             <ul className="grid gap-2">
               {(announcements ?? []).map((a) => (
                 <li
@@ -426,7 +455,11 @@ export function AnnouncementsSection() {
             <h3 className="flex items-center gap-2 font-mono text-sm text-gk-fg-strong">
               <Bell className="h-4 w-4" /> Notificações (sino)
             </h3>
-            <NotificationForm clientId={selectedClientId} profiles={profiles} scopes={scopes} />
+            <NotificationForm
+              clientId={selectedClientId}
+              profiles={profiles}
+              permissions={permissions}
+            />
             <ul className="grid gap-2">
               {(notifications ?? []).map((n) => (
                 <li key={n._id} className="grid gap-0.5 rounded border border-white/10 p-3">

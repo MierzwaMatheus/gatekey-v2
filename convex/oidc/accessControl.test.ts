@@ -61,8 +61,7 @@ describe("OIDC access control (resolveAccess integration)", () => {
       actor: SYSTEM_ACTOR,
       clientId: clientDocId,
       profiles: [{ key: "member", dimensions: [] }],
-      scopes: [],
-      modifiers: [],
+      permissions: [],
       dimensions: [],
     });
     const user = await createVerifiedUser(harness, "openauto@mmlo.app");
@@ -97,8 +96,7 @@ describe("OIDC access control (resolveAccess integration)", () => {
       actor: SYSTEM_ACTOR,
       clientId: clientDocId,
       profiles: [{ key: "member", dimensions: [] }],
-      scopes: [],
-      modifiers: [],
+      permissions: [],
       dimensions: [],
     });
     const user = await createVerifiedUser(harness, "pending@mmlo.app");
@@ -126,8 +124,7 @@ describe("OIDC access control (resolveAccess integration)", () => {
       actor: SYSTEM_ACTOR,
       clientId: clientDocId,
       profiles: [{ key: "member", dimensions: [] }],
-      scopes: [],
-      modifiers: [],
+      permissions: [],
       dimensions: [],
     });
     const user = await createVerifiedUser(harness, "revoked@mmlo.app");

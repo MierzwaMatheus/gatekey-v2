@@ -22,8 +22,7 @@ async function invite(
   extra: Partial<{
     email: string;
     profile: string;
-    scopes: string[];
-    modifiers: string[];
+    permissions: string[];
     dimensions: { dimension: string; entityId: Id<"entities"> }[];
     expiresInSec: number;
   }> = {},
@@ -43,7 +42,7 @@ describe("invites.send", () => {
   test("cria convite pendente, guarda só o hash do token e manda o e-mail", async () => {
     const s = await setupAccess();
     const before = Date.now();
-    const { inviteId, token, emailSent } = await invite(s, { scopes: ["pedidos:read"] });
+    const { inviteId, token, emailSent } = await invite(s, { permissions: ["pedidos:read"] });
     expect(emailSent).toBe(true);
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
@@ -51,10 +50,12 @@ describe("invites.send", () => {
     expect(doc).toMatchObject({
       email: "ana@exemplo.com",
       profile: "admin",
-      scopes: ["pedidos:read"],
+      permissions: ["pedidos:read"],
       status: "pending",
       tokenHash: await hashInviteToken(token),
     });
+    expect(doc?.scopes).toBeUndefined();
+    expect(doc?.modifiers).toBeUndefined();
     expect(JSON.stringify(doc)).not.toContain(token);
     expect(doc!.expiresAt).toBeGreaterThanOrEqual(before + 7 * DAY);
     expect(doc!.expiresAt).toBeLessThanOrEqual(Date.now() + 7 * DAY);
@@ -81,11 +82,10 @@ describe("invites.send", () => {
     expect(a.token).not.toBe(b.token);
   });
 
-  test("valida perfil, escopos, modificadores e dimensões contra o accessSchema", async () => {
+  test("valida perfil, permissões e dimensões contra o accessSchema", async () => {
     const s = await setupAccess();
     await expect(invite(s, { profile: "dono" })).rejects.toThrow(/UNKNOWN_PROFILE/);
-    await expect(invite(s, { scopes: ["x:y"] })).rejects.toThrow(/UNKNOWN_SCOPE/);
-    await expect(invite(s, { modifiers: ["nada"] })).rejects.toThrow(/UNKNOWN_MODIFIER/);
+    await expect(invite(s, { permissions: ["x:y"] })).rejects.toThrow(/UNKNOWN_PERMISSION/);
     await expect(invite(s, { profile: "gerente" })).rejects.toThrow(/MISSING_DIMENSION/);
     await expect(
       invite(s, {
@@ -214,6 +214,36 @@ describe("invites.accept", () => {
     await expect(
       s.t.mutation(internal.invites.accept, { token: ok.token, userId }),
     ).rejects.toThrow(/INVITE_NOT_PENDING/);
+  });
+
+  test("aceita convite legado (só com scopes/modifiers) convertendo em permissions", async () => {
+    const s = await setupAccess();
+    const userId = await s.newUser("ana@exemplo.com");
+    const token = "legacy-invite-token-123";
+    const tokenHash = await hashInviteToken(token);
+    await s.t.run((ctx) =>
+      ctx.db.insert("invites", {
+        tenantId: s.tenantId,
+        clientId: s.clientId,
+        email: "ana@exemplo.com",
+        profile: "admin",
+        scopes: ["pedidos:read"],
+        modifiers: ["somente_leitura"],
+        dimensions: [],
+        tokenHash,
+        status: "pending",
+        expiresAt: Date.now() + DAY,
+      }),
+    );
+    await s.t.mutation(internal.invites.accept, { token, userId });
+    const grants = await s.t.query(internal.grants.listForUserClient, {
+      userId,
+      clientId: s.clientId,
+    });
+    expect(grants).toHaveLength(1);
+    expect(grants[0]?.permissions).toEqual(["pedidos:read", "somente_leitura"]);
+    expect(grants[0]?.scopes).toBeUndefined();
+    expect(grants[0]?.modifiers).toBeUndefined();
   });
 
   test("revalida no aceite: conflito com grant ganho depois do convite", async () => {

@@ -234,9 +234,17 @@ describe("Painel /admin — seções", () => {
       if (name === "admin/accessSchema:get") {
         return {
           _id: "schema_1",
-          profiles: [{ key: "admin", dimensions: [] }],
-          scopes: [],
-          modifiers: [],
+          profiles: [
+            {
+              key: "admin",
+              dimensions: [],
+              defaultPermissions: ["read"],
+            },
+          ],
+          permissions: [
+            { key: "read", description: "Visualizar" },
+            { key: "write", description: "Editar", requires: "read" },
+          ],
           dimensions: [],
         };
       }
@@ -260,10 +268,20 @@ describe("Painel /admin — seções", () => {
     fireEvent.change(screen.getByLabelText(/perfil/i), {
       target: { value: "admin" },
     });
+    expect(screen.getByRole("checkbox", { name: /read/i })).toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: /write/i }));
     const submitBtns = screen.getAllByRole("button", { name: /criar convite/i });
     fireEvent.click(submitBtns[submitBtns.length - 1]!);
 
     expect(await screen.findByText(/\/login\?invite=tok_abc123/)).toBeInTheDocument();
+    expect(mockActionFn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientId: CLIENT_ID,
+        email: "convidado@mmlo.app",
+        profile: "admin",
+        permissions: ["read", "write"],
+      }),
+    );
   });
 
   it("PendingAccessSection recusa solicitação pendente", async () => {

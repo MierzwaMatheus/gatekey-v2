@@ -133,8 +133,7 @@ async function setup() {
         exclusive: false,
       },
     ],
-    scopes: [],
-    modifiers: [],
+    permissions: [],
     dimensions: [
       { key: "empresa", name: "Empresa", entityType: "empresa" },
       { key: "area", name: "Área", entityType: "area", dependsOn: "empresa" },
@@ -144,8 +143,7 @@ async function setup() {
     actor: system,
     clientId: inskillsId,
     profiles: [{ key: "usuario", name: "Usuário", dimensions: [] }],
-    scopes: [],
-    modifiers: [],
+    permissions: [],
     dimensions: [],
   });
 

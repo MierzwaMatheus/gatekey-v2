@@ -13,7 +13,7 @@ const SYSTEM = { type: "system" as const };
 type Audience =
   | { kind: "all" }
   | { kind: "users"; userIds: Id<"users">[] }
-  | { kind: "grants"; profiles: string[]; scopes: string[] };
+  | { kind: "grants"; profiles: string[]; permissions: string[] };
 
 async function env() {
   const e = await createSdkEnv();
@@ -49,22 +49,22 @@ describe("sdk.notifications: público por client e por grant", () => {
     expect(titles(await list(await tokenOf(ana, appB)))).toEqual(["do B"]);
   });
 
-  test("por perfil, por escopo e por usuário", async () => {
+  test("por perfil, por permissão e por usuário", async () => {
     const { app, ana, beto, notify, tokenOf, list } = await env();
     await notify(app.clientDocId, "gerentes", {
       kind: "grants",
       profiles: ["gerente"],
-      scopes: [],
+      permissions: [],
     });
     await notify(app.clientDocId, "relatorios", {
       kind: "grants",
       profiles: [],
-      scopes: ["relatorios"],
+      permissions: ["relatorios"],
     });
     await notify(app.clientDocId, "operadores", {
       kind: "grants",
       profiles: ["operador"],
-      scopes: [],
+      permissions: [],
     });
     await notify(app.clientDocId, "so beto", { kind: "users", userIds: [beto] });
     expect(titles(await list(await tokenOf(ana)))).toEqual(["gerentes", "relatorios"]);
@@ -76,7 +76,7 @@ describe("sdk.notifications: público por client e por grant", () => {
     await notify(app.clientDocId, "lojistas", {
       kind: "grants",
       profiles: ["gerente"],
-      scopes: [],
+      permissions: [],
     });
     const caio = await mkUser(harness);
     await grantTo(harness, app.clientDocId, caio, "gerente");

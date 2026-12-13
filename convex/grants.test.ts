@@ -13,8 +13,11 @@ const accessSchema = {
     { key: "gerente", dimensions: ["regional"] },
     { key: "vendedor", dimensions: ["regional", "loja"] },
   ],
-  scopes: [{ key: "pedidos:read" }, { key: "pedidos:write" }],
-  modifiers: [{ key: "somente_leitura" }],
+  permissions: [
+    { key: "pedidos:read" },
+    { key: "pedidos:write", requires: "pedidos:read" },
+    { key: "somente_leitura" },
+  ],
   dimensions: [
     { key: "regional", entityType: "regional" },
     { key: "loja", entityType: "loja", dependsOn: "regional" },
@@ -51,25 +54,47 @@ async function setup() {
 }
 
 describe("grants.grant", () => {
-  test("concede perfil exclusivo com escopos e modificadores", async () => {
+  test("concede perfil exclusivo com permissões normalizadas e sem campos legados", async () => {
     const { t, clientId, userId } = await setup();
     const id = await t.mutation(internal.grants.grant, {
       actor: system,
       clientId,
       userId,
       profile: "admin",
-      scopes: ["pedidos:write", "pedidos:read", "pedidos:read"],
-      modifiers: ["somente_leitura"],
+      permissions: ["pedidos:write", "pedidos:read", "pedidos:read", "somente_leitura"],
     });
     const list = await t.query(internal.grants.listForUserClient, { userId, clientId });
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({
       _id: id,
       profile: "admin",
-      scopes: ["pedidos:read", "pedidos:write"],
-      modifiers: ["somente_leitura"],
+      permissions: ["pedidos:read", "pedidos:write", "somente_leitura"],
       dimensions: [],
     });
+    expect(list[0]?.scopes).toBeUndefined();
+    expect(list[0]?.modifiers).toBeUndefined();
+  });
+
+  test("sem permissions informadas, usa defaultPermissions do perfil", async () => {
+    const { t, clientId, userId } = await setup();
+    await t.mutation(internal.accessSchema.set, {
+      actor: system,
+      clientId,
+      ...accessSchema,
+      profiles: [
+        { key: "admin", dimensions: [], defaultPermissions: ["pedidos:read"] },
+        { key: "gerente", dimensions: ["regional"] },
+        { key: "vendedor", dimensions: ["regional", "loja"] },
+      ],
+    });
+    await t.mutation(internal.grants.grant, {
+      actor: system,
+      clientId,
+      userId,
+      profile: "admin",
+    });
+    const list = await t.query(internal.grants.listForUserClient, { userId, clientId });
+    expect(list[0]?.permissions).toEqual(["pedidos:read"]);
   });
 
   test("vários grants dimensionados por usuário", async () => {
@@ -139,18 +164,18 @@ describe("grants.grant", () => {
     await expect(t.mutation(internal.grants.grant, args)).rejects.toThrow(/DUPLICATE_GRANT/);
   });
 
-  test("recusa perfil, escopo ou modificador fora do accessSchema", async () => {
+  test("recusa perfil ou permissão fora do accessSchema e requires não satisfeito", async () => {
     const { t, clientId, userId } = await setup();
     const base = { actor: system, clientId, userId, profile: "admin" };
     await expect(t.mutation(internal.grants.grant, { ...base, profile: "dono" })).rejects.toThrow(
       /UNKNOWN_PROFILE/,
     );
     await expect(
-      t.mutation(internal.grants.grant, { ...base, scopes: ["estoque:read"] }),
-    ).rejects.toThrow(/UNKNOWN_SCOPE/);
+      t.mutation(internal.grants.grant, { ...base, permissions: ["estoque:read"] }),
+    ).rejects.toThrow(/UNKNOWN_PERMISSION/);
     await expect(
-      t.mutation(internal.grants.grant, { ...base, modifiers: ["vip"] }),
-    ).rejects.toThrow(/UNKNOWN_MODIFIER/);
+      t.mutation(internal.grants.grant, { ...base, permissions: ["pedidos:write"] }),
+    ).rejects.toThrow(/PERMISSION_REQUIRES/);
   });
 
   test("exige exatamente as dimensões do perfil", async () => {
@@ -313,14 +338,14 @@ describe("grants.revoke", () => {
 });
 
 describe("accessSchema x grants existentes", () => {
-  test("não deixa o schema remover perfil ou escopo em uso", async () => {
+  test("não deixa o schema remover perfil ou permissão em uso", async () => {
     const { t, clientId, userId } = await setup();
     await t.mutation(internal.grants.grant, {
       actor: system,
       clientId,
       userId,
       profile: "admin",
-      scopes: ["pedidos:read"],
+      permissions: ["pedidos:read"],
     });
     await expect(
       t.mutation(internal.accessSchema.set, {
@@ -335,7 +360,7 @@ describe("accessSchema x grants existentes", () => {
         actor: system,
         clientId,
         ...accessSchema,
-        scopes: [{ key: "pedidos:write" }],
+        permissions: [{ key: "somente_leitura" }],
       }),
     ).rejects.toThrow(/SCHEMA_IN_USE/);
     // acrescentar é livre
@@ -343,13 +368,13 @@ describe("accessSchema x grants existentes", () => {
       actor: system,
       clientId,
       ...accessSchema,
-      scopes: [...accessSchema.scopes, { key: "extra" }],
+      permissions: [...accessSchema.permissions, { key: "extra" }],
     });
   });
 });
 
-describe("modificadores por perfil", () => {
-  async function setupComModificadores() {
+describe("permissões aceitas por perfil", () => {
+  async function setupComRestricao() {
     const base = await setup();
     await base.t.mutation(internal.accessSchema.set, {
       actor: system,
@@ -357,21 +382,25 @@ describe("modificadores por perfil", () => {
       ...accessSchema,
       profiles: [
         { key: "admin", dimensions: [] },
-        { key: "gerente", dimensions: ["regional"], modifiers: ["somente_leitura"] },
-        { key: "vendedor", dimensions: ["regional", "loja"], modifiers: [] },
+        {
+          key: "gerente",
+          dimensions: ["regional"],
+          permissions: ["pedidos:read", "somente_leitura"],
+        },
+        { key: "vendedor", dimensions: ["regional", "loja"], permissions: ["pedidos:read"] },
       ],
     });
     return base;
   }
 
-  test("perfil com lista só aceita os modificadores dela", async () => {
-    const { t, clientId, userId, sul, lojaSul } = await setupComModificadores();
+  test("perfil com lista só aceita as permissões dela; sem lista aceita todas", async () => {
+    const { t, clientId, userId, sul, lojaSul } = await setupComRestricao();
     await t.mutation(internal.grants.grant, {
       actor: system,
       clientId,
       userId,
       profile: "gerente",
-      modifiers: ["somente_leitura"],
+      permissions: ["somente_leitura"],
       dimensions: [{ dimension: "regional", entityId: sul }],
     });
     await expect(
@@ -380,25 +409,64 @@ describe("modificadores por perfil", () => {
         clientId,
         userId,
         profile: "vendedor",
-        modifiers: ["somente_leitura"],
+        permissions: ["somente_leitura"],
         dimensions: [
           { dimension: "regional", entityId: sul },
           { dimension: "loja", entityId: lojaSul },
         ],
       }),
-    ).rejects.toThrow(/MODIFIER_NOT_IN_PROFILE/);
+    ).rejects.toThrow(/PERMISSION_NOT_IN_PROFILE/);
   });
 
-  test("schema recusa perfil citando modificador que não existe", async () => {
+  test("schema recusa perfil citando permissão que não existe", async () => {
     const { t, clientId } = await setup();
     await expect(
       t.mutation(internal.accessSchema.set, {
         actor: system,
         clientId,
         ...accessSchema,
-        profiles: [{ key: "admin", dimensions: [], modifiers: ["nao_existe"] }],
+        profiles: [{ key: "admin", dimensions: [], permissions: ["nao_existe"] }],
       }),
-    ).rejects.toThrow(/UNKNOWN_MODIFIER/);
+    ).rejects.toThrow(/UNKNOWN_PERMISSION/);
+  });
+});
+
+describe("grantPermissions (leitura legada)", () => {
+  test("lê permissions novo ou faz união de scopes e modifiers em documento legado", async () => {
+    const { grantPermissions } = await import("./lib/grantInput");
+    expect(grantPermissions({ permissions: ["a", "b"] })).toEqual(["a", "b"]);
+    expect(grantPermissions({ permissions: [], scopes: ["legado"] })).toEqual([]);
+    expect(
+      grantPermissions({
+        scopes: ["pedidos:write", "pedidos:read"],
+        modifiers: ["somente_leitura", "pedidos:read"],
+      }),
+    ).toEqual(["pedidos:read", "pedidos:write", "somente_leitura"]);
+    expect(grantPermissions({})).toEqual([]);
+  });
+
+  test("setForUserClient reconhece grant legado existente e não duplica nem perde", async () => {
+    const { t, tenantId, clientId, userId } = await setup();
+    const legacyId = await t.run((ctx) =>
+      ctx.db.insert("grants", {
+        tenantId,
+        clientId,
+        userId,
+        profile: "admin",
+        scopes: ["pedidos:read"],
+        modifiers: ["somente_leitura"],
+        dimensions: [],
+      }),
+    );
+    await t.mutation(internal.grants.setForUserClient, {
+      actor: system,
+      clientId,
+      userId,
+      grants: [{ profile: "admin", permissions: ["pedidos:read", "somente_leitura"] }],
+    });
+    const list = await t.query(internal.grants.listForUserClient, { userId, clientId });
+    expect(list).toHaveLength(1);
+    expect(list[0]?._id).toBe(legacyId);
   });
 });
 

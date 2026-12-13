@@ -23,8 +23,9 @@ No painel admin do GateKey (ou via MCP, `clients_create`), crie um client **púb
 - **Web Origins (CORS)**: `"+"` (deriva das Redirect URIs) ou as origens exatas.
 - **Cadastro**: `signupMode: "open"` com `defaultProfile` (qualquer um entra e já ganha um perfil) ou
   `"invite"` (só convidados).
-- **Permissões** (`access_schema_set`): escopos do app (ex.: `meuapp:read`, `meuapp:write`) e
-  perfis com `defaultScopes`, para que dar o perfil já dê as permissões.
+- **Permissões** (`access_schema_set`): `permissions` do app (ex.: `meuapp:read`, `meuapp:write`,
+  cada uma com `key`, `description` e `requires` opcionais) e perfis com `permissions` (as aceitas;
+  vazia = todas) e `defaultPermissions` (as que já vêm marcadas ao dar o perfil).
 - Issuer do tenant: `https://auth.mmlo.app/t/<slug>`.
 - Homologação e produção usam clients separados (ex.: `meuapp` e `meuapp-hml`).
 
@@ -71,7 +72,7 @@ mantenha o provedor antigo ao lado (veja o [roteiro](migracao.md)).
 
 ## 4. Proteja queries e mutations com `requireAccess`
 
-No servidor Convex do seu app, use `requireAuth` ou `requireAccess(ctx, { profile, scope, modifier, dimension })`:
+No servidor Convex do seu app, use `requireAuth` ou `requireAccess(ctx, { profile, permission, dimension })`:
 
 ```ts
 // convex/orders.ts
@@ -84,7 +85,7 @@ export const listStoreOrders = query({
   handler: async (ctx, args) => {
     const { identity, access } = await requireAccess(ctx, {
       profile: "gerente",
-      scope: "pedidos:ler",
+      permission: "pedidos:ler",
       dimension: { unidade: args.storeId },
     });
 
@@ -96,8 +97,8 @@ export const listStoreOrders = query({
 ```
 
 - Se não houver sessão válida, lança `GateKeyAuthError` com `code: "UNAUTHENTICATED"`.
-- Se o usuário não tiver um grant compatível com `profile`, `scope`, `modifier` e `dimension`, lança `GateKeyAuthError` com `code: "FORBIDDEN"`.
-- O helper lê tanto claims aninhadas quanto chaves achatadas com ponto (`access.profiles`, `access.scopes`) geradas pelo `customJwt` do Convex.
+- Se o usuário não tiver um grant compatível com `profile`, `permission` e `dimension` (todos no mesmo grant), lança `GateKeyAuthError` com `code: "FORBIDDEN"`.
+- O helper lê tanto claims aninhadas quanto chaves achatadas com ponto (`access.profiles`, `access.permissions`) geradas pelo `customJwt` do Convex.
 
 Para o dados do app, você ainda precisa saber **qual conta do app** é a pessoa: veja a seção 10.
 Um padrão simples para apps de uma permissão de ver e uma de gravar: uma função
@@ -150,7 +151,7 @@ import { RequireAccess, useAccess, useGateKey } from "@gatekey/react";
 
 export function Header() {
   const { status, user, login, logout, fetchWithAuth } = useGateKey();
-  const { roles, can } = useAccess();
+  const { roles, can, hasPermission } = useAccess();
 
   if (status === "loading") return <p>Carregando...</p>;
   if (status === "unauthenticated") {
@@ -164,7 +165,7 @@ export function Header() {
 
       <RequireAccess
         profile="gerente"
-        scope="pedidos:escrever"
+        permission="pedidos:escrever"
         dimension={{ unidade: "loja-sp" }}
         fallback={<span>Somente leitura</span>}
       >
@@ -175,15 +176,22 @@ export function Header() {
         </button>
       </RequireAccess>
 
-      {can("gerente", { modifier: "pode_estornar", dimension: { unidade: "loja-sp" } }) && (
+      {can("gerente", { permission: "pode_estornar", dimension: { unidade: "loja-sp" } }) && (
         <span>Estorno liberado</span>
       )}
+
+      {hasPermission("relatorios:ver") && <a href="/relatorios">Relatórios</a>}
 
       <button onClick={() => void logout()}>Sair</button>
     </div>
   );
 }
 ```
+
+- `hasPermission(p)` olha a união das permissões da pessoa no app (`access.permissions`);
+  `can(perfil, { permission, dimension })` e `<RequireAccess permission>` exigem tudo no **mesmo** grant.
+- Escopos e modificadores do app viraram uma coisa só, `permissions`: `hasScope`/`hasModifier` e as
+  opções `scope`/`modifier` não existem mais. Os escopos OIDC (`scopes={["openid", ...]}`) não mudam.
 
 ---
 
@@ -282,8 +290,8 @@ do `/userinfo`) seguem a mesma regra, com fallback para `metadata.name`/`metadat
 ### Público de notificações e novidades
 
 Sempre dentro do client: só quem tem grant nele. `audience` = `{ kind: "all" }`,
-`{ kind: "users", userIds }` ou `{ kind: "grants", profiles, scopes }` (qualquer perfil **ou**
-escopo). O público é resolvido na leitura: quem ganha o grant depois também vê; quem perde o
+`{ kind: "users", userIds }` ou `{ kind: "grants", profiles, permissions }` (qualquer perfil **ou**
+permissão). O público é resolvido na leitura: quem ganha o grant depois também vê; quem perde o
 acesso deixa de ver na hora (as queries são reativas aos grants). Publicação: painel
 (`/admin/novidades`), MCP (`announcements_*`, `notifications_*`) e, para notificações, a
 Management API (`POST /notifications`).
@@ -433,7 +441,7 @@ const res = await fetch(`${ISSUER}/token`, {
 const grants = await fetch(`${ISSUER}/api/v1/grants?userId=${sub}`, {
   headers: { Authorization: `Bearer ${token}` },
 });
-// data[0] ausente = sem acesso; data[0].suspended = suspenso; grants[].scopes = permissões
+// data[0] ausente = sem acesso; data[0].suspended = suspenso; grants[].permissions = permissões
 ```
 
 4. No MCP (`@convex-dev/mcp`): envolva o `createTool` para que toda ferramenta confira o acesso

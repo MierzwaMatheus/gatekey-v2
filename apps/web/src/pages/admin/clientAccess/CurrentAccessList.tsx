@@ -11,6 +11,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, type Id } from "../../../lib/convexApi";
+import { schemaPermissions } from "../accessSchemaBuilder";
 import { formatError } from "../adminUtils";
 import type { Schema } from "../UserAppAccessCard";
 
@@ -51,7 +52,8 @@ export function CurrentAccessList({
     const p = schema.profiles.find((x) => x.key === key);
     return p?.name ?? key;
   };
-  const modName = (key: string) => schema.modifiers.find((m) => m.key === key)?.description ?? key;
+  const allPermissions = schemaPermissions(schema);
+  const permName = (key: string) => allPermissions.find((p) => p.key === key)?.description ?? key;
 
   async function revoke() {
     setBusy(true);
@@ -144,16 +146,9 @@ export function CurrentAccessList({
                     {entityName(d.entityId)}
                   </span>
                 ))}
-                {r.scopes.length > 0 ? (
+                {r.permissions.length > 0 ? (
                   <span className="text-xs text-gk-muted">
-                    {r.scopes
-                      .map((k) => schema.scopes.find((x) => x.key === k)?.description ?? k)
-                      .join(", ")}
-                  </span>
-                ) : null}
-                {r.modifiers.length > 0 ? (
-                  <span className="text-xs text-gk-muted">
-                    {r.modifiers.map(modName).join(", ")}
+                    {r.permissions.map(permName).join(", ")}
                   </span>
                 ) : null}
               </li>

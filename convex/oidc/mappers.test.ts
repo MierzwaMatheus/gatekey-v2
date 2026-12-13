@@ -51,23 +51,21 @@ async function setup(opts: { metadata?: Record<string, unknown> } = {}) {
       { key: "admin", dimensions: [] },
       { key: "gerente", dimensions: ["unidade"] },
     ],
-    scopes: [{ key: "pedidos:ler" }, { key: "pedidos:escrever" }],
-    modifiers: [{ key: "pode_estornar" }],
+    permissions: [{ key: "pedidos:ler" }, { key: "pedidos:escrever" }, { key: "pode_estornar" }],
     dimensions: [{ key: "unidade", entityType: "loja" }],
   });
   const user = await createVerifiedUser(harness, "alice@mmlo.app");
-  const grant = (entityId: Id<"entities">, scopes: string[], modifiers: string[]) =>
+  const grant = (entityId: Id<"entities">, permissions: string[]) =>
     harness.root.mutation(internal.grants.grant, {
       actor: system,
       clientId: clientDocId,
       userId: user.userId,
       profile: "gerente",
-      scopes,
-      modifiers,
+      permissions,
       dimensions: [{ dimension: "unidade", entityId }],
     });
-  await grant(lojaSp, ["pedidos:ler", "pedidos:escrever"], ["pode_estornar"]);
-  await grant(lojaRj, ["pedidos:ler"], []);
+  await grant(lojaSp, ["pedidos:ler", "pedidos:escrever", "pode_estornar"]);
+  await grant(lojaRj, ["pedidos:ler"]);
   await harness.root.mutation(internal.userProfiles.setMetadata, {
     actor: system,
     userId: user.userId,
@@ -343,8 +341,7 @@ describe("limite de tamanho do token", () => {
     expect(at.gv).toBe(2);
     expect(at.access).toEqual({
       profiles: ["gerente"],
-      scopes: ["pedidos:escrever", "pedidos:ler"],
-      modifiers: ["pode_estornar"],
+      permissions: ["pedidos:escrever", "pedidos:ler", "pode_estornar"],
     });
     for (const dropped of ["bio", "grants", "roles", "profile"]) {
       expect(at).not.toHaveProperty(dropped);
@@ -403,21 +400,18 @@ describe("ponta a ponta pelo /token", () => {
       gv: 2,
       access: {
         profiles: ["gerente"],
-        scopes: ["pedidos:escrever", "pedidos:ler"],
-        modifiers: ["pode_estornar"],
+        permissions: ["pedidos:escrever", "pedidos:ler", "pode_estornar"],
       },
       roles: ["gerente"],
       acessos: [
         {
           profile: "gerente",
-          scopes: ["pedidos:escrever", "pedidos:ler"],
-          modifiers: ["pode_estornar"],
+          permissions: ["pedidos:escrever", "pedidos:ler", "pode_estornar"],
           dimensions: { unidade: { id: "loja-sp", type: "loja", name: "Loja SP" } },
         },
         {
           profile: "gerente",
-          scopes: ["pedidos:ler"],
-          modifiers: [],
+          permissions: ["pedidos:ler"],
           dimensions: { unidade: { id: lojaRj, type: "loja", name: "Loja RJ" } },
         },
       ],

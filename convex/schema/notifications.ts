@@ -10,8 +10,10 @@ export const notificationAudience = v.union(
     kind: v.literal("grants"),
     /** Bate se QUALQUER grant do usuário tem um destes perfis... */
     profiles: v.array(v.string()),
-    /** ...ou um destes escopos. */
-    scopes: v.array(v.string()),
+    /** ...ou uma destas permissões. Opcional só até a migração. */
+    permissions: v.optional(v.array(v.string())),
+    /** Formato antigo, removido depois da migração. */
+    scopes: v.optional(v.array(v.string())),
   }),
 );
 

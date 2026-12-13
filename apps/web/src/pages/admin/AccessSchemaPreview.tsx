@@ -3,9 +3,10 @@ import { useQuery } from "convex/react";
 import { Check, Copy, Eye, KeyRound, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api, type Id } from "../../lib/convexApi";
-import { toggleModifier } from "./UserAppAccessCard";
 import {
   buildPreviewTokenClaims,
+  profileAcceptsPermission,
+  togglePermission,
   type ClientSummary,
   type DimensionDraft,
   type PreviewEntity,
@@ -73,14 +74,7 @@ function EntityTypeCollector({
 function detectFormatLabel(draft: SchemaDraft): { title: string; hint: string } {
   const isExclusive = (p: ProfileDraft) => p.exclusive ?? p.dimensions.length === 0;
   const flat = draft.profiles.every((p) => p.dimensions.length === 0 && isExclusive(p));
-  if (
-    draft.profiles.length === 1 &&
-    flat &&
-    (draft.profiles[0]?.modifiers === undefined
-      ? draft.modifiers.length === 0
-      : draft.profiles[0].modifiers.length === 0) &&
-    draft.scopes.length === 0
-  ) {
+  if (draft.profiles.length === 1 && flat && draft.permissions.length === 0) {
     return {
       title: "Acesso simples",
       hint: "Na tela de Usuários aparece só um botão de Liberar/Revogar.",
@@ -239,8 +233,9 @@ function PreviewDimensionField({
 export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Props) {
   const [tab, setTab] = useState<"grant" | "jwt">("grant");
   const [selectedProfile, setSelectedProfile] = useState<string>("");
-  const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
-  const [selectedModifiers, setSelectedModifiers] = useState<string[]>([]);
+  const [selectedPermissions, setSelectedPermissions] = useState<string[]>(
+    () => draft.profiles[0]?.defaultPermissions ?? [],
+  );
   const [selectedDims, setSelectedDims] = useState<Record<string, string[]>>({});
   const [copied, setCopied] = useState(false);
   const [entitiesMap, setEntitiesMap] = useState<
@@ -276,11 +271,10 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
 
   const activeProfile = draft.profiles.find((p) => p.key === activeProfileKey);
 
-  const allowedModifiers = useMemo(() => {
+  const allowedPermissions = useMemo(() => {
     if (!activeProfile) return [];
-    if (activeProfile.modifiers === undefined) return draft.modifiers;
-    return draft.modifiers.filter((m) => activeProfile.modifiers?.includes(m.key));
-  }, [activeProfile, draft.modifiers]);
+    return draft.permissions.filter((p) => profileAcceptsPermission(activeProfile, p.key));
+  }, [activeProfile, draft.permissions]);
 
   const effectiveDims = useMemo(() => {
     const out: Array<{ dimension: string; entityId: string }> = [];
@@ -311,8 +305,7 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
         mappers,
         grant: {
           profile: activeProfileKey,
-          scopes: selectedScopes,
-          modifiers: selectedModifiers,
+          permissions: selectedPermissions,
           dimensions: effectiveDims,
         },
         entitiesByType,
@@ -324,8 +317,7 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
       effectiveDims,
       entitiesByType,
       mappers,
-      selectedModifiers,
-      selectedScopes,
+      selectedPermissions,
     ],
   );
 
@@ -335,8 +327,7 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
   function handleProfileChange(nextKey: string) {
     setSelectedProfile(nextKey);
     const prof = draft.profiles.find((p) => p.key === nextKey);
-    setSelectedScopes(prof?.defaultScopes ?? []);
-    setSelectedModifiers([]);
+    setSelectedPermissions(prof?.defaultPermissions ?? []);
   }
 
   async function handleCopy() {
@@ -479,61 +470,33 @@ export function AccessSchemaPreview({ tenantId, clientId, mappers, draft }: Prop
               );
             })}
 
-            {draft.scopes.length > 0 ? (
+            {allowedPermissions.length > 0 ? (
               <div className="grid gap-1.5">
-                <Label>Escopos</Label>
+                <Label>Permissões</Label>
                 <div className="flex flex-wrap gap-1.5">
-                  {draft.scopes.map((s, idx) => (
+                  {allowedPermissions.map((p, idx) => (
                     <label
-                      key={`${s.key}-${idx}`}
+                      key={`${p.key}-${idx}`}
+                      title={p.requires ? `Exige: ${p.requires}` : undefined}
                       className="flex cursor-pointer items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2 py-1 text-xs text-gk-fg"
                     >
                       <input
                         type="checkbox"
-                        checked={selectedScopes.includes(s.key)}
+                        checked={selectedPermissions.includes(p.key)}
                         onChange={() =>
-                          setSelectedScopes(
-                            selectedScopes.includes(s.key)
-                              ? selectedScopes.filter((x) => x !== s.key)
-                              : [...selectedScopes, s.key],
-                          )
-                        }
-                      />
-                      <span className="font-mono">{s.key || "escopo"}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            {allowedModifiers.length > 0 ? (
-              <div className="grid gap-1.5">
-                <Label>Modificadores</Label>
-                <div className="flex flex-wrap gap-1.5">
-                  {allowedModifiers.map((m, idx) => (
-                    <label
-                      key={`${m.key}-${idx}`}
-                      title={m.requires ? `Exige: ${m.requires}` : undefined}
-                      className="flex cursor-pointer items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2 py-1 text-xs text-gk-fg"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedModifiers.includes(m.key)}
-                        onChange={() =>
-                          setSelectedModifiers(
-                            toggleModifier(
-                              draft.modifiers.map((x) => ({
+                          setSelectedPermissions(
+                            togglePermission(
+                              allowedPermissions.map((x) => ({
                                 key: x.key,
-                                description: x.description || undefined,
                                 requires: x.requires || undefined,
                               })),
-                              selectedModifiers,
-                              m.key,
+                              selectedPermissions,
+                              p.key,
                             ),
                           )
                         }
                       />
-                      <span>{m.description.trim() || m.key}</span>
+                      <span>{p.description.trim() || p.key || "permissão"}</span>
                     </label>
                   ))}
                 </div>
