@@ -78,7 +78,7 @@ export function Sidebar({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-white/10 bg-gk-bg transition-transform duration-200 lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-white/10 bg-gk-bg transition-transform duration-200 lg:sticky lg:top-0 lg:bottom-auto lg:h-screen lg:self-start lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
           className,
         )}
@@ -110,7 +110,7 @@ export function Sidebar({
           ) : null}
         </div>
 
-        <nav aria-label="Navegação principal" className="flex-1 overflow-y-auto p-4">
+        <nav aria-label="Navegação principal" className="min-h-0 flex-1 overflow-y-auto p-4">
           <ul className="grid gap-1">
             {navItems.map((item) => (
               <li key={item.id}>
