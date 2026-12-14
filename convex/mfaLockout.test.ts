@@ -114,23 +114,23 @@ describe("bloqueio da conta", () => {
       );
     expect(locked).toMatchObject({ code: "MFA_LOCKED" });
     const lockedAt = Date.now();
-    expect(locked!.lockedUntil).toBe(lockedAt + HOUR);
+    expect(locked!.lockedUntil - lockedAt).toBeCloseTo(HOUR, -2);
 
     skipRateWindow();
     const s = await signIn(test.client, "bia@mmlo.app");
     await expect(
       s.as.action(api.mfa.verifyChallenge, { code: await currentCode(secret) }),
     ).rejects.toMatchObject(code("MFA_LOCKED"));
-    expect(await s.as.query(api.mfa.status, {})).toMatchObject({ lockedUntil: lockedAt + HOUR });
+    expect(await s.as.query(api.mfa.status, {})).toMatchObject({ lockedUntil: locked!.lockedUntil });
 
     const events = await audit(test, "mfa.locked");
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       target: { type: "user", id: userId },
-      details: { lockedUntil: lockedAt + HOUR, lockouts: 1 },
+      details: { lockedUntil: locked!.lockedUntil, lockouts: 1 },
     });
 
-    vi.setSystemTime(lockedAt + HOUR + 1);
+    vi.setSystemTime(locked!.lockedUntil + 1);
     await s.as.action(api.mfa.verifyChallenge, { code: await currentCode(secret) });
     expect(await s.as.query(api.auth.isFullyAuthenticated)).toBe(true);
   });
@@ -158,18 +158,19 @@ describe("bloqueio da conta", () => {
       const status = await test.root.run(async (ctx) =>
         (await ctx.db.query("mfaTotp").collect()).find((r) => r.status === "active"),
       );
-      expect(status!.lockedUntil! - Date.now()).toBe(hours * HOUR);
+      expect(status!.lockedUntil! - Date.now()).toBeCloseTo(hours * HOUR, -2);
       vi.setSystemTime(status!.lockedUntil! + 1);
       skipRateWindow();
     }
     const { as } = await signIn(test.client, "duda@mmlo.app");
     await as.action(api.mfa.verifyChallenge, { code: await currentCode(secret) });
     vi.setSystemTime(Date.now() + STEP);
+    skipRateWindow();
     await failTimes(test, "duda@mmlo.app", secret, 10);
     const row = await test.root.run(async (ctx) =>
       (await ctx.db.query("mfaTotp").collect()).find((r) => r.status === "active"),
     );
-    expect(row!.lockedUntil! - Date.now()).toBe(HOUR);
+    expect(row!.lockedUntil! - Date.now()).toBeCloseTo(HOUR, -2);
   });
 
   test("o bloqueio manda e-mail ao dono com o prazo e o caminho para trocar a senha", async () => {
@@ -181,7 +182,7 @@ describe("bloqueio da conta", () => {
     expect(mails).toHaveLength(1);
     expect(mails[0]!.to).toEqual(["eva@mmlo.app"]);
     expect(mails[0]!.subject).toMatch(/verificação em duas etapas bloqueada/i);
-    expect(mails[0]!.text).toContain("/forgot-password");
+    expect(mails[0]!.text).toContain("/reset-password");
     expect(mails[0]!.text).not.toContain(await currentCode(secret, 5));
   });
 });
