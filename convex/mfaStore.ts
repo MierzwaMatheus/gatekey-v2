@@ -202,7 +202,8 @@ export const consumeProof = internalMutation({
       .query("mfaTotp")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .unique();
-    if (!totp || totp.status !== "active") return { ok: false as const, reason: "invalid" as const };
+    if (!totp || totp.status !== "active")
+      return { ok: false as const, reason: "invalid" as const };
     const now = Date.now();
     // Durante o bloqueio nada é conferido nem contado, nem o código certo.
     if (totp.lockedUntil !== undefined && totp.lockedUntil > now) {
@@ -243,8 +244,7 @@ export const consumeProof = internalMutation({
         });
       }
       const sessionEnded =
-        onSuccess.kind === "verifySession" &&
-        (await countSessionFailure(ctx, onSuccess.sessionId));
+        onSuccess.kind === "verifySession" && (await countSessionFailure(ctx, onSuccess.sessionId));
       if (failedAttempts < MFA_MAX_FAILURES_BEFORE_LOCK) {
         await ctx.db.patch("mfaTotp", totp._id, { failedAttempts });
         return {

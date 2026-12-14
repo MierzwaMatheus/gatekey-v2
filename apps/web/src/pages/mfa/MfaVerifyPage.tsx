@@ -24,7 +24,15 @@ export function MfaVerifyPage() {
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const status = useQuery(api.mfa.status, isAuthenticated ? {} : "skip");
   const lockUntil = lockedUntil ?? status?.lockedUntil ?? null;
-  const locked = lockUntil !== null && lockUntil > Date.now();
+  const [now, setNow] = useState(() => Date.now());
+  const locked = lockUntil !== null && lockUntil > now;
+
+  // Libera o formulário sozinho quando o bloqueio vence.
+  useEffect(() => {
+    if (lockUntil === null) return;
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(timer);
+  }, [lockUntil]);
 
   const originRoute = getRedirectTarget(location);
 

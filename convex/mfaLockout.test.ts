@@ -121,7 +121,9 @@ describe("bloqueio da conta", () => {
     await expect(
       s.as.action(api.mfa.verifyChallenge, { code: await currentCode(secret) }),
     ).rejects.toMatchObject(code("MFA_LOCKED"));
-    expect(await s.as.query(api.mfa.status, {})).toMatchObject({ lockedUntil: locked!.lockedUntil });
+    expect(await s.as.query(api.mfa.status, {})).toMatchObject({
+      lockedUntil: locked!.lockedUntil,
+    });
 
     const events = await audit(test, "mfa.locked");
     expect(events).toHaveLength(1);
