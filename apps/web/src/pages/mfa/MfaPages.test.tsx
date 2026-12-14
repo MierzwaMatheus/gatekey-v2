@@ -2,16 +2,16 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ConvexError } from "convex/values";
 import { getFunctionName, type FunctionReference } from "convex/server";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MfaEnrollPage } from "./MfaEnrollPage";
 import { MfaVerifyPage } from "./MfaVerifyPage";
+import { takeLoginNotice } from "../../lib/loginNotice";
 
 const mockNavigate = vi.fn();
 const mockSignOut = vi.fn();
 const mockActionFn = vi.fn();
 let queryResolver: (name: string) => unknown = () => undefined;
-let authed = true;
 
 vi.mock("qrcode", () => ({
   default: {
@@ -28,7 +28,7 @@ vi.mock("react-router", async () => {
 });
 
 vi.mock("convex/react", () => ({
-  useConvexAuth: () => ({ isAuthenticated: authed, isLoading: false }),
+  useConvexAuth: () => ({ isAuthenticated: true, isLoading: false }),
   useQuery: (ref: FunctionReference<"query">, args: unknown) => {
     if (args === "skip") return undefined;
     return queryResolver(getFunctionName(ref));
@@ -44,7 +44,6 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   queryResolver = () => undefined;
-  authed = true;
 });
 
 describe("MfaEnrollPage", () => {
@@ -211,7 +210,7 @@ describe("MfaVerifyPage", () => {
     });
   });
 
-  it("quando a sessão cai por excesso de erros, volta ao login com o aviso", async () => {
+  it("quando a sessão cai por excesso de erros, guarda o aviso e volta ao login", async () => {
     queryResolver = (name) =>
       name === "auth:getCurrentSession"
         ? {
@@ -228,19 +227,11 @@ describe("MfaVerifyPage", () => {
     mockActionFn.mockRejectedValueOnce(
       new ConvexError({ code: "MFA_SESSION_ENDED", message: "ended" }),
     );
-    mockSignOut.mockImplementation(async () => {
-      authed = false;
-    });
-    function LoginNotice() {
-      const location = useLocation();
-      return <p>aviso: {(location.state as { notice?: string } | null)?.notice ?? "nenhum"}</p>;
-    }
 
     render(
       <MemoryRouter initialEntries={["/mfa/verificar"]}>
         <Routes>
           <Route path="/mfa/verificar" element={<MfaVerifyPage />} />
-          <Route path="/login" element={<LoginNotice />} />
         </Routes>
       </MemoryRouter>,
     );
@@ -249,8 +240,13 @@ describe("MfaVerifyPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /^verificar$/i }));
 
-    expect(
-      await screen.findByText("aviso: Muitos códigos errados. Entre com a senha de novo."),
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(mockSignOut).toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith(
+        "/login",
+        expect.objectContaining({ replace: true }),
+      );
+    });
+    expect(takeLoginNotice()).toBe("Muitos códigos errados. Entre com a senha de novo.");
   });
 });

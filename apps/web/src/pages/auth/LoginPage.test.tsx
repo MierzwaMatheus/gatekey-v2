@@ -1,9 +1,10 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, act } from "@testing-library/react";
 import { getFunctionName, type FunctionReference } from "convex/server";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LoginPage } from "./LoginPage";
+import { setLoginNotice } from "../../lib/loginNotice";
 
 let authState = { isAuthenticated: false, isLoading: false };
 let queryResolver: (name: string, args: unknown) => unknown = () => undefined;
@@ -77,6 +78,21 @@ function ErroRota() {
 }
 
 describe("LoginPage", () => {
+  it("mostra o aviso deixado por outra tela, mesmo se ele chegar depois de abrir o login", async () => {
+    setLoginNotice("Antes de abrir.");
+    render(
+      <MemoryRouter initialEntries={["/login"]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Antes de abrir.");
+
+    act(() => setLoginNotice("Muitos códigos errados. Entre com a senha de novo."));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Muitos códigos errados");
+  });
+
   it("autentica com e-mail e senha sem OIDC e exibe links para cadastro e esqueci a senha", async () => {
     mockSignIn.mockResolvedValueOnce({ status: "complete" });
 
