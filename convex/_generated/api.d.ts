@@ -71,6 +71,7 @@ import type * as lib_loginPage from "../lib/loginPage.js";
 import type * as lib_managementScopes from "../lib/managementScopes.js";
 import type * as lib_mappers from "../lib/mappers.js";
 import type * as lib_mfaCrypto from "../lib/mfaCrypto.js";
+import type * as lib_mfaLockout from "../lib/mfaLockout.js";
 import type * as lib_mfaPolicy from "../lib/mfaPolicy.js";
 import type * as lib_notificationAudience from "../lib/notificationAudience.js";
 import type * as lib_passwordReset from "../lib/passwordReset.js";
@@ -204,6 +205,7 @@ declare const fullApi: ApiFromModules<{
   "lib/managementScopes": typeof lib_managementScopes;
   "lib/mappers": typeof lib_mappers;
   "lib/mfaCrypto": typeof lib_mfaCrypto;
+  "lib/mfaLockout": typeof lib_mfaLockout;
   "lib/mfaPolicy": typeof lib_mfaPolicy;
   "lib/notificationAudience": typeof lib_notificationAudience;
   "lib/passwordReset": typeof lib_passwordReset;

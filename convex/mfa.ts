@@ -1,10 +1,10 @@
 // MFA (T6, decisão #5): TOTP + backup codes. API pública para a tela de conta e o
 // login. A criptografia (segredo cifrado, HMAC do TOTP, hash dos backup codes) roda
 // nestas actions; as escritas atômicas ficam em `mfaStore.ts`.
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action, query, type ActionCtx } from "./_generated/server";
+import { action, query, type ActionCtx, type QueryCtx } from "./_generated/server";
 import { getAuthSession } from "./authSession";
 import { enforceRateLimit } from "./rateLimit";
 import { generateBackupCodes, hashBackupCode, looksLikeBackupCode } from "./lib/backupCodes";
@@ -143,7 +143,19 @@ async function proveMfa(
     ip,
     onSuccess,
   });
-  if (!result.ok) fail("MFA_INVALID_CODE", "Código inválido.");
+  if (!result.ok) {
+    if (result.reason === "locked") {
+      throw new ConvexError({
+        code: "MFA_LOCKED",
+        message: "Verificação bloqueada por excesso de tentativas.",
+        lockedUntil: result.lockedUntil!,
+      });
+    }
+    if (result.reason === "session_ended") {
+      fail("MFA_SESSION_ENDED", "Muitos códigos errados. Entre com a senha de novo.");
+    }
+    fail("MFA_INVALID_CODE", "Código inválido.");
+  }
   return { method: result.method, backupCodesRemaining: result.backupCodesRemaining };
 }
 
@@ -211,6 +223,8 @@ export const status = query({
       totpEnabled: v.boolean(),
       backupCodesRemaining: v.number(),
       sessionMfaStatus: vMfaStatus,
+      /** Até quando o desafio está bloqueado; ausente quando não há bloqueio. */
+      lockedUntil: v.optional(v.number()),
     }),
   ),
   handler: async (ctx) => {
@@ -221,6 +235,19 @@ export const status = query({
       totpEnabled: await hasActiveTotp(ctx.db, session.userId),
       backupCodesRemaining: await remainingBackupCodes(ctx, session.userId),
       sessionMfaStatus: session.mfaStatus,
+      lockedUntil: await activeLockUntil(ctx, session.userId),
     };
   },
 });
+
+async function activeLockUntil(
+  ctx: Pick<QueryCtx, "db">,
+  userId: Id<"users">,
+): Promise<number | undefined> {
+  const totp = await ctx.db
+    .query("mfaTotp")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .unique();
+  const until = totp?.lockedUntil;
+  return until !== undefined && until > Date.now() ? until : undefined;
+}

@@ -2,8 +2,9 @@
 // são trocados pelo equivalente em pt-BR no modelo do GateKey antes de ir para o Resend.
 import { v, type ObjectType } from "convex/values";
 import { components } from "../_generated/api";
-import { internalMutation, type MutationCtx } from "../_generated/server";
-import { authEmailInPortuguese } from "./templates";
+import type { Id } from "../_generated/dataModel";
+import { env, internalMutation, type MutationCtx } from "../_generated/server";
+import { authEmailInPortuguese, mfaLockedEmail } from "./templates";
 
 const authSendArgs = {
   options: v.any(),
@@ -87,3 +88,28 @@ export const releaseHeldAuthEmail = internalMutation({
 
 /** O link do Convex Auth no corpo do e-mail (até o primeiro espaço). */
 const URL_IN_TEXT = /https?:\/\/[^\s"'<]+/;
+
+/** Avisa o dono da conta que o MFA foi bloqueado. Sem e-mail verificado, não manda nada. */
+export async function sendMfaLockedEmail(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  lockedUntil: number,
+): Promise<void> {
+  const to = await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId });
+  if (!to) return;
+  const siteUrl = env.SITE_URL ?? "http://localhost:5173";
+  const mail = mfaLockedEmail({ lockedUntil, resetLink: `${siteUrl}/reset-password` });
+  await ctx.runMutation(components.resend.lib.sendEmail, {
+    options: {
+      apiKey: env.RESEND_API_KEY ?? "re_dev_placeholder",
+      testMode: false,
+      initialBackoffMs: 30000,
+      retryAttempts: 5,
+    },
+    from: `${env.SENDER_NAME ?? "GateKey"} <${env.SENDER_EMAIL ?? "auth@mmlo.app"}>`,
+    to: [to],
+    subject: mail.subject,
+    html: mail.html,
+    text: mail.text,
+  });
+}
