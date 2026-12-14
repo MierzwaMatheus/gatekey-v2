@@ -5,6 +5,7 @@ import { action, internalQuery, mutation, query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { grantInput } from "../lib/grantInput";
 import { fail } from "../lib/errors";
+import { clearMfaLock } from "../lib/mfaLockout";
 import { getPrimaryEmail } from "../lib/userEmails";
 import {
   assertUserInTenant,
@@ -152,6 +153,20 @@ export const sendPasswordReset = action({
     const email = await ctx.runQuery(internal.admin.users.emailOfTenantUser, args);
     if (!email) return { sent: false };
     return { sent: await sendAdminPasswordReset(ctx, email) };
+  },
+});
+
+/** Tira o bloqueio do MFA da pessoa (excesso de códigos errados). Devolve se havia bloqueio. */
+export const unlockMfa = mutation({
+  args: { tenantId: v.id("tenants"), userId: v.id("users") },
+  handler: async (ctx, { tenantId, userId }): Promise<{ unlocked: boolean }> => {
+    const { userId: adminUserId } = await requireTenantAdmin(ctx, tenantId);
+    await assertUserInTenant(ctx, tenantId, userId);
+    const unlocked = await clearMfaLock(ctx, userId, {
+      actor: userActor(adminUserId),
+      reason: "admin",
+    });
+    return { unlocked };
   },
 });
 
