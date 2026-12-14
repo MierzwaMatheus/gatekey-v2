@@ -41,6 +41,8 @@ export const authTables = {
     authMethod: vAuthMethod,
     mfaStatus: vMfaStatus,
     mfaVerifiedAt: v.optional(v.number()),
+    /** Códigos de MFA errados nesta sessão pendente (no limite, a sessão cai). */
+    mfaFailedAttempts: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index("by_sessionId", ["sessionId"])

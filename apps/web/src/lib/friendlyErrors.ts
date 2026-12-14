@@ -109,6 +109,8 @@ const BACKEND: Record<string, Msg> = {
   MFA_NOT_ENABLED: "A verificação em duas etapas não está ativa nesta conta.",
   MFA_DISABLED: "A verificação em duas etapas está desligada para a sua conta.",
   MFA_NOT_PENDING: "Esta sessão não está esperando a verificação em duas etapas.",
+  MFA_LOCKED: "Verificação em duas etapas bloqueada por excesso de tentativas.",
+  MFA_SESSION_ENDED: "Muitos códigos errados. Entre com a senha de novo.",
   RATE_LIMITED: (_a, retry) =>
     retry
       ? `Muitas tentativas. Tente de novo em ${retry}s.`

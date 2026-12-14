@@ -12,7 +12,7 @@ import {
   SheetContent,
 } from "@gatekey/ui";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { Mail, Search, Shield, UserPlus } from "lucide-react";
+import { LockOpen, Mail, Search, Shield, UserPlus } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { api, type Id } from "../../lib/convexApi";
 import { useAdminContext } from "./AdminContext";
@@ -182,6 +182,8 @@ function UserPanel({
   const reject = useMutation(api.admin.access.reject);
   const setTenantRole = useMutation(api.admin.users.setTenantRole);
   const sendReset = useAction(api.admin.users.sendPasswordReset);
+  const unlockMfa = useMutation(api.admin.users.unlockMfa);
+  const [unlocking, setUnlocking] = useState(false);
   const [resetState, setResetState] = useState<"idle" | "sending" | "sent">("idle");
   const [savingRole, setSavingRole] = useState(false);
 
@@ -238,6 +240,30 @@ function UserPanel({
         >
           <Shield className="mr-1.5 h-4 w-4" />
           {isTenantAdmin ? "Remover Admin do tenant" : "Tornar Admin do tenant"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={unlocking}
+          onClick={async () => {
+            setUnlocking(true);
+            try {
+              const { unlocked } = await unlockMfa({ tenantId, userId });
+              notify(
+                unlocked ? "MFA desbloqueado" : "Nada a desbloquear",
+                unlocked
+                  ? "A pessoa já pode digitar o código do autenticador de novo."
+                  : "A verificação em duas etapas desta pessoa não está bloqueada.",
+              );
+            } catch (err) {
+              notify("Não foi possível desbloquear", formatError(err));
+            } finally {
+              setUnlocking(false);
+            }
+          }}
+        >
+          <LockOpen className="mr-1.5 h-4 w-4" />
+          Desbloquear MFA
         </Button>
       </div>
       {view.apps.length === 0 ? (

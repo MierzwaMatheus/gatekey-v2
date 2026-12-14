@@ -12,7 +12,13 @@ import {
 import { markSessionVerified } from "./authSession";
 import { recordAudit } from "./audit";
 import { fail } from "./lib/errors";
+import {
+  lockDurationMs,
+  MFA_MAX_FAILURES_BEFORE_LOCK,
+  MFA_MAX_FAILURES_PER_SESSION,
+} from "./lib/mfaLockout";
 import { loadUserMfaPolicy } from "./lib/mfaPolicy";
+import { sendMfaLockedEmail } from "./emails/send";
 import { vAuthMethod, vMfaStatus } from "./schema/auth";
 
 const vSealed = v.object({ iv: v.string(), ciphertext: v.string() });
@@ -184,14 +190,25 @@ export const consumeProof = internalMutation({
       method: v.union(v.literal("totp"), v.literal("backup_code")),
       backupCodesRemaining: v.number(),
     }),
-    v.object({ ok: v.literal(false) }),
+    v.object({
+      ok: v.literal(false),
+      /** `invalid`: código errado; `session_ended`: a sessão caiu; `locked`: MFA bloqueado. */
+      reason: v.union(v.literal("invalid"), v.literal("session_ended"), v.literal("locked")),
+      lockedUntil: v.optional(v.number()),
+    }),
   ),
   handler: async (ctx, { userId, proof, ip, onSuccess }) => {
     const totp = await ctx.db
       .query("mfaTotp")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .unique();
-    if (!totp || totp.status !== "active") return { ok: false as const };
+    if (!totp || totp.status !== "active")
+      return { ok: false as const, reason: "invalid" as const };
+    const now = Date.now();
+    // Durante o bloqueio nada é conferido nem contado, nem o código certo.
+    if (totp.lockedUntil !== undefined && totp.lockedUntil > now) {
+      return { ok: false as const, reason: "locked" as const, lockedUntil: totp.lockedUntil };
+    }
     const actor = { type: "user" as const, userId };
     const target = { type: "user", id: userId };
 
@@ -218,7 +235,6 @@ export const consumeProof = internalMutation({
 
     if (!accepted) {
       const failedAttempts = totp.failedAttempts + 1;
-      await ctx.db.patch("mfaTotp", totp._id, { failedAttempts });
       if (failedAttempts % MFA_FAILURE_AUDIT_EVERY === 0) {
         await recordAudit(ctx, {
           actor,
@@ -227,7 +243,28 @@ export const consumeProof = internalMutation({
           details: { failedAttempts, ip },
         });
       }
-      return { ok: false as const };
+      if (failedAttempts < MFA_MAX_FAILURES_BEFORE_LOCK) {
+        await ctx.db.patch("mfaTotp", totp._id, { failedAttempts });
+        const sessionEnded =
+          onSuccess.kind === "verifySession" &&
+          (await countSessionFailure(ctx, onSuccess.sessionId));
+        return {
+          ok: false as const,
+          reason: sessionEnded ? ("session_ended" as const) : ("invalid" as const),
+        };
+      }
+      // No bloqueio a sessão fica: a tela mostra até quando, e nada é conferido até lá.
+      const lockouts = (totp.lockouts ?? 0) + 1;
+      const lockedUntil = now + lockDurationMs(lockouts);
+      await ctx.db.patch("mfaTotp", totp._id, { failedAttempts: 0, lockouts, lockedUntil });
+      await recordAudit(ctx, {
+        actor,
+        action: "mfa.locked",
+        target,
+        details: { lockedUntil, lockouts, ip },
+      });
+      await sendMfaLockedEmail(ctx, userId, lockedUntil);
+      return { ok: false as const, reason: "locked" as const, lockedUntil };
     }
 
     const method = proof.kind === "totp" ? ("totp" as const) : ("backup_code" as const);
@@ -241,7 +278,7 @@ export const consumeProof = internalMutation({
         details: { method, ip },
       });
     } else {
-      await ctx.db.patch("mfaTotp", totp._id, { failedAttempts: 0 });
+      await ctx.db.patch("mfaTotp", totp._id, { failedAttempts: 0, lockouts: 0 });
       await markSessionVerified(ctx, onSuccess.sessionId);
     }
     return {
@@ -251,6 +288,24 @@ export const consumeProof = internalMutation({
     };
   },
 });
+
+/**
+ * Conta um erro na sessão pendente. No limite, encerra a sessão (a pessoa digita a
+ * senha de novo, passando pelo limite de senha por conta). Devolve se a sessão caiu.
+ */
+async function countSessionFailure(ctx: MutationCtx, sessionId: string): Promise<boolean> {
+  const state = await ctx.db
+    .query("authSessionStates")
+    .withIndex("by_sessionId", (q) => q.eq("sessionId", sessionId))
+    .unique();
+  const failures = (state?.mfaFailedAttempts ?? 0) + 1;
+  if (failures < MFA_MAX_FAILURES_PER_SESSION) {
+    if (state) await ctx.db.patch("authSessionStates", state._id, { mfaFailedAttempts: failures });
+    return false;
+  }
+  await ctx.runMutation(components.auth.public.revokeSessions, { sessionIds: [sessionId] });
+  return true;
+}
 
 /** Troca todos os backup codes (os antigos deixam de valer). Exige TOTP ativo. */
 export const regenerateBackupCodes = internalMutation({

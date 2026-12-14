@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import { api, internal } from "../_generated/api";
 import { RATE_LIMITS } from "../lib/rateLimitConfig";
 import { computeS256Challenge } from "./pkce";
-import { extractClientIp } from "./tokenHandler";
 import { createOidcTest, createTenantAndClient, createVerifiedUser } from "../../tests/oidc/setup";
 
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
@@ -236,12 +235,9 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
       });
     });
 
-    const res = await harness.root.fetch("/t/mmlo/token", {
+    const res = await harness.root.withRequestMetadata({ ip }).fetch("/t/mmlo/token", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "X-Forwarded-For": ip,
-      },
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "refresh_token",
         client_id: clientId,
@@ -255,19 +251,13 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
     expect(logs.some((l) => l.action === "rate_limit.blocked")).toBe(true);
   });
 
-  test("extractClientIp usa o último IP do X-Forwarded-For e impede bypass de rate limit com IP forjado à esquerda", async () => {
-    const req = new Request("https://auth.mmlo.app/t/mmlo/token", {
-      headers: { "X-Forwarded-For": "1.2.3.4, 198.51.100.42" },
-    });
-    expect(extractClientIp(req)).toBe("198.51.100.42");
-
+  test("o IP do rate limit vem do Convex: cabeçalho X-Forwarded-For forjado não muda a chave", async () => {
     const harness = createOidcTest();
     const { clientId } = await createTenantAndClient(harness, {
       slug: "mmlo",
       name: "RL App",
       redirectUris: ["https://app.mmlo.app/callback"],
     });
-
     const realIp = "198.51.100.99";
     await harness.root.run(async (ctx) => {
       await ctx.db.insert("rateLimits", {
@@ -279,12 +269,12 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
       });
     });
 
-    // Atacante tenta burlar colocando IP falso no início do X-Forwarded-For
-    const res = await harness.root.fetch("/t/mmlo/token", {
+    const res = await harness.root.withRequestMetadata({ ip: realIp }).fetch("/t/mmlo/token", {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
-        "X-Forwarded-For": `203.0.113.1, ${realIp}`,
+        "X-Forwarded-For": "203.0.113.1",
+        "X-Real-IP": "203.0.113.2",
       },
       body: new URLSearchParams({
         grant_type: "refresh_token",
@@ -292,6 +282,36 @@ describe("OIDC /userinfo, /revoke, /logout and /token rate limit", () => {
         refresh_token: "dummy",
       }).toString(),
     });
+    expect(res.status).toBe(429);
+  });
+
+  test("IPv6: endereços diferentes da mesma rede /64 dividem o mesmo limite", async () => {
+    const harness = createOidcTest();
+    const { clientId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      name: "RL6 App",
+      redirectUris: ["https://app.mmlo.app/callback"],
+    });
+    await harness.root.run(async (ctx) => {
+      await ctx.db.insert("rateLimits", {
+        name: "token.ip",
+        key: "2001:db8:1:2::/64",
+        windowStart: Date.now(),
+        count: RATE_LIMITS["token.ip"].limit,
+        blockLogged: false,
+      });
+    });
+    const res = await harness.root
+      .withRequestMetadata({ ip: "2001:db8:1:2:dead:beef:0:7" })
+      .fetch("/t/mmlo/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "refresh_token",
+          client_id: clientId,
+          refresh_token: "dummy",
+        }).toString(),
+      });
     expect(res.status).toBe(429);
   });
 

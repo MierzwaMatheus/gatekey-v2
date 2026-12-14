@@ -15,6 +15,7 @@ import {
   savePendingAuthRequest,
   submitSsoSessionForm,
 } from "../../lib/oidcFlow";
+import { onLoginNotice, takeLoginNotice } from "../../lib/loginNotice";
 import { getRedirectTarget } from "../../lib/redirect";
 import { authenticatePasskeyWithBrowser } from "../../lib/webauthn";
 
@@ -54,6 +55,15 @@ export function LoginPage() {
   const [passkeyPending, setPasskeyPending] = useState(false);
   const [oidcError, setOidcError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Aviso de outra tela (ex.: o MFA derrubou a sessão depois de muitos códigos errados).
+  useEffect(() => {
+    const show = () => {
+      const notice = takeLoginNotice();
+      if (notice) setError(notice);
+    };
+    show();
+    return onLoginNotice(show);
+  }, []);
   const completingOidcRef = useRef(false);
   const [completingOidc, setCompletingOidc] = useState(false);
 

@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { friendlyError } from "./friendlyErrors";
 
 export type ParsedConvexError = {
@@ -16,9 +17,33 @@ export function parseConvexError(err: unknown): ParsedConvexError {
   };
 }
 
-export function formatMfaError(err: unknown): { message: string; retryAfter?: number } {
+export type MfaErrorView = {
+  message: string;
+  retryAfter?: number;
+  /** MFA bloqueado: até quando (ms). */
+  lockedUntil?: number;
+  /** A sessão caiu: a pessoa precisa entrar com a senha de novo. */
+  sessionEnded?: boolean;
+};
+
+function hourMinute(ts: number): string {
+  return new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+export function formatMfaError(err: unknown): MfaErrorView {
   const parsed = parseConvexError(err);
   switch (parsed.code) {
+    case "MFA_LOCKED": {
+      const data = err instanceof ConvexError ? (err.data as { lockedUntil?: number }) : {};
+      const lockedUntil = data.lockedUntil;
+      const until = lockedUntil !== undefined ? ` até ${hourMinute(lockedUntil)}` : "";
+      return {
+        message: `Verificação bloqueada${until} por excesso de tentativas. Enviamos um e-mail explicando como recuperar o acesso.`,
+        ...(lockedUntil !== undefined ? { lockedUntil } : {}),
+      };
+    }
+    case "MFA_SESSION_ENDED":
+      return { message: "Muitos códigos errados. Entre com a senha de novo.", sessionEnded: true };
     case "RATE_LIMITED": {
       const retryAfter = parsed.retryAfter ?? 60;
       return {

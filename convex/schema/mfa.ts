@@ -19,6 +19,10 @@ export const mfaTables = {
     lastUsedStep: v.optional(v.number()),
     /** Falhas seguidas de código (zera no acerto); alimenta o audit de falhas repetidas. */
     failedAttempts: v.number(),
+    /** Bloqueios seguidos sem acerto (dobra o prazo); zera no acerto ou no desbloqueio. */
+    lockouts: v.optional(v.number()),
+    /** Até quando o desafio está bloqueado por excesso de erros. */
+    lockedUntil: v.optional(v.number()),
   }).index("by_user", ["userId"]),
 
   /** Backup codes de uso único, só o hash. Regenerar apaga os antigos. */

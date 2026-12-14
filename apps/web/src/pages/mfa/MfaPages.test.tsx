@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MfaEnrollPage } from "./MfaEnrollPage";
 import { MfaVerifyPage } from "./MfaVerifyPage";
+import { takeLoginNotice } from "../../lib/loginNotice";
 
 const mockNavigate = vi.fn();
 const mockSignOut = vi.fn();
@@ -207,5 +208,45 @@ describe("MfaVerifyPage", () => {
       expect(mockActionFn).toHaveBeenCalledWith({ code: "654321" });
       expect(mockNavigate).toHaveBeenCalledWith("/conta", { replace: true });
     });
+  });
+
+  it("quando a sessão cai por excesso de erros, guarda o aviso e volta ao login", async () => {
+    queryResolver = (name) =>
+      name === "auth:getCurrentSession"
+        ? {
+            sessionId: "sess_1",
+            userId: "user_1",
+            email: "admin@mmlo.app",
+            authMethod: "emailPassword",
+            mfaStatus: "pending",
+            mfaPending: true,
+          }
+        : undefined;
+    // Descarta respostas pendentes deixadas por testes anteriores.
+    mockActionFn.mockReset();
+    mockActionFn.mockRejectedValueOnce(
+      new ConvexError({ code: "MFA_SESSION_ENDED", message: "ended" }),
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/mfa/verificar"]}>
+        <Routes>
+          <Route path="/mfa/verificar" element={<MfaVerifyPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText(/código de 6 dígitos/i), {
+      target: { value: "111111" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^verificar$/i }));
+
+    await waitFor(() => {
+      expect(mockSignOut).toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith(
+        "/login",
+        expect.objectContaining({ replace: true }),
+      );
+    });
+    expect(takeLoginNotice()).toBe("Muitos códigos errados. Entre com a senha de novo.");
   });
 });

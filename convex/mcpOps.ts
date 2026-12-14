@@ -12,6 +12,7 @@ import {
   type SuperAdminRow,
 } from "./superAdmins";
 import { themePreference } from "./schema/userPrefs";
+import { clearMfaLock } from "./lib/mfaLockout";
 import { getEffectivePrefs, updatePrefs } from "./userPrefs";
 import { getAccessSchema } from "./accessSchema";
 import { listAllByClient } from "./announcements";
@@ -725,6 +726,19 @@ export const usersEmailForReset = internalQuery({
     await assertUserIsTenantAdmin(ctx, actorUserId, tenantId);
     await assertUserInTenant(ctx, tenantId, userId);
     return await getPrimaryEmail(ctx, userId);
+  },
+});
+
+export const usersUnlockMfa = internalMutation({
+  args: { actorUserId: v.id("users"), tenantId: v.id("tenants"), userId: v.id("users") },
+  handler: async (ctx, { actorUserId, tenantId, userId }): Promise<{ unlocked: boolean }> => {
+    await assertUserIsTenantAdmin(ctx, actorUserId, tenantId);
+    await assertUserInTenant(ctx, tenantId, userId);
+    const unlocked = await clearMfaLock(ctx, userId, {
+      actor: userActor(actorUserId),
+      reason: "admin",
+    });
+    return { unlocked };
   },
 });
 

@@ -127,11 +127,15 @@ describe("desafio de MFA no login", () => {
     vi.setSystemTime(T0 + STEP);
     const { as } = await signIn(test.client, "eva@mmlo.app");
     const wrong = await currentCode(secret, 5);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       await expect(as.action(api.mfa.verifyChallenge, { code: wrong })).rejects.toMatchObject(
         code("MFA_INVALID_CODE"),
       );
     }
+    // O 5º erro na mesma sessão derruba a sessão (ver mfaLockout.test.ts).
+    await expect(as.action(api.mfa.verifyChallenge, { code: wrong })).rejects.toMatchObject(
+      code("MFA_SESSION_ENDED"),
+    );
     let failed = await audit(test, "mfa.challenge_failed_repeatedly");
     expect(failed).toHaveLength(1);
     expect(failed[0]).toMatchObject({
@@ -142,7 +146,8 @@ describe("desafio de MFA no login", () => {
     expect(JSON.stringify(failed)).not.toContain(wrong);
 
     // O acerto zera a sequência.
-    await as.action(api.mfa.verifyChallenge, { code: await currentCode(secret) });
+    const next = await signIn(test.client, "eva@mmlo.app");
+    await next.as.action(api.mfa.verifyChallenge, { code: await currentCode(secret) });
     const again = await signIn(test.client, "eva@mmlo.app");
     for (let i = 0; i < 4; i++) {
       await expect(again.as.action(api.mfa.verifyChallenge, { code: wrong })).rejects.toMatchObject(
@@ -164,14 +169,20 @@ describe("rate limit do desafio (mfa_challenge)", () => {
     const test = createAuthTest();
     const { secret } = await enrolled(test, "fabio@mmlo.app");
     vi.setSystemTime(T0 + STEP);
-    const { as } = await signIn(test.client, "fabio@mmlo.app");
     const wrong = await currentCode(secret, 5);
-    for (let i = 0; i < 10; i++) {
-      await expect(as.action(api.mfa.verifyChallenge, { code: wrong })).rejects.toMatchObject(
-        code("MFA_INVALID_CODE"),
-      );
+    // 10 tentativas em sessões diferentes (abaixo do corte por sessão e do bloqueio de MFA).
+    for (const n of [4, 4, 1]) {
+      const { as } = await signIn(test.client, "fabio@mmlo.app");
+      for (let i = 0; i < n; i++) {
+        await expect(as.action(api.mfa.verifyChallenge, { code: wrong })).rejects.toMatchObject(
+          code("MFA_INVALID_CODE"),
+        );
+      }
+      if (n === 1) await as.action(api.mfa.verifyChallenge, { code: await currentCode(secret) });
     }
-    // Nem o código certo passa enquanto bloqueado.
+    // A 11ª tentativa é recusada pelo limite, mesmo com o código certo.
+    vi.setSystemTime(T0 + 2 * STEP);
+    const { as } = await signIn(test.client, "fabio@mmlo.app");
     const blocked = (await as
       .action(api.mfa.verifyChallenge, { code: await currentCode(secret) })
       .then(
@@ -189,20 +200,21 @@ describe("rate limit do desafio (mfa_challenge)", () => {
   test("bloqueia o IP somando tentativas de usuários diferentes", async () => {
     const test = createAuthTest();
     const sessions = [];
-    for (const name of ["g1", "g2", "g3", "g4"]) {
-      const { secret } = await enrolled(test, `${name}@mmlo.app`);
-      sessions.push({ secret, ...(await signIn(test.client, `${name}@mmlo.app`)) });
+    for (let n = 1; n <= 8; n++) {
+      const { secret } = await enrolled(test, `g${n}@mmlo.app`);
+      sessions.push({ secret, ...(await signIn(test.client, `g${n}@mmlo.app`)) });
     }
     vi.setSystemTime(T0 + STEP);
-    for (const s of sessions.slice(0, 3)) {
+    // 7 usuários × 4 erros + 2 do último = 30 tentativas no mesmo IP.
+    for (const [i, s] of sessions.entries()) {
       const wrong = await currentCode(s.secret, 5);
-      for (let i = 0; i < 10; i++) {
+      for (let k = 0; k < (i < 7 ? 4 : 2); k++) {
         await expect(s.as.action(api.mfa.verifyChallenge, { code: wrong })).rejects.toMatchObject(
           code("MFA_INVALID_CODE"),
         );
       }
     }
-    const last = sessions[3]!;
+    const last = sessions[7]!;
     await expect(
       last.as.action(api.mfa.verifyChallenge, { code: await currentCode(last.secret) }),
     ).rejects.toMatchObject({ data: expect.objectContaining({ name: "mfa_challenge.ip" }) });

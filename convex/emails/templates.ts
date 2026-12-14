@@ -106,6 +106,32 @@ export function formatDateBr(ts: number): string {
   return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
 }
 
+/** dd/mm/aaaa às hh:mm no horário de Brasília. */
+export function formatDateTimeBr(ts: number): string {
+  const d = new Date(ts - 3 * 3600 * 1000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${formatDateBr(ts)} às ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+
+/** Aviso ao dono da conta: o MFA foi bloqueado por excesso de códigos errados. */
+export function mfaLockedEmail(args: { lockedUntil: number; resetLink: string }): EmailWithSubject {
+  const until = formatDateTimeBr(args.lockedUntil);
+  return {
+    subject: "Verificação em duas etapas bloqueada na sua conta",
+    ...renderEmail({
+      preheader: `Muitos códigos errados. A verificação volta em ${until}.`,
+      title: "Bloqueamos a verificação em duas etapas",
+      paragraphs: [
+        "Alguém errou várias vezes seguidas o código do seu aplicativo autenticador ao entrar na sua conta. Para proteger você, a verificação em duas etapas ficou bloqueada por um tempo.",
+        "Para chegar a essa etapa, a pessoa precisou acertar a sua senha. Se não foi você, troque a senha agora: isso desbloqueia a conta e encerra todas as sessões abertas.",
+      ],
+      details: [{ label: "Bloqueada até", value: `${until} (horário de Brasília)` }],
+      button: { label: "Não fui eu, trocar minha senha", url: args.resetLink },
+      note: "Se foi você, espere o prazo acabar ou peça ao administrador para desbloquear.",
+    }),
+  };
+}
+
 export function inviteEmail(args: {
   tenantName: string;
   inviterName: string | null;

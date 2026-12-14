@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type ActionCtx } from "./_generated/server";
 import { recordAudit } from "./audit";
+import { ipRateKey } from "./lib/ipKey";
 import { RATE_LIMITS, RATE_LIMIT_PURGE_AFTER_MS, type RateLimitName } from "./lib/rateLimitConfig";
 
 export type RateLimitErrorData = {
@@ -78,7 +79,13 @@ export async function enforceRateLimit(
   key: string,
   scope: Scope = {},
 ): Promise<void> {
-  const result = await ctx.runMutation(internal.rateLimit.consume, { name, key, ...scope });
+  // Limites por IP: IPv6 conta pela rede /64.
+  const rateKey = name.endsWith(".ip") ? ipRateKey(key) : key;
+  const result = await ctx.runMutation(internal.rateLimit.consume, {
+    name,
+    key: rateKey,
+    ...scope,
+  });
   if (!result.ok) {
     throw new RateLimitError({
       code: "RATE_LIMITED",

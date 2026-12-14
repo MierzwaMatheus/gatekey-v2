@@ -799,6 +799,18 @@ export const mcp: McpServer = new McpServer(components.mcp, {
       },
     }),
 
+    users_unlock_mfa: tool({
+      description:
+        "Tira o bloqueio da verificação em duas etapas (MFA) da pessoa, posto depois de muitos códigos errados. Não apaga o app autenticador dela. Devolve unlocked: false se não havia bloqueio.",
+      args: { tenantId: v.id("tenants"), userId: v.id("users") },
+      scope: "admin:write",
+      handler: async (ctx, args, user) =>
+        await ctx.runMutation(internal.mcpOps.usersUnlockMfa, {
+          actorUserId: user.userId as Id<"users">,
+          ...args,
+        }),
+    }),
+
     users_set_tenant_role: tool({
       description: "Promove ou rebaixa um usuário como Admin do tenant (admin ou member).",
       args: {
