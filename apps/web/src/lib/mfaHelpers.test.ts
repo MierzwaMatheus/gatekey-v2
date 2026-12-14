@@ -38,4 +38,23 @@ describe("mfaHelpers", () => {
       message: "O cadastro venceu. Gere um novo QR code para continuar.",
     });
   });
+
+  it("formats MFA_LOCKED with the unlock time and the way out", () => {
+    const lockedUntil = new Date(2027, 0, 1, 14, 32).getTime();
+    const out = formatMfaError(
+      new ConvexError({ code: "MFA_LOCKED", message: "locked", lockedUntil }),
+    );
+    expect(out.message).toContain("bloqueada até 14:32");
+    expect(out.message).toContain("e-mail");
+    expect(out.lockedUntil).toBe(lockedUntil);
+  });
+
+  it("formats MFA_SESSION_ENDED asking for the password again", () => {
+    expect(
+      formatMfaError(new ConvexError({ code: "MFA_SESSION_ENDED", message: "ended" })),
+    ).toEqual({
+      message: "Muitos códigos errados. Entre com a senha de novo.",
+      sessionEnded: true,
+    });
+  });
 });
