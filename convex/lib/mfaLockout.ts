@@ -18,7 +18,8 @@ export function lockDurationMs(lockouts: number): number {
 }
 
 /**
- * Tira o bloqueio e zera a escada (erros e bloqueios anteriores). Grava `mfa.unlocked`
+ * Tira o bloqueio, zera a escada (erros e bloqueios anteriores) e o limite de
+ * tentativas por usuário do desafio. Grava `mfa.unlocked`
  * só quando havia bloqueio ativo. Sem TOTP ativo, não faz nada.
  */
 export async function clearMfaLock(
@@ -37,6 +38,12 @@ export async function clearMfaLock(
     lockouts: 0,
     lockedUntil: undefined,
   });
+  // Quem acabou de provar ser o dono não espera a janela do limite por usuário.
+  const rate = await ctx.db
+    .query("rateLimits")
+    .withIndex("by_name_key", (q) => q.eq("name", "mfa_challenge.user").eq("key", userId))
+    .unique();
+  if (rate) await ctx.db.delete("rateLimits", rate._id);
   if (wasLocked) {
     await recordAudit(ctx, {
       actor: by.actor,
