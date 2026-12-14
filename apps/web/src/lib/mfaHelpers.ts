@@ -38,7 +38,7 @@ export function formatMfaError(err: unknown): MfaErrorView {
       const lockedUntil = data.lockedUntil;
       const until = lockedUntil !== undefined ? ` até ${hourMinute(lockedUntil)}` : "";
       return {
-        message: `Verificação bloqueada${until} por excesso de tentativas. Enviamos um e-mail com como recuperar o acesso.`,
+        message: `Verificação bloqueada${until} por excesso de tentativas. Enviamos um e-mail explicando como recuperar o acesso.`,
         ...(lockedUntil !== undefined ? { lockedUntil } : {}),
       };
     }

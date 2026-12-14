@@ -94,7 +94,7 @@ export function MfaVerifyPage() {
     retryAfter > 0
       ? `Muitas tentativas. Tente novamente em ${retryAfter}s.`
       : locked && !error
-        ? `Verificação bloqueada até ${new Date(lockUntil).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} por excesso de tentativas. Enviamos um e-mail com como recuperar o acesso.`
+        ? `Verificação bloqueada até ${new Date(lockUntil).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} por excesso de tentativas. Enviamos um e-mail explicando como recuperar o acesso.`
         : error;
 
   return (
