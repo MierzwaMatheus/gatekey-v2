@@ -21,6 +21,10 @@ export function MfaVerifyPage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retryAfter, setRetryAfter] = useState<number>(0);
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  const status = useQuery(api.mfa.status, isAuthenticated ? {} : "skip");
+  const lockUntil = lockedUntil ?? status?.lockedUntil ?? null;
+  const locked = lockUntil !== null && lockUntil > Date.now();
 
   const originRoute = getRedirectTarget(location);
 
@@ -61,7 +65,16 @@ export function MfaVerifyPage() {
       navigate(originRoute, { replace: true });
     } catch (err) {
       const formatted = formatMfaError(err);
+      if (formatted.sessionEnded) {
+        await signOut();
+        navigate("/login", {
+          replace: true,
+          state: { from: originRoute, notice: formatted.message },
+        });
+        return;
+      }
       setError(formatted.message);
+      if (formatted.lockedUntil !== undefined) setLockedUntil(formatted.lockedUntil);
       if (formatted.retryAfter !== undefined) {
         setRetryAfter(formatted.retryAfter);
       }
@@ -71,7 +84,11 @@ export function MfaVerifyPage() {
   }
 
   const displayError =
-    retryAfter > 0 ? `Muitas tentativas. Tente novamente em ${retryAfter}s.` : error;
+    retryAfter > 0
+      ? `Muitas tentativas. Tente novamente em ${retryAfter}s.`
+      : locked && !error
+        ? `Verificação bloqueada até ${new Date(lockUntil).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} por excesso de tentativas. Enviamos um e-mail com como recuperar o acesso.`
+        : error;
 
   return (
     <AuthShell
@@ -96,7 +113,7 @@ export function MfaVerifyPage() {
             required
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            disabled={pending || retryAfter > 0}
+            disabled={pending || retryAfter > 0 || locked}
           />
         </div>
 
@@ -109,7 +126,7 @@ export function MfaVerifyPage() {
           </p>
         ) : null}
 
-        <Button type="submit" disabled={pending || retryAfter > 0} className="w-full">
+        <Button type="submit" disabled={pending || retryAfter > 0 || locked} className="w-full">
           {pending ? "Verificando..." : "Verificar"}
         </Button>
 
