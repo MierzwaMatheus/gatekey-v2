@@ -33,23 +33,6 @@ function tokenError(
   return tokenJson({ error, error_description: description }, status, extra);
 }
 
-export function extractClientIp(request: Request): string {
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) {
-    const parts = xff
-      .split(",")
-      .map((part) => part.trim())
-      .filter(Boolean);
-    const last = parts[parts.length - 1];
-    if (last) return last;
-  }
-  return (
-    request.headers.get("cf-connecting-ip")?.trim() ||
-    request.headers.get("x-real-ip")?.trim() ||
-    "unknown"
-  );
-}
-
 export function extractClientCredentials(
   request: Request,
   form: URLSearchParams,
@@ -126,7 +109,8 @@ export async function handleToken(
   }
 
   // Rate limit da T8 por IP e por clientId
-  const clientIp = extractClientIp(request);
+  // IP que o Convex viu na conexão; cabeçalhos como X-Forwarded-For o cliente forja.
+  const clientIp = (await ctx.meta.getRequestMetadata()).ip ?? "unknown";
   try {
     await enforceRateLimit(ctx, "token.ip", clientIp, {
       tenantId: tenant._id,
