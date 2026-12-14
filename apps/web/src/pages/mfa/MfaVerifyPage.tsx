@@ -22,6 +22,7 @@ export function MfaVerifyPage() {
   const [error, setError] = useState<string | null>(null);
   const [retryAfter, setRetryAfter] = useState<number>(0);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  const [endedNotice, setEndedNotice] = useState<string | null>(null);
   const status = useQuery(api.mfa.status, isAuthenticated ? {} : "skip");
   const lockUntil = lockedUntil ?? status?.lockedUntil ?? null;
   const [now, setNow] = useState(() => Date.now());
@@ -53,7 +54,16 @@ export function MfaVerifyPage() {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
+    return (
+      <Navigate
+        to="/login"
+        state={{
+          from: endedNotice ? originRoute : location.pathname + location.search,
+          ...(endedNotice ? { notice: endedNotice } : {}),
+        }}
+        replace
+      />
+    );
   }
 
   if (session?.mfaStatus === "enroll_required") {
@@ -74,11 +84,9 @@ export function MfaVerifyPage() {
     } catch (err) {
       const formatted = formatMfaError(err);
       if (formatted.sessionEnded) {
+        // O aviso vai junto no redirecionamento para o login (ramo !isAuthenticated).
+        setEndedNotice(formatted.message);
         await signOut();
-        navigate("/login", {
-          replace: true,
-          state: { from: originRoute, notice: formatted.message },
-        });
         return;
       }
       setError(formatted.message);
