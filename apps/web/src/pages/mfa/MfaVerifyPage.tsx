@@ -4,6 +4,7 @@ import { useAction, useConvexAuth, useQuery } from "convex/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { api } from "../../lib/convexApi";
+import { setLoginNotice } from "../../lib/loginNotice";
 import { formatMfaError } from "../../lib/mfaHelpers";
 import { getRedirectTarget } from "../../lib/redirect";
 
@@ -22,7 +23,6 @@ export function MfaVerifyPage() {
   const [error, setError] = useState<string | null>(null);
   const [retryAfter, setRetryAfter] = useState<number>(0);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
-  const [endedNotice, setEndedNotice] = useState<string | null>(null);
   const status = useQuery(api.mfa.status, isAuthenticated ? {} : "skip");
   const lockUntil = lockedUntil ?? status?.lockedUntil ?? null;
   const [now, setNow] = useState(() => Date.now());
@@ -54,16 +54,7 @@ export function MfaVerifyPage() {
   }
 
   if (!isAuthenticated) {
-    return (
-      <Navigate
-        to="/login"
-        state={{
-          from: endedNotice ? originRoute : location.pathname + location.search,
-          ...(endedNotice ? { notice: endedNotice } : {}),
-        }}
-        replace
-      />
-    );
+    return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
   }
 
   if (session?.mfaStatus === "enroll_required") {
@@ -84,9 +75,9 @@ export function MfaVerifyPage() {
     } catch (err) {
       const formatted = formatMfaError(err);
       if (formatted.sessionEnded) {
-        // O aviso vai junto no redirecionamento para o login (ramo !isAuthenticated).
-        setEndedNotice(formatted.message);
+        setLoginNotice(formatted.message);
         await signOut();
+        navigate("/login", { replace: true, state: { from: originRoute } });
         return;
       }
       setError(formatted.message);
