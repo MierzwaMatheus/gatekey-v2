@@ -15,6 +15,7 @@ import {
   loadUserMfaPolicy,
   type SessionMfaStatus,
 } from "./lib/mfaPolicy";
+import { clearMfaLock } from "./lib/mfaLockout";
 
 export type GateKeyAuthMethod = "emailPassword" | "emailPasskey";
 export type MfaStatus = SessionMfaStatus;
@@ -149,6 +150,17 @@ export function withSessionTracking(core: AuthCore<"users">): AuthCore<"users"> 
                     const tokens = await original.completeSignIn(signInArgs);
                     await recordSession(tokens.accessToken, tokens.userId);
                     return tokens;
+                  },
+                  // Recuperação de senha encerra todas as sessões: é a prova de dono da
+                  // conta, então também tira o bloqueio do MFA.
+                  revokeAllSessions: async (userIdStr) => {
+                    const revoked = await original.revokeAllSessions(userIdStr);
+                    const userId = userIdStr as Id<"users">;
+                    await clearMfaLock(ctx, userId, {
+                      actor: { type: "user", userId },
+                      reason: "password_reset",
+                    });
+                    return revoked;
                   },
                 },
               };
