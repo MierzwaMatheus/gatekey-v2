@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { createAuthTest, extractEmailCode, sentEmails } from "../tests/auth/setup";
+import { createAuthTest, extractEmailCode, sentEmails, sessionIdentity } from "../tests/auth/setup";
 import {
   MFA_LOCK_BASE_MS,
   MFA_LOCK_MAX_MS,
@@ -232,6 +232,16 @@ describe("desbloqueio", () => {
     expect(row).toMatchObject({ failedAttempts: 0, lockouts: 0 });
     expect(row!.lockedUntil).toBeUndefined();
     expect(await audit(test, "mfa.unlocked")).toHaveLength(1);
+
+    // Desbloqueado, entra na hora: o limite de tentativas por usuário também zera.
+    const login = await test.client.mutation(api.auth.signInWithEmailPassword, {
+      email: "fabio@mmlo.app",
+      password: `${PASSWORD}-novo`,
+    });
+    if (login.status !== "complete") throw new Error("signIn failed");
+    const as = test.client.withIdentity(sessionIdentity(login.tokens));
+    await as.action(api.mfa.verifyChallenge, { code: await currentCode(secret) });
+    expect(await as.query(api.auth.isFullyAuthenticated)).toBe(true);
   });
 
   test("admin do tenant desbloqueia pelo painel, com registro na auditoria", async () => {
