@@ -137,6 +137,25 @@ describe("bloqueio da conta", () => {
     expect(await s.as.query(api.auth.isFullyAuthenticated)).toBe(true);
   });
 
+  test("quando o 10º erro é também o 5º da sessão, bloqueia sem derrubar a sessão", async () => {
+    const test = createAuthTest();
+    const { secret } = await enrolled(test, "iris@mmlo.app");
+    const wrong = await currentCode(secret, 5);
+    const first = await signIn(test.client, "iris@mmlo.app");
+    for (let i = 0; i < 5; i++) {
+      await first.as.action(api.mfa.verifyChallenge, { code: wrong }).catch((e: unknown) => e);
+    }
+    const second = await signIn(test.client, "iris@mmlo.app");
+    for (let i = 0; i < 4; i++) {
+      await second.as.action(api.mfa.verifyChallenge, { code: wrong }).catch((e: unknown) => e);
+    }
+    await expect(second.as.action(api.mfa.verifyChallenge, { code: wrong })).rejects.toMatchObject(
+      code("MFA_LOCKED"),
+    );
+    // A tela continua na sessão para mostrar até quando está bloqueado.
+    expect(await second.as.query(api.auth.getCurrentSession)).not.toBeNull();
+  });
+
   test("tentativa durante o bloqueio não conta como erro", async () => {
     const test = createAuthTest();
     const { secret } = await enrolled(test, "caio@mmlo.app");
