@@ -223,6 +223,8 @@ describe("MfaVerifyPage", () => {
             mfaPending: true,
           }
         : undefined;
+    // Descarta respostas pendentes deixadas por testes anteriores.
+    mockActionFn.mockReset();
     mockActionFn.mockRejectedValueOnce(
       new ConvexError({ code: "MFA_SESSION_ENDED", message: "ended" }),
     );
