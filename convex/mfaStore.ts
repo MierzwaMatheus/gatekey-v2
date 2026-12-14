@@ -243,15 +243,17 @@ export const consumeProof = internalMutation({
           details: { failedAttempts, ip },
         });
       }
-      const sessionEnded =
-        onSuccess.kind === "verifySession" && (await countSessionFailure(ctx, onSuccess.sessionId));
       if (failedAttempts < MFA_MAX_FAILURES_BEFORE_LOCK) {
         await ctx.db.patch("mfaTotp", totp._id, { failedAttempts });
+        const sessionEnded =
+          onSuccess.kind === "verifySession" &&
+          (await countSessionFailure(ctx, onSuccess.sessionId));
         return {
           ok: false as const,
           reason: sessionEnded ? ("session_ended" as const) : ("invalid" as const),
         };
       }
+      // No bloqueio a sessão fica: a tela mostra até quando, e nada é conferido até lá.
       const lockouts = (totp.lockouts ?? 0) + 1;
       const lockedUntil = now + lockDurationMs(lockouts);
       await ctx.db.patch("mfaTotp", totp._id, { failedAttempts: 0, lockouts, lockedUntil });
