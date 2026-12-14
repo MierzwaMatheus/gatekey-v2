@@ -15,8 +15,13 @@
   `withSessionTracking`), e o admin do tenant desbloqueia pelo painel (botão "Desbloquear MFA"
   na ficha do usuário, `admin.users.unlockMfa`) e pelo MCP (`users_unlock_mfa`). Audit
   `mfa.unlocked` com `by: password_reset | admin`.
+- **O desbloqueio também zera o limite de tentativas por usuário do desafio**
+  (`mfa_challenge.user`), para quem trocou a senha ou foi liberado pelo admin entrar na hora.
+- **O 10º erro bloqueia sem derrubar a sessão**, para a tela mostrar o prazo; o corte de 5 por
+  sessão vale só antes do bloqueio.
 - **Tela do MFA**: mostra "Verificação bloqueada até HH:MM…" e trava o formulário até o prazo
-  (`mfa.status` devolve `lockedUntil`); quando a sessão cai, volta ao login com o aviso.
+  (`mfa.status` devolve `lockedUntil`); quando a sessão cai, volta ao login com o aviso (guardado em `sessionStorage` por
+  `lib/loginNotice.ts`, porque a sessão pode cair antes de o erro chegar à tela).
 - **Limites por IP agrupam IPv6 pela rede /64** (`convex/lib/ipKey.ts`, aplicado em
   `enforceRateLimit` para todo limite `*.ip`). IPv4 mapeado em IPv6 volta a IPv4.
 - **Token OIDC usa o IP do Convex** (`ctx.meta.getRequestMetadata`) em vez de
@@ -32,6 +37,13 @@
 - Troca de senha logado (`changePassword`) não desbloqueia: exige sessão completa, que quem
   está bloqueado não tem. O caminho do dono é a recuperação de senha.
 - O botão "Desbloquear MFA" aparece sempre; o retorno diz se havia bloqueio.
+
+## Teste no navegador (dev `precise-ibis-124`, conta de teste)
+
+- 5 erros no mesmo login: a sessão cai e o login abre com o aviso.
+- 10 erros seguidos: a tela mostra "Verificação bloqueada até HH:MM…" e o e-mail de aviso
+  chega com o prazo certo e o link de troca de senha.
+- Recuperar a senha: o bloqueio some e o código certo passa.
 
 ## Fora
 
