@@ -66,6 +66,7 @@ import type * as lib_grantInput from "../lib/grantInput.js";
 import type * as lib_grantVersion from "../lib/grantVersion.js";
 import type * as lib_inviteMailer from "../lib/inviteMailer.js";
 import type * as lib_inviteTokens from "../lib/inviteTokens.js";
+import type * as lib_ipKey from "../lib/ipKey.js";
 import type * as lib_keys from "../lib/keys.js";
 import type * as lib_loginPage from "../lib/loginPage.js";
 import type * as lib_managementScopes from "../lib/managementScopes.js";
@@ -200,6 +201,7 @@ declare const fullApi: ApiFromModules<{
   "lib/grantVersion": typeof lib_grantVersion;
   "lib/inviteMailer": typeof lib_inviteMailer;
   "lib/inviteTokens": typeof lib_inviteTokens;
+  "lib/ipKey": typeof lib_ipKey;
   "lib/keys": typeof lib_keys;
   "lib/loginPage": typeof lib_loginPage;
   "lib/managementScopes": typeof lib_managementScopes;
