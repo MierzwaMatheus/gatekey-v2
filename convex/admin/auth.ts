@@ -20,6 +20,23 @@ export async function requireVerifiedUser(ctx: QueryCtx): Promise<Id<"users">> {
   return session.userId;
 }
 
+/**
+ * Para administrar (painel e funções de admin): sessão verificada que NÃO veio do Google (#28).
+ * Lança `STRONG_LOGIN_REQUIRED` para quem entrou pelo Google: precisa de senha ou passkey.
+ */
+export async function requireStrongUser(ctx: QueryCtx): Promise<Id<"users">> {
+  const userId = await requireVerifiedUser(ctx);
+  if (await isGoogleSession(ctx)) {
+    fail("STRONG_LOGIN_REQUIRED", "O painel exige login com senha ou passkey.");
+  }
+  return userId;
+}
+
+/** A sessão atual foi aberta pelo Google? */
+export async function isGoogleSession(ctx: QueryCtx): Promise<boolean> {
+  return (await getAuthSession(ctx))?.authMethod === "google";
+}
+
 export async function isSuperAdminUser(ctx: QueryCtx, userId: Id<"users">): Promise<boolean> {
   const row = await ctx.db
     .query("superAdmins")
@@ -39,7 +56,7 @@ export async function assertUserIsSuperAdmin(
 }
 
 export async function requireSuperAdmin(ctx: QueryCtx): Promise<Id<"users">> {
-  const userId = await requireVerifiedUser(ctx);
+  const userId = await requireStrongUser(ctx);
   return await assertUserIsSuperAdmin(ctx, userId);
 }
 
@@ -65,7 +82,7 @@ export async function requireTenantAdmin(
   ctx: QueryCtx,
   tenantId: Id<"tenants">,
 ): Promise<{ userId: Id<"users">; isSuperAdmin: boolean }> {
-  const userId = await requireVerifiedUser(ctx);
+  const userId = await requireStrongUser(ctx);
   return await assertUserIsTenantAdmin(ctx, userId, tenantId);
 }
 
@@ -86,7 +103,7 @@ export async function requireClientAdmin(
   ctx: QueryCtx,
   clientId: Id<"clients">,
 ): Promise<{ userId: Id<"users">; isSuperAdmin: boolean; client: Doc<"clients"> }> {
-  const userId = await requireVerifiedUser(ctx);
+  const userId = await requireStrongUser(ctx);
   return await assertUserIsClientAdmin(ctx, userId, clientId);
 }
 

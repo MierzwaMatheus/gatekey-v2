@@ -3,7 +3,9 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, query } from "../_generated/server";
 import { branding, mfaPolicy, sessionConfigPatch } from "../lib/validators";
+import { listManagedAppsForUser } from "../delegatedUsers";
 import {
+  isGoogleSession,
   isSuperAdminUser,
   requireSuperAdmin,
   requireTenantAdmin,
@@ -13,10 +15,19 @@ import {
 
 export const me = query({
   args: {},
-  handler: async (ctx) => {
+  handler: async (
+    ctx,
+  ): Promise<{ userId: Id<"users">; isSuperAdmin: boolean; strongLoginRequired: boolean }> => {
     const userId = await requireVerifiedUser(ctx);
     const isSuperAdmin = await isSuperAdminUser(ctx, userId);
-    return { userId, isSuperAdmin };
+    if (!(await isGoogleSession(ctx))) {
+      return { userId, isSuperAdmin, strongLoginRequired: false };
+    }
+    // Sessão do Google (#28): esconde a administração e avisa quem de fato tem papel de admin.
+    const administered: Doc<"tenants">[] = await ctx.runQuery(internal.tenants.listAdministeredByUser, { userId });
+    const managed = await listManagedAppsForUser(ctx, userId);
+    const holdsAdminRole = isSuperAdmin || administered.length > 0 || managed.length > 0;
+    return { userId, isSuperAdmin: false, strongLoginRequired: holdsAdminRole };
   },
 });
 
@@ -24,6 +35,7 @@ export const list = query({
   args: {},
   handler: async (ctx): Promise<Doc<"tenants">[]> => {
     const userId = await requireVerifiedUser(ctx);
+    if (await isGoogleSession(ctx)) return [];
     return await ctx.runQuery(internal.tenants.listAdministeredByUser, { userId });
   },
 });

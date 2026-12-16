@@ -12,12 +12,14 @@ import {
   setScopedUserAccess,
 } from "../delegatedUsers";
 import { grantInput } from "../lib/grantInput";
-import { requireVerifiedUser } from "./auth";
+import { isGoogleSession, requireStrongUser, requireVerifiedUser } from "./auth";
 
 export const myManagedApps = query({
   args: {},
   handler: async (ctx) => {
     const userId = await requireVerifiedUser(ctx);
+    // Sessão do Google não gere usuários (#28); o aviso vem de `admin.tenants.me`.
+    if (await isGoogleSession(ctx)) return [];
     return await listManagedAppsForUser(ctx, userId);
   },
 });
@@ -25,7 +27,7 @@ export const myManagedApps = query({
 export const listUsers = query({
   args: { clientId: v.id("clients") },
   handler: async (ctx, { clientId }) => {
-    const userId = await requireVerifiedUser(ctx);
+    const userId = await requireStrongUser(ctx);
     return await listScopedUsers(ctx, userId, clientId);
   },
 });
@@ -33,7 +35,7 @@ export const listUsers = query({
 export const listInvites = query({
   args: { clientId: v.id("clients") },
   handler: async (ctx, { clientId }) => {
-    const userId = await requireVerifiedUser(ctx);
+    const userId = await requireStrongUser(ctx);
     return await listScopedInvites(ctx, userId, clientId);
   },
 });
@@ -41,7 +43,7 @@ export const listInvites = query({
 export const listScopedEntities = query({
   args: { clientId: v.id("clients") },
   handler: async (ctx, { clientId }) => {
-    const userId = await requireVerifiedUser(ctx);
+    const userId = await requireStrongUser(ctx);
     return await loadScopedEntities(ctx, userId, clientId);
   },
 });
@@ -53,7 +55,7 @@ export const setUserAccess = mutation({
     grants: v.array(v.object(grantInput)),
   },
   handler: async (ctx, args): Promise<number> => {
-    const actorUserId = await requireVerifiedUser(ctx);
+    const actorUserId = await requireStrongUser(ctx);
     return await setScopedUserAccess(ctx, { actorUserId, ...args });
   },
 });
@@ -65,7 +67,7 @@ export const setInviteAccess = mutation({
     grants: v.array(v.object(grantInput)),
   },
   handler: async (ctx, args): Promise<null> => {
-    const actorUserId = await requireVerifiedUser(ctx);
+    const actorUserId = await requireStrongUser(ctx);
     return await setScopedInviteAccess(ctx, { actorUserId, ...args });
   },
 });
