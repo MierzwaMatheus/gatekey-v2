@@ -1,5 +1,6 @@
 import { setupConvexAuth } from "@convex-dev/auth/server";
 import { setupEmailPassword } from "@convex-dev/auth/methods/email-password/server";
+import { setupGoogle } from "@convex-dev/auth/methods/google/server";
 import { makeFunctionReference } from "convex/server";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
@@ -55,6 +56,15 @@ export const {
   },
 }).attachUserCallbacks({
   createUser: internal.users.createUser,
+  onSignIn: internal.users.onSignIn,
+});
+
+/** Login com Google (#28). O retorno vem para o SPA; o callback do Google cai em `/oauth/google`. */
+export const { startSignInWithGoogle, completeSignInWithGoogle } = setupGoogle(auth, {
+  component: components.authGoogle,
+  allowedRedirectOrigins: [new URL(SITE_URL).origin],
+}).attachUserCallbacks({
+  createUser: internal.users.createUserGoogle,
   onSignIn: internal.users.onSignIn,
 });
 
