@@ -34,6 +34,7 @@ import { ProtectedRoute } from "../../components/ProtectedRoute";
 import { useUserLook } from "../../lib/useUserLook";
 import { api, type Id } from "../../lib/convexApi";
 import type { AdminOutletContext } from "./AdminContext";
+import { StrongLoginNotice } from "./StrongLoginNotice";
 
 export function AdminLayout() {
   const { isAuthenticated } = useConvexAuth();
@@ -277,6 +278,12 @@ export function AdminLayout() {
 
           <main className="flex-1 overflow-x-clip px-4 py-6 sm:px-8 lg:px-10">
             <div className="mx-auto max-w-6xl">
+              {me?.strongLoginRequired ? (
+                <StrongLoginNotice
+                  onOpenAccount={() => navigate("/conta")}
+                  onSignOut={() => void signOut()}
+                />
+              ) : null}
               <Outlet context={contextValue} />
             </div>
           </main>
