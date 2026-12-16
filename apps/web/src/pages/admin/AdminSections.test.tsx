@@ -136,6 +136,51 @@ describe("Painel /admin — seções", () => {
     expect(screen.getByText(/não será exibido novamente/i)).toBeInTheDocument();
   });
 
+  it("ClientsSection liga o login com Google quando o tenant permite", async () => {
+    queryResolver = (name) => (name === "admin/clients:listByTenant" ? [] : undefined);
+    mockActionFn.mockResolvedValue({ id: CLIENT_ID, clientId: "gk_abc123", secret: null });
+    render(
+      <MemoryRouter>
+        <ClientsSection />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /novo client/i }));
+    fireEvent.change(screen.getByLabelText(/^nome$/i), { target: { value: "Tucano" } });
+    fireEvent.change(screen.getByLabelText(/^redirect uris/i), {
+      target: { value: "https://tucano.mmlo.app/cb" },
+    });
+    const toggle = screen.getByLabelText(/aceitar login com google/i);
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("button", { name: /criar client/i }));
+    await waitFor(() =>
+      expect(mockActionFn).toHaveBeenCalledWith(
+        expect.objectContaining({ allowGoogleLogin: true }),
+      ),
+    );
+  });
+
+  it("ClientsSection trava o Google quando o tenant exige MFA", () => {
+    queryResolver = (name) => (name === "admin/clients:listByTenant" ? [] : undefined);
+    const original = mockContext.selectedTenant;
+    (mockContext as { selectedTenant: unknown }).selectedTenant = {
+      ...original,
+      mfaPolicy: "required",
+    };
+    try {
+      render(
+        <MemoryRouter>
+          <ClientsSection />
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: /novo client/i }));
+      expect(screen.getByLabelText(/aceitar login com google/i)).toBeDisabled();
+      expect(screen.getByText(/travado: o tenant exige/i)).toBeInTheDocument();
+    } finally {
+      mockContext.selectedTenant = original;
+    }
+  });
+
   it("ClientsSection envia a URL de back-channel logout (e vazio vira nada)", async () => {
     queryResolver = (name) => (name === "admin/clients:listByTenant" ? [] : undefined);
     mockActionFn.mockResolvedValue({ id: CLIENT_ID, clientId: "gk_abc123", secret: null });

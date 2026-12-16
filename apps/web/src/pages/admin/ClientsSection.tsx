@@ -49,13 +49,15 @@ export function suggestPublicId(name: string): string {
 }
 
 export function ClientsSection() {
-  const { selectedTenantId, notify } = useAdminContext();
+  const { selectedTenantId, selectedTenant, notify } = useAdminContext();
   const { clients } = useTenantClients();
   const createClient = useAction(api.admin.clients.create);
   const updateClient = useMutation(api.admin.clients.update);
   const rotateSecret = useAction(api.admin.clients.rotateSecret);
   const rotateServerSecret = useAction(api.admin.clients.rotateServerSecret);
   const removeServerSecret = useAction(api.admin.clients.removeServerSecret);
+  // Tenant com MFA obrigatório trava o login com Google nos apps dele (#28).
+  const googleLocked = selectedTenant?.mfaPolicy === "required";
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<(typeof clients)[number] | null>(null);
@@ -76,6 +78,7 @@ export function ClientsSection() {
   const [webOrigins, setWebOrigins] = useState("+");
   const [backchannelLogoutUri, setBackchannelLogoutUri] = useState("");
   const [backchannelOnGrantChange, setBackchannelOnGrantChange] = useState(false);
+  const [allowGoogleLogin, setAllowGoogleLogin] = useState(false);
   const [signupMode, setSignupMode] = useState<SignupMode>("invite");
   const [defaultProfile, setDefaultProfile] = useState("");
   const [userPrefsMode, setUserPrefsMode] = useState<UserPrefsMode>("shared");
@@ -97,6 +100,7 @@ export function ClientsSection() {
     setWebOrigins("+");
     setBackchannelLogoutUri("");
     setBackchannelOnGrantChange(false);
+    setAllowGoogleLogin(false);
     setSignupMode("invite");
     setDefaultProfile("");
     setUserPrefsMode("shared");
@@ -135,6 +139,7 @@ export function ClientsSection() {
         webOrigins: splitLinesOrCommas(webOrigins),
         backchannelLogoutUri: backchannelLogoutUri.trim() || undefined,
         backchannelOnGrantChange: backchannelOnGrantChange || undefined,
+        allowGoogleLogin: (allowGoogleLogin && !googleLocked) || undefined,
         signupMode,
         defaultProfile:
           signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : undefined,
@@ -166,6 +171,7 @@ export function ClientsSection() {
     setWebOrigins((client.webOrigins ?? []).join("\n"));
     setBackchannelLogoutUri(client.backchannelLogoutUri ?? "");
     setBackchannelOnGrantChange(client.backchannelOnGrantChange ?? false);
+    setAllowGoogleLogin(client.allowGoogleLogin ?? false);
     setSignupMode(client.signupMode);
     setDefaultProfile(client.defaultProfile ?? "");
     setUserPrefsMode(client.userPrefsMode);
@@ -192,6 +198,8 @@ export function ClientsSection() {
         webOrigins: splitLinesOrCommas(webOrigins),
         backchannelLogoutUri: backchannelLogoutUri.trim() || null,
         backchannelOnGrantChange,
+        // Com o tenant travando, só desligar é aceito pelo servidor.
+        allowGoogleLogin: googleLocked ? (allowGoogleLogin ? undefined : false) : allowGoogleLogin,
         signupMode,
         defaultProfile:
           signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : null,
@@ -509,6 +517,23 @@ export function ClientsSection() {
               <p className="text-xs text-gk-muted">
                 O app renova o token na hora e a pessoa continua logada. Ligue só depois de o app
                 usar o SDK novo (com reautenticação no GateKeyAccessBoundary).
+              </p>
+            </div>
+
+            <div className="grid gap-1.5">
+              <label className="flex items-center gap-2 text-sm text-gk-fg">
+                <input
+                  type="checkbox"
+                  checked={allowGoogleLogin && !googleLocked}
+                  disabled={googleLocked}
+                  onChange={(e) => setAllowGoogleLogin(e.target.checked)}
+                />
+                Aceitar login com Google
+              </label>
+              <p className="text-xs text-gk-muted">
+                {googleLocked
+                  ? "Travado: o tenant exige verificação em duas etapas, e o login com Google não pede código."
+                  : "Quem entra pelo Google não passa pelo código de verificação em duas etapas. Ao ligar, o app assume esse risco."}
               </p>
             </div>
 
