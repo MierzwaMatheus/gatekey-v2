@@ -35,6 +35,7 @@ export function LoginPage() {
   const urlAuthRequestId = searchParams.get("auth_request") ?? undefined;
   const urlTenantSlug = searchParams.get("tenant") ?? undefined;
   const loggedOut = searchParams.get("logged_out") === "1";
+  const accountDeleted = searchParams.get("conta") === "excluida";
 
   const storedPending = urlAuthRequestId ? null : readPendingAuthRequest();
   const authRequestId = urlAuthRequestId ?? storedPending?.requestId;
@@ -310,6 +311,15 @@ export function LoginPage() {
             className="rounded border border-gk-cyan/40 bg-gk-cyan/10 px-3 py-2 text-xs text-gk-cyan"
           >
             Sessão encerrada com segurança.
+          </p>
+        ) : null}
+
+        {accountDeleted ? (
+          <p
+            role="status"
+            className="rounded border border-gk-cyan/40 bg-gk-cyan/10 px-3 py-2 text-xs text-gk-cyan"
+          >
+            Sua conta foi excluída.
           </p>
         ) : null}
 

@@ -27,6 +27,7 @@ import { registerPasskeyWithBrowser, type PasskeyCreationOptionsJSON } from "../
 import { formatTimestamp } from "../admin/adminUtils";
 import { ProfileSection } from "./ProfileSection";
 import { GoogleSection } from "./GoogleSection";
+import { DeleteAccountSection } from "./DeleteAccountSection";
 import { useUserLook } from "../../lib/useUserLook";
 
 function formatPasswordError(error: {
@@ -728,6 +729,7 @@ export function AccountPage() {
           <GoogleSection enabled={queriesEnabled} />
           <MfaSection enabled={queriesEnabled} />
           <SessionsSection enabled={queriesEnabled} />
+          <DeleteAccountSection />
 
           <footer className="flex items-center justify-center gap-2 pt-4 text-xs text-gk-muted/80">
             <span className="font-mono tracking-wide">desenvolvido por</span>

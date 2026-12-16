@@ -108,6 +108,8 @@ const BACKEND: Record<string, Msg> = {
   GOOGLE_BLOCKED_BY_TENANT_MFA:
     "O tenant exige verificação em duas etapas: o login com Google não pode ser ligado.",
   STRONG_LOGIN_REQUIRED: "O painel exige login com senha ou passkey.",
+  EMAIL_MISMATCH: "Digite o e-mail desta conta.",
+  CODE_EXPIRED: "O código venceu. Peça um novo.",
   LAST_LOGIN_METHOD: "O Google é o único jeito de entrar nesta conta. Cadastre uma passkey antes.",
   MFA_PENDING: "Conclua a verificação em duas etapas para continuar.",
   MFA_INVALID_CODE: "Código inválido. Confira o app autenticador ou use um código de recuperação.",
@@ -124,7 +126,7 @@ const BACKEND: Record<string, Msg> = {
       ? `Muitas tentativas. Tente de novo em ${retry}s.`
       : "Muitas tentativas. Espere um pouco e tente de novo.",
   LAST_SUPER_ADMIN:
-    "O GateKey precisa de pelo menos um super admin. Indique outro antes de remover este.",
+    "O GateKey precisa de pelo menos um super admin. Indique outro super admin antes.",
   LAST_HOLDER:
     "O app precisa de pelo menos uma pessoa com este perfil. Atribua a outra pessoa antes.",
   SLUG_TAKEN: "Já existe um tenant com este endereço (slug). Escolha outro.",
