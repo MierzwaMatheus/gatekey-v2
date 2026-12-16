@@ -18,6 +18,14 @@ sign-up, passkeys and permissions.
 
 <br />
 
+[![License](https://img.shields.io/badge/license-AGPL--3.0-B670F8?style=flat-square)](./LICENSE)
+[![Stack](https://img.shields.io/badge/Convex%20%2B%20React-141414?style=flat-square)](https://convex.dev)
+[![Protocolo](https://img.shields.io/badge/OIDC%20%2F%20OAuth%202.1-BEF264?style=flat-square&labelColor=141414)](./docs/oidc.md)
+[![MCP](https://img.shields.io/badge/MCP-ready-B670F8?style=flat-square)](./docs/mcp.md)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-141414?style=flat-square)](https://www.typescriptlang.org)
+
+<br />
+
 ## What is GateKey
 
 Every new app starts with the same chores: login screen, sign-up, forgot password, email
