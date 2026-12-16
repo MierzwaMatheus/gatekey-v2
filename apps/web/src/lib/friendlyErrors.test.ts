@@ -6,7 +6,7 @@ describe("friendlyError", () => {
   it("usa o mapa central pelo código e guarda o código no detalhe", () => {
     const r = friendlyError(new ConvexError({ code: "LAST_SUPER_ADMIN", message: "x" }));
     expect(r.message).toBe(
-      "O GateKey precisa de pelo menos um super admin. Indique outro antes de remover este.",
+      "O GateKey precisa de pelo menos um super admin. Indique outro super admin antes.",
     );
     expect(r.code).toBe("LAST_SUPER_ADMIN");
   });

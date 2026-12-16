@@ -39,7 +39,9 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Seus direitos",
     body: [
-      "Você pode ver e mudar seus dados na tela Minha conta, desconectar o Google e encerrar sessões. Para pedir uma cópia ou a exclusão da conta, escreva para o contato abaixo.",
+      "Você pode ver e mudar seus dados na tela Minha conta, desconectar o Google e encerrar sessões.",
+      "Para excluir a conta, use Excluir minha conta, no fim da tela Minha conta: confirmamos com um código no seu e-mail e apagamos seu login, e-mails, senha, passkeys, MFA e acessos. O registro de auditoria fica, sem seu nome nem e-mail. Os dados que cada app guarda ficam no próprio app.",
+      "Para pedir uma cópia dos seus dados, escreva para o contato abaixo.",
     ],
   },
 ];
