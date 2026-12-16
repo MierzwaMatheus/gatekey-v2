@@ -101,6 +101,14 @@ const BACKEND: Record<string, Msg> = {
   DUPLICATE_INVITE: "Já existe um convite pendente para este e-mail.",
   ALREADY_MEMBER: "Esta pessoa já faz parte do tenant.",
   MFA_REQUIRED: "Conclua a verificação em duas etapas para continuar.",
+  GOOGLE_EMAIL_NOT_VERIFIED: "O Google não confirmou este e-mail. Entre com senha ou passkey.",
+  GOOGLE_LINK_BLOCKED:
+    "O Google foi desconectado desta conta. Entre com senha ou passkey e conecte de novo em Minha conta.",
+  GOOGLE_LOGIN_NOT_ALLOWED: "Este app não aceita login com Google. Entre com senha ou passkey.",
+  GOOGLE_BLOCKED_BY_TENANT_MFA:
+    "O tenant exige verificação em duas etapas: o login com Google não pode ser ligado.",
+  STRONG_LOGIN_REQUIRED: "O painel exige login com senha ou passkey.",
+  LAST_LOGIN_METHOD: "O Google é o único jeito de entrar nesta conta. Cadastre uma passkey antes.",
   MFA_PENDING: "Conclua a verificação em duas etapas para continuar.",
   MFA_INVALID_CODE: "Código inválido. Confira o app autenticador ou use um código de recuperação.",
   MFA_ENROLLMENT_EXPIRED: "O cadastro venceu. Gere um novo QR code para continuar.",

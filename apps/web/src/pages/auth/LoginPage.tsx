@@ -1,4 +1,6 @@
 import { useSignInWithEmailPassword } from "@convex-dev/auth/methods/email-password/react";
+import { useOauth } from "@convex-dev/auth/methods/oauth/react";
+import { useSignInWithGoogle } from "@convex-dev/auth/methods/google/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { AuthShell, Button, Input, Label } from "@gatekey/ui";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
@@ -25,6 +27,9 @@ export function LoginPage() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { setSession } = useAuthActions();
   const { signIn, pending } = useSignInWithEmailPassword(api.auth);
+  const { signIn: signInWithGoogle } = useSignInWithGoogle(api.auth);
+  const { flowError: googleFlowError } = useOauth();
+  const [googlePending, setGooglePending] = useState(false);
 
   const searchParams = new URLSearchParams(location.search);
   const urlAuthRequestId = searchParams.get("auth_request") ?? undefined;
@@ -82,6 +87,19 @@ export function LoginPage() {
   const showPasskey = loginPage?.showPasskey ?? true;
   const showResetPassword = loginPage?.showResetPassword ?? true;
   const showSignupLink = loginPage?.showSignupLink ?? authRequest?.signupMode !== "invite";
+  // Só no login de um app que aceita Google (#28); o painel nunca mostra.
+  const showGoogle = authRequest?.googleEnabled === true;
+  const googleSessionRejected =
+    session?.authMethod === "google" && authRequest?.googleEnabled === false;
+  const googleErrorText = googleFlowError
+    ? googleFlowError.error === "ACCESS_DENIED"
+      ? "Login com Google cancelado."
+      : googleFlowError.error === "OTHER_ERROR"
+        ? friendlyError(googleFlowError.cause, {
+            fallback: "Não foi possível entrar com o Google.",
+          }).message
+        : "O login com Google venceu. Tente de novo."
+    : null;
   const pageTitle = loginPage?.title?.trim() || "Entrar";
   const pageSubtitle =
     loginPage?.subtitle?.trim() ||
@@ -208,6 +226,17 @@ export function LoginPage() {
     }
   }
 
+  async function handleGoogleSignIn() {
+    setError(null);
+    setGooglePending(true);
+    // Volta para esta mesma URL (mantém o pedido do app); o provider conclui sozinho na volta.
+    const result = await signInWithGoogle({ redirectTo: window.location.href });
+    if (result.status !== "redirect") {
+      setGooglePending(false);
+      setError("Não foi possível abrir o login do Google.");
+    }
+  }
+
   async function handlePasskeySignIn() {
     setError(null);
     setPasskeyPending(true);
@@ -265,7 +294,7 @@ export function LoginPage() {
     );
   }
 
-  const busy = pending || passkeyPending;
+  const busy = pending || passkeyPending || googlePending;
 
   return (
     <AuthShell
@@ -281,6 +310,24 @@ export function LoginPage() {
             className="rounded border border-gk-cyan/40 bg-gk-cyan/10 px-3 py-2 text-xs text-gk-cyan"
           >
             Sessão encerrada com segurança.
+          </p>
+        ) : null}
+
+        {googleSessionRejected ? (
+          <p
+            role="status"
+            className="rounded border border-gk-cyan/40 bg-gk-cyan/10 px-3 py-2 text-xs text-gk-cyan"
+          >
+            Você entrou com o Google, mas {authRequest?.clientName} pede senha ou passkey.
+          </p>
+        ) : null}
+
+        {googleErrorText ? (
+          <p
+            role="alert"
+            className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+          >
+            {googleErrorText}
           </p>
         ) : null}
 
@@ -381,6 +428,19 @@ export function LoginPage() {
           </>
         ) : null}
 
+        {showGoogle ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void handleGoogleSignIn()}
+            className="w-full gap-2"
+          >
+            <GoogleMark />
+            {googlePending ? "Abrindo o Google..." : "Entrar com Google"}
+          </Button>
+        ) : null}
+
         {loginPage?.noticeTitle || loginPage?.noticeBody ? (
           <div
             data-gk-auth="notice"
@@ -406,5 +466,29 @@ export function LoginPage() {
         ) : null}
       </div>
     </AuthShell>
+  );
+}
+
+/** Marca "G" do Google (cores oficiais), exigida pelas diretrizes do botão de login. */
+function GoogleMark() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 48 48" className="h-4 w-4">
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+      />
+    </svg>
   );
 }

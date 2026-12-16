@@ -16,6 +16,7 @@ const mockStartPasskeySignIn = vi.fn();
 const mockFinishPasskeySignIn = vi.fn();
 const mockAuthenticatePasskeyWithBrowser = vi.fn();
 const mockSubmitSsoSessionForm = vi.fn();
+const mockGoogleSignIn = vi.fn();
 
 vi.mock("convex/react", () => ({
   useConvexAuth: () => authState,
@@ -44,6 +45,14 @@ vi.mock("@convex-dev/auth/methods/email-password/react", () => ({
     signIn: mockSignIn,
     pending: false,
   }),
+}));
+
+vi.mock("@convex-dev/auth/methods/google/react", () => ({
+  useSignInWithGoogle: () => ({ signIn: mockGoogleSignIn }),
+}));
+
+vi.mock("@convex-dev/auth/methods/oauth/react", () => ({
+  useOauth: () => ({ flowError: null }),
 }));
 
 vi.mock("../../lib/webauthn", () => ({
@@ -454,5 +463,75 @@ describe("LoginPage", () => {
     expect(passwordInput).toHaveAttribute("type", "password");
     fireEvent.click(screen.getByRole("button", { name: /mostrar senha/i }));
     expect(passwordInput).toHaveAttribute("type", "text");
+  });
+
+  describe("login com Google (#28)", () => {
+    const request = (googleEnabled: boolean) => ({
+      requestId: "req-g",
+      tenantSlug: "mmlo",
+      tenantName: "MMLO",
+      clientId: "gk_g",
+      clientName: "Tucano",
+      branding: { name: "MMLO", color: "#22D3EE", isCustomBrand: false },
+      scopes: ["openid"],
+      isAuthenticated: false,
+      mfaPending: false,
+      consentGranted: false,
+      googleEnabled,
+      requiresReauth: false,
+    });
+
+    function renderAt(url: string) {
+      render(
+        <MemoryRouter initialEntries={[url]}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+    }
+
+    it("mostra o botão só no app que aceita Google e volta para a mesma URL", async () => {
+      queryResolver = (name) =>
+        name === "oidc/authorize:getAuthRequest" ? request(true) : undefined;
+      mockGoogleSignIn.mockResolvedValueOnce({
+        status: "redirect",
+        redirect: new URL("https://g"),
+      });
+      renderAt("/login?auth_request=req-g&tenant=mmlo");
+      fireEvent.click(screen.getByRole("button", { name: /entrar com google/i }));
+      await waitFor(() => expect(mockGoogleSignIn).toHaveBeenCalledTimes(1));
+      expect(mockGoogleSignIn.mock.calls[0]?.[0]).toHaveProperty("redirectTo");
+    });
+
+    it("não mostra o botão em app sem Google nem no login do painel", () => {
+      queryResolver = (name) =>
+        name === "oidc/authorize:getAuthRequest" ? request(false) : undefined;
+      renderAt("/login?auth_request=req-g&tenant=mmlo");
+      expect(screen.queryByRole("button", { name: /entrar com google/i })).toBeNull();
+      cleanup();
+      queryResolver = () => undefined;
+      renderAt("/login");
+      expect(screen.queryByRole("button", { name: /entrar com google/i })).toBeNull();
+    });
+
+    it("sessão do Google em app que não aceita: avisa e pede senha ou passkey", () => {
+      authState = { isAuthenticated: true, isLoading: false };
+      queryResolver = (name) => {
+        if (name === "auth:getCurrentSession")
+          return {
+            sessionId: "s",
+            authMethod: "google",
+            mfaStatus: "not_required",
+            mfaPending: false,
+          };
+        if (name === "oidc/authorize:getAuthRequest")
+          return { ...request(false), isAuthenticated: true, requiresReauth: true };
+        return undefined;
+      };
+      renderAt("/login?auth_request=req-g&tenant=mmlo");
+      expect(screen.getByRole("status")).toHaveTextContent(/pede senha ou passkey/i);
+      expect(mockCompleteAuthorization).not.toHaveBeenCalled();
+    });
   });
 });
