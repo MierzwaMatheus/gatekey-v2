@@ -16,6 +16,7 @@ describe("PrivacyPage", () => {
     expect(screen.getByRole("heading", { name: "Política de Privacidade" })).toBeInTheDocument();
     expect(screen.getByText(/nome, e-mail e foto/i)).toBeInTheDocument();
     expect(screen.getByText(/não vendemos/i)).toBeInTheDocument();
+    expect(screen.getByText(/Excluir minha conta/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "matheus@mmlo.app" })).toHaveAttribute(
       "href",
       "mailto:matheus@mmlo.app",
