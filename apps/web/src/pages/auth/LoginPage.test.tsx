@@ -87,6 +87,17 @@ function ErroRota() {
 }
 
 describe("LoginPage", () => {
+  it("avisa que a conta foi excluída (#29)", () => {
+    render(
+      <MemoryRouter initialEntries={["/login?conta=excluida"]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Sua conta foi excluída.");
+  });
+
   it("mostra o aviso deixado por outra tela, mesmo se ele chegar depois de abrir o login", async () => {
     setLoginNotice("Antes de abrir.");
     render(
