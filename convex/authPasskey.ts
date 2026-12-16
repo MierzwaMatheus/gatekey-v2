@@ -3,6 +3,8 @@ import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { getVerifiedAuthUserId } from "./authSession";
+import { normalizeEmail } from "./lib/emails";
+import { getPrimaryEmail } from "./lib/userEmails";
 
 const PASSKEY_SIGN_IN_PURPOSE = "gatekey:signIn";
 const MAX_PASSKEYS_PER_USER = 20;
@@ -178,9 +180,7 @@ export function setupEmailPasskey(core: AuthCore<"users">, config: EmailPasskeyC
         };
       }
 
-      const email = await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, {
-        userId,
-      });
+      const email = await getPrimaryEmail(ctx, userId);
       if (email === null) {
         return {
           success: false as const,
@@ -344,10 +344,22 @@ export function setupEmailPasskey(core: AuthCore<"users">, config: EmailPasskeyC
         const lookup = await ctx.runMutation(components.authEmail.verifiedEmails.lookupEmail, {
           email: args.email,
         });
-        if (!lookup.success) {
-          return { success: false as const, userError: lookup.userError };
+        if (lookup.success) {
+          userId = lookup.userId;
+        } else {
+          // Conta só com Google (#28): o e-mail mora em `googleIdentities`.
+          const google =
+            lookup.userError.error === "EMAIL_NOT_FOUND"
+              ? await ctx.db
+                  .query("googleIdentities")
+                  .withIndex("by_email", (q) => q.eq("email", normalizeEmail(args.email!)))
+                  .first()
+              : null;
+          if (google === null) {
+            return { success: false as const, userError: lookup.userError };
+          }
+          userId = google.userId;
         }
-        userId = lookup.userId;
       }
 
       const { challenge, allowCredentials } = await ctx.runMutation(

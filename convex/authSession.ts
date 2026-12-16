@@ -17,7 +17,7 @@ import {
 } from "./lib/mfaPolicy";
 import { clearMfaLock } from "./lib/mfaLockout";
 
-export type GateKeyAuthMethod = "emailPassword" | "emailPasskey";
+export type GateKeyAuthMethod = "emailPassword" | "emailPasskey" | "google";
 export type MfaStatus = SessionMfaStatus;
 
 export type AuthSessionInfo = {
@@ -63,7 +63,8 @@ export async function evaluateMfaRequirement(
   db: GenericDatabaseReader<DataModel>,
   args: { userId: Id<"users">; authMethod: GateKeyAuthMethod },
 ): Promise<MfaStatus> {
-  if (args.authMethod === "emailPasskey") {
+  // Passkey já é segundo fator; o Google dispensa por decisão (#28): o app que aceita assume o risco.
+  if (args.authMethod === "emailPasskey" || args.authMethod === "google") {
     return "not_required";
   }
   const policy = await loadUserMfaPolicy(db, args.userId);

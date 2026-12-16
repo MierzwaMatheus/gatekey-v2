@@ -5,6 +5,7 @@ import { components } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { env, internalMutation, type MutationCtx } from "../_generated/server";
 import { authEmailInPortuguese, mfaLockedEmail } from "./templates";
+import { getPrimaryEmail } from "../lib/userEmails";
 
 const authSendArgs = {
   options: v.any(),
@@ -95,7 +96,7 @@ export async function sendMfaLockedEmail(
   userId: Id<"users">,
   lockedUntil: number,
 ): Promise<void> {
-  const to = await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId });
+  const to = await getPrimaryEmail(ctx, userId);
   if (!to) return;
   const siteUrl = env.SITE_URL ?? "http://localhost:5173";
   const mail = mfaLockedEmail({ lockedUntil, resetLink: `${siteUrl}/reset-password` });

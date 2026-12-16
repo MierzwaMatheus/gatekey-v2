@@ -7,6 +7,7 @@ import { env, query } from "./_generated/server";
 import { setupEmailPasskey } from "./authPasskey";
 import { getAuthSession, getVerifiedAuthUserId, withSessionTracking } from "./authSession";
 import { vAuthMethod, vMfaStatus } from "./schema/auth";
+import { getPrimaryEmail } from "./lib/userEmails";
 
 export const SITE_URL = env.SITE_URL ?? "http://localhost:5173";
 export const RP_ID = env.RP_ID ?? "localhost";
@@ -92,9 +93,7 @@ export const getCurrentSession = query({
     if (session === null) {
       return null;
     }
-    const email = await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, {
-      userId: session.userId,
-    });
+    const email = await getPrimaryEmail(ctx, session.userId);
     return {
       sessionId: session.sessionId,
       userId: session.userId,

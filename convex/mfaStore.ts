@@ -18,6 +18,7 @@ import {
   MFA_MAX_FAILURES_PER_SESSION,
 } from "./lib/mfaLockout";
 import { loadUserMfaPolicy } from "./lib/mfaPolicy";
+import { getPrimaryEmail } from "./lib/userEmails";
 import { sendMfaLockedEmail } from "./emails/send";
 import { vAuthMethod, vMfaStatus } from "./schema/auth";
 
@@ -45,9 +46,7 @@ export const sessionContext = internalQuery({
       .query("authSessionStates")
       .withIndex("by_sessionId", (q) => q.eq("sessionId", sessionId))
       .unique();
-    const email = await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, {
-      userId,
-    });
+    const email = await getPrimaryEmail(ctx, userId);
     return {
       sessionId,
       userId,

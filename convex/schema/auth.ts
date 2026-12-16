@@ -1,7 +1,12 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 
-export const vAuthMethod = v.union(v.literal("emailPassword"), v.literal("emailPasskey"));
+export const vAuthMethod = v.union(
+  v.literal("emailPassword"),
+  v.literal("emailPasskey"),
+  /** Login com Google (#28): dispensa MFA; o painel não aceita esta sessão. */
+  v.literal("google"),
+);
 
 export const vMfaStatus = v.union(
   v.literal("pending"),
@@ -47,4 +52,21 @@ export const authTables = {
   })
     .index("by_sessionId", ["sessionId"])
     .index("by_userId", ["userId"]),
+
+  /**
+   * Conta Google ligada ao usuário (#28). O e-mail fica aqui porque o componente
+   * `authEmail` só registra e-mail por desafio com código; os helpers de
+   * `lib/userEmails.ts` leem as duas fontes.
+   */
+  googleIdentities: defineTable({
+    userId: v.id("users"),
+    /** `sub` do Google: id estável da conta. */
+    sub: v.string(),
+    /** Normalizado (minúsculas), verificado pelo Google. */
+    email: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_sub", ["sub"])
+    .index("by_userId", ["userId"])
+    .index("by_email", ["email"]),
 };
