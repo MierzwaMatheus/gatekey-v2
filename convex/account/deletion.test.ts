@@ -64,11 +64,11 @@ describe("Exclusão da própria conta (#29)", () => {
     await ana.asUser.action(api.account.deletion.requestCode, { email: " Ana@MMLO.app " });
     const code = await lastDeletionCode(harness);
 
-    await expect(
-      ana.asUser.mutation(api.account.deletion.confirm, {
+    expect(
+      await ana.asUser.mutation(api.account.deletion.confirm, {
         code: code === "000000" ? "111111" : "000000",
       }),
-    ).rejects.toThrow(/CODE_INVALID/);
+    ).toEqual({ status: "invalid", attemptsLeft: 4 });
 
     await ana.asUser.mutation(api.account.deletion.confirm, { code });
 
@@ -167,11 +167,15 @@ describe("Exclusão da própria conta (#29)", () => {
     await ana.asUser.action(api.account.deletion.requestCode, { email: "ana@mmlo.app" });
     const code = await lastDeletionCode(harness);
     const wrong = code === "000000" ? "111111" : "000000";
-    for (let i = 0; i < 5; i++) {
-      await expect(
-        ana.asUser.mutation(api.account.deletion.confirm, { code: wrong }),
-      ).rejects.toThrow(/CODE_INVALID|TOO_MANY_ATTEMPTS/);
+    for (let i = 0; i < 4; i++) {
+      expect(await ana.asUser.mutation(api.account.deletion.confirm, { code: wrong })).toEqual({
+        status: "invalid",
+        attemptsLeft: 4 - i,
+      });
     }
+    expect(await ana.asUser.mutation(api.account.deletion.confirm, { code: wrong })).toEqual({
+      status: "too_many_attempts",
+    });
     await expect(ana.asUser.mutation(api.account.deletion.confirm, { code })).rejects.toThrow(
       /CODE_EXPIRED/,
     );
