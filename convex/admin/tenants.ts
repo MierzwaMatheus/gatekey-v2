@@ -24,7 +24,10 @@ export const me = query({
       return { userId, isSuperAdmin, strongLoginRequired: false };
     }
     // Sessão do Google (#28): esconde a administração e avisa quem de fato tem papel de admin.
-    const administered: Doc<"tenants">[] = await ctx.runQuery(internal.tenants.listAdministeredByUser, { userId });
+    const administered: Doc<"tenants">[] = await ctx.runQuery(
+      internal.tenants.listAdministeredByUser,
+      { userId },
+    );
     const managed = await listManagedAppsForUser(ctx, userId);
     const holdsAdminRole = isSuperAdmin || administered.length > 0 || managed.length > 0;
     return { userId, isSuperAdmin: false, strongLoginRequired: holdsAdminRole };

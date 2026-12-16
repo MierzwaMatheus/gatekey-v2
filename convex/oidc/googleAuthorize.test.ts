@@ -36,7 +36,9 @@ async function setAllowGoogle(
   clientDocId: Id<"clients">,
   allow: boolean,
 ) {
-  await harness.root.run((ctx) => ctx.db.patch("clients", clientDocId, { allowGoogleLogin: allow }));
+  await harness.root.run((ctx) =>
+    ctx.db.patch("clients", clientDocId, { allowGoogleLogin: allow }),
+  );
 }
 
 describe("authorize com sessão aberta pelo Google (#28)", () => {
@@ -99,6 +101,8 @@ describe("authorize com sessão aberta pelo Google (#28)", () => {
     const args = { ssoTokenHash: tokenHash, tenantId, clientDocId, requestedScopes: ["openid"] };
     expect(await harness.root.query(internal.oidc.store.validateSsoForAuthorize, args)).toBeNull();
     await setAllowGoogle(harness, clientDocId, true);
-    expect(await harness.root.query(internal.oidc.store.validateSsoForAuthorize, args)).not.toBeNull();
+    expect(
+      await harness.root.query(internal.oidc.store.validateSsoForAuthorize, args),
+    ).not.toBeNull();
   });
 });

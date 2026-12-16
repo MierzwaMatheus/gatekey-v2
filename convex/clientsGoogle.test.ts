@@ -39,7 +39,11 @@ describe("chave de login com Google por client (#28)", () => {
 
   test("liga quando o tenant não exige MFA", async () => {
     const { t, id, load } = await setup("optional");
-    await t.mutation(internal.clients.update, { actor: system, clientId: id, allowGoogleLogin: true });
+    await t.mutation(internal.clients.update, {
+      actor: system,
+      clientId: id,
+      allowGoogleLogin: true,
+    });
     const { client, tenant } = await load();
     expect(isGoogleAllowed(client, tenant)).toBe(true);
   });
@@ -53,7 +57,11 @@ describe("chave de login com Google por client (#28)", () => {
 
   test("tenant passa a exigir MFA depois: a chave deixa de valer", async () => {
     const { t, tenantId, id, load } = await setup("optional");
-    await t.mutation(internal.clients.update, { actor: system, clientId: id, allowGoogleLogin: true });
+    await t.mutation(internal.clients.update, {
+      actor: system,
+      clientId: id,
+      allowGoogleLogin: true,
+    });
     await t.run((ctx) => ctx.db.patch("tenants", tenantId, { mfaPolicy: "required" }));
     const { client, tenant } = await load();
     expect(isGoogleAllowed(client, tenant)).toBe(false);
@@ -61,6 +69,10 @@ describe("chave de login com Google por client (#28)", () => {
 
   test("desligar é sempre permitido", async () => {
     const { t, id } = await setup("required");
-    await t.mutation(internal.clients.update, { actor: system, clientId: id, allowGoogleLogin: false });
+    await t.mutation(internal.clients.update, {
+      actor: system,
+      clientId: id,
+      allowGoogleLogin: false,
+    });
   });
 });
