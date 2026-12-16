@@ -22,6 +22,7 @@ import { ErrorPage } from "./pages/auth/ErrorPage";
 import { InviteAcceptPage } from "./pages/auth/InviteAcceptPage";
 import { LoginPage } from "./pages/auth/LoginPage";
 import { PendingAccessPage } from "./pages/auth/PendingAccessPage";
+import { PrivacyPage } from "./pages/auth/PrivacyPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
 import { SignUpPage } from "./pages/auth/SignUpPage";
 import { ValidateEmailPage } from "./pages/auth/ValidateEmailPage";
@@ -42,6 +43,7 @@ export function App() {
         <Route path="/consent" element={<ConsentPage />} />
         <Route path="/t/:slug/acesso-pendente" element={<PendingAccessPage />} />
         <Route path="/erro" element={<ErrorPage />} />
+        <Route path="/privacidade" element={<PrivacyPage />} />
         <Route path="/mfa/cadastrar" element={<MfaEnrollPage />} />
         <Route path="/mfa/verificar" element={<MfaVerifyPage />} />
         <Route path="/conta" element={<AccountPage />} />
