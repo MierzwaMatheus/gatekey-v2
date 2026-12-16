@@ -16,9 +16,9 @@ describe("PrivacyPage", () => {
     expect(screen.getByRole("heading", { name: "Política de Privacidade" })).toBeInTheDocument();
     expect(screen.getByText(/nome, e-mail e foto/i)).toBeInTheDocument();
     expect(screen.getByText(/não vendemos/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "mierzwa.designer@gmail.com" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "matheus@mmlo.app" })).toHaveAttribute(
       "href",
-      "mailto:mierzwa.designer@gmail.com",
+      "mailto:matheus@mmlo.app",
     );
   });
 });
