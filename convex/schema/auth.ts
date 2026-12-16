@@ -59,6 +59,18 @@ export const authTables = {
     .index("by_userId", ["userId"]),
 
   /**
+   * Pedido de exclusão da própria conta (#29): código de 6 dígitos mandado ao e-mail da pessoa.
+   * Guarda só o hash; uma linha por usuário (um pedido novo substitui o anterior).
+   */
+  accountDeletionCodes: defineTable({
+    userId: v.id("users"),
+    codeHash: v.string(),
+    expiresAt: v.number(),
+    attempts: v.number(),
+    createdAt: v.number(),
+  }).index("by_userId", ["userId"]),
+
+  /**
    * Conta Google ligada ao usuário (#28). O e-mail fica aqui porque o componente
    * `authEmail` só registra e-mail por desafio com código; os helpers de
    * `lib/userEmails.ts` leem as duas fontes.

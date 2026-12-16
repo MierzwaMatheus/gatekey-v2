@@ -259,3 +259,27 @@ export function authEmailInPortuguese(subject: string, text: string): EmailWithS
       };
   }
 }
+
+/** Código para confirmar a exclusão da própria conta (#29). */
+export function accountDeletionCodeEmail(args: {
+  code: string;
+  expiresAt: number;
+}): EmailWithSubject {
+  const until = formatDateTimeBr(args.expiresAt);
+  return {
+    subject: "Código para excluir sua conta do GateKey",
+    ...renderEmail({
+      preheader: `Seu código é ${args.code}. Ele vale até ${until}.`,
+      title: "Confirme a exclusão da sua conta",
+      paragraphs: [
+        "Recebemos um pedido para excluir a sua conta do GateKey. Para confirmar, digite este código na tela Minha conta.",
+        "A exclusão não tem volta: você perde o login em todos os apps do mmlo.",
+      ],
+      details: [
+        { label: "Código", value: args.code },
+        { label: "Vale até", value: `${until} (horário de Brasília)` },
+      ],
+      note: "Se não foi você, ignore este e-mail e troque sua senha: a conta não é excluída sem o código.",
+    }),
+  };
+}

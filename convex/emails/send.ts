@@ -4,7 +4,7 @@ import { v, type ObjectType } from "convex/values";
 import { components } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { env, internalMutation, type MutationCtx } from "../_generated/server";
-import { authEmailInPortuguese, mfaLockedEmail } from "./templates";
+import { accountDeletionCodeEmail, authEmailInPortuguese, mfaLockedEmail } from "./templates";
 import { getPrimaryEmail } from "../lib/userEmails";
 
 const authSendArgs = {
@@ -100,6 +100,29 @@ export async function sendMfaLockedEmail(
   if (!to) return;
   const siteUrl = env.SITE_URL ?? "http://localhost:5173";
   const mail = mfaLockedEmail({ lockedUntil, resetLink: `${siteUrl}/reset-password` });
+  await ctx.runMutation(components.resend.lib.sendEmail, {
+    options: {
+      apiKey: env.RESEND_API_KEY ?? "re_dev_placeholder",
+      testMode: false,
+      initialBackoffMs: 30000,
+      retryAttempts: 5,
+    },
+    from: `${env.SENDER_NAME ?? "GateKey"} <${env.SENDER_EMAIL ?? "auth@mmlo.app"}>`,
+    to: [to],
+    subject: mail.subject,
+    html: mail.html,
+    text: mail.text,
+  });
+}
+
+/** Manda o código de exclusão da conta (#29) para o e-mail que a pessoa digitou. */
+export async function sendAccountDeletionCodeEmail(
+  ctx: MutationCtx,
+  to: string,
+  code: string,
+  expiresAt: number,
+): Promise<void> {
+  const mail = accountDeletionCodeEmail({ code, expiresAt });
   await ctx.runMutation(components.resend.lib.sendEmail, {
     options: {
       apiKey: env.RESEND_API_KEY ?? "re_dev_placeholder",
