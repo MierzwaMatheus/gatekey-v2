@@ -22,6 +22,21 @@ describe("Google na tela de conta (#28)", () => {
     expect(await user.asUser.query(api.account.google.status)).toMatchObject({
       connected: false,
     });
+
+    // Depois de desconectar, o mesmo Gmail não religa sozinho pelo e-mail.
+    await expect(
+      harness.root.mutation(internal.users.createUserGoogle, {
+        method: { name: "google", profile: googleProfile },
+      }),
+    ).rejects.toThrow(/GOOGLE_LINK_BLOCKED/);
+
+    // Só a própria pessoa, logada, libera o vínculo de novo (botão Conectar).
+    await user.asUser.mutation(api.account.google.allowConnect);
+    expect(
+      await harness.root.mutation(internal.users.createUserGoogle, {
+        method: { name: "google", profile: googleProfile },
+      }),
+    ).toBe(user.userId);
   });
 
   test("conta só com Google não tem outro jeito de entrar (não pode desconectar)", async () => {
