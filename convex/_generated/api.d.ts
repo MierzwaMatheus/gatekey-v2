@@ -303,6 +303,7 @@ export declare const components: {
   authPassword: import("@convex-dev/auth/components/password/_generated/component.js").ComponentApi<"authPassword">;
   authEmail: import("@convex-dev/auth/components/email/_generated/component.js").ComponentApi<"authEmail">;
   authPasskey: import("@convex-dev/auth/components/passkey/_generated/component.js").ComponentApi<"authPasskey">;
+  authGoogle: import("@convex-dev/auth/components/google/_generated/component.js").ComponentApi<"authGoogle">;
   resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
   mcp: import("@convex-dev/mcp/_generated/component.js").ComponentApi<"mcp">;
 };
