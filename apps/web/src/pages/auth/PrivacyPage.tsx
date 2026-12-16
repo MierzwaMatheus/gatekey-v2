@@ -1,7 +1,7 @@
 import { AuthShell } from "@gatekey/ui";
 import { Link } from "react-router";
 
-const CONTACT_EMAIL = "mierzwa.designer@gmail.com";
+const CONTACT_EMAIL = "matheus@mmlo.app";
 
 const SECTIONS: { title: string; body: string[] }[] = [
   {
