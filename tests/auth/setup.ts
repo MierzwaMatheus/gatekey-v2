@@ -8,6 +8,7 @@ import {
 } from "@convex-dev/auth/components/email/test";
 import { registerPassword } from "@convex-dev/auth/components/password/test";
 import { registerPasskey } from "@convex-dev/auth/components/passkey/test";
+import { registerGoogleOauth } from "@convex-dev/auth/components/google/test";
 import schema from "../../convex/schema";
 
 const appModules = import.meta.glob("../../convex/**/*.ts");
@@ -21,6 +22,7 @@ export function createAuthTest() {
   registerPassword(t);
   registerEmail(t);
   registerPasskey(t);
+  registerGoogleOauth(t);
   registerResendStub(t);
   return {
     root: t,

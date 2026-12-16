@@ -38,6 +38,11 @@ export const authTables = {
      * Logins por passkey sempre dispensam MFA (`not_required`).
      */
     mfaRequired: v.optional(v.boolean()),
+    /**
+     * A pessoa desconectou o Google (#28): o login pelo Google não religa a conta sozinho
+     * pelo e-mail até ela liberar de novo na tela de conta (Conectar).
+     */
+    googleLinkBlocked: v.optional(v.boolean()),
   }),
 
   authSessionStates: defineTable({

@@ -11,6 +11,7 @@
 import type * as access from "../access.js";
 import type * as accessSchema from "../accessSchema.js";
 import type * as account_apps from "../account/apps.js";
+import type * as account_google from "../account/google.js";
 import type * as account_prefs from "../account/prefs.js";
 import type * as account_sessions from "../account/sessions.js";
 import type * as admin_access from "../admin/access.js";
@@ -147,6 +148,7 @@ declare const fullApi: ApiFromModules<{
   access: typeof access;
   accessSchema: typeof accessSchema;
   "account/apps": typeof account_apps;
+  "account/google": typeof account_google;
   "account/prefs": typeof account_prefs;
   "account/sessions": typeof account_sessions;
   "admin/access": typeof admin_access;

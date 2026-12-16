@@ -71,9 +71,14 @@ export const createUserGoogle = internalMutation({
       fail("GOOGLE_EMAIL_NOT_VERIFIED", "O Google não confirmou este e-mail.");
     }
     const email = normalizeEmail(profile.email);
-    const userId =
-      (await findUserIdByEmail(ctx, email)) ??
-      (await ctx.db.insert("users", { createdAt: Date.now() }));
+    const existing = await findUserIdByEmail(ctx, email);
+    if (existing !== null && (await ctx.db.get("users", existing))?.googleLinkBlocked === true) {
+      fail(
+        "GOOGLE_LINK_BLOCKED",
+        "O Google foi desconectado desta conta. Entre com senha ou passkey e conecte de novo.",
+      );
+    }
+    const userId = existing ?? (await ctx.db.insert("users", { createdAt: Date.now() }));
     await ctx.db.insert("googleIdentities", {
       userId,
       sub: profile.id,
