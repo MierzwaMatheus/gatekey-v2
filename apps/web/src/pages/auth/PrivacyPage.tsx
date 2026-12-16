@@ -34,9 +34,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   },
   {
     title: "Onde os dados ficam",
-    body: [
-      "Os dados ficam no Convex, onde o GateKey roda, e os e-mails saem pelo Resend.",
-    ],
+    body: ["Os dados ficam no Convex, onde o GateKey roda, e os e-mails saem pelo Resend."],
   },
   {
     title: "Seus direitos",
