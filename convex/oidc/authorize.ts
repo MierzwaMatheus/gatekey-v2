@@ -8,6 +8,7 @@ import { getSpaBaseUrl } from "./config";
 import { appDisplayName, buildDeniedReturnUrl } from "./denial";
 import { AUTH_CODE_TTL_MS, isUserBlocked, parseScopes } from "./store";
 import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
+import { isGoogleAllowed } from "../lib/googleLogin";
 
 function buildRedirectWithParams(
   redirectUri: string,
@@ -98,8 +99,12 @@ export const getAuthRequest = query({
       consentGranted = scopes.every((s) => grantedSet.has(s));
     }
 
+    const googleEnabled = isGoogleAllowed(client, tenant);
+    // Sessão aberta pelo Google não vale num app que não aceita Google (#28): pede novo login.
+    const googleSessionRejected = session?.authMethod === "google" && !googleEnabled;
     const requiresReauth =
-      req.prompt === "login" && (!session || session.authenticatedAt < req.createdAt);
+      googleSessionRejected ||
+      (req.prompt === "login" && (!session || session.authenticatedAt < req.createdAt));
 
     return {
       requestId: req.requestId,
@@ -111,6 +116,7 @@ export const getAuthRequest = query({
       branding: resolveEffectiveBranding(tenant, client),
       signupMode: client.signupMode,
       loginPage: client.loginPage,
+      googleEnabled,
       scopes,
       prompt: req.prompt,
       requiresReauth,
@@ -160,6 +166,13 @@ export const completeAuthorization = mutation({
     const client = await ctx.db.get("clients", req.clientDocId);
     if (!tenant || !client || client.disabled) {
       fail("CLIENT_DISABLED", "Aplicativo indisponível.");
+    }
+
+    if (session.authMethod === "google" && !isGoogleAllowed(client, tenant)) {
+      fail(
+        "GOOGLE_LOGIN_NOT_ALLOWED",
+        "Este aplicativo não aceita login com Google. Entre com senha ou passkey.",
+      );
     }
 
     const appName = appDisplayName(client);

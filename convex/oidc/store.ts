@@ -18,6 +18,7 @@ import { getPrimaryEmail } from "../lib/userEmails";
 import type { TokenUserContext } from "./claims";
 import { isOriginAllowed, resolveClientWebOrigins } from "./cors";
 import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
+import { isGoogleAllowed } from "../lib/googleLogin";
 
 export const AUTH_REQUEST_TTL_MS = 10 * 60 * 1000; // 10 min
 export const AUTH_CODE_TTL_MS = 60 * 1000; // 60 s
@@ -232,6 +233,13 @@ export const validateSsoForAuthorize = internalQuery({
       .withIndex("by_sessionId", (q) => q.eq("sessionId", sso.sessionId))
       .unique();
     if (isMfaBlocked(authState?.mfaStatus)) return null;
+
+    // Sessão aberta pelo Google só reaproveita em app que aceita Google (#28).
+    if (authState?.authMethod === "google") {
+      const client = await ctx.db.get("clients", clientDocId);
+      const tenant = await ctx.db.get("tenants", tenantId);
+      if (!client || !tenant || !isGoogleAllowed(client, tenant)) return null;
+    }
 
     // Usuário bloqueado não usa SSO
     if (await isUserBlocked(ctx, sso.userId, tenantId, clientDocId)) return null;
