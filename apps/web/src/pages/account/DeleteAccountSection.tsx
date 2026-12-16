@@ -68,8 +68,7 @@ export function DeleteAccountSection() {
         <SectionTitle>Zona de perigo</SectionTitle>
         <p className="text-xs text-gk-muted">
           Excluir a conta apaga seu login, e-mails, senha, passkeys, MFA e acessos, e encerra a
-          sessão em todos os apps. Os dados que cada app guarda ficam no próprio app. Não tem
-          volta.
+          sessão em todos os apps. Os dados que cada app guarda ficam no próprio app. Não tem volta.
         </p>
       </div>
 
@@ -118,8 +117,8 @@ export function DeleteAccountSection() {
       {step === "code" ? (
         <form onSubmit={handleConfirm} className="grid gap-3">
           <p className="text-sm text-gk-muted">
-            Mandamos um código para <strong className="text-gk-fg-strong">{email}</strong>. Ele
-            vale por 15 minutos.
+            Mandamos um código para <strong className="text-gk-fg-strong">{email}</strong>. Ele vale
+            por 15 minutos.
           </p>
           <div className="grid gap-1.5">
             <Label htmlFor="delete-account-code">Código do e-mail</Label>

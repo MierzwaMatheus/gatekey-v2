@@ -317,12 +317,10 @@ function scrub(value: unknown, emails: readonly string[]): unknown {
 export const scrubAudit = internalMutation({
   args: { emails: v.array(v.string()), cursor: v.union(v.string(), v.null()) },
   handler: async (ctx, { emails, cursor }) => {
-    const page = await ctx.db
-      .query("auditLog")
-      .paginate({
-        numItems: AUDIT_SCRUB_BATCH,
-        cursor,
-      } satisfies typeof paginationOptsValidator.type);
+    const page = await ctx.db.query("auditLog").paginate({
+      numItems: AUDIT_SCRUB_BATCH,
+      cursor,
+    } satisfies typeof paginationOptsValidator.type);
     for (const row of page.page) {
       if (row.details === undefined) continue;
       const before = JSON.stringify(row.details).toLowerCase();
