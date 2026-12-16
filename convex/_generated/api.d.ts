@@ -62,6 +62,7 @@ import type * as lib_clientIds from "../lib/clientIds.js";
 import type * as lib_clientSecret from "../lib/clientSecret.js";
 import type * as lib_emails from "../lib/emails.js";
 import type * as lib_errors from "../lib/errors.js";
+import type * as lib_googleLogin from "../lib/googleLogin.js";
 import type * as lib_grantInput from "../lib/grantInput.js";
 import type * as lib_grantVersion from "../lib/grantVersion.js";
 import type * as lib_inviteMailer from "../lib/inviteMailer.js";
@@ -197,6 +198,7 @@ declare const fullApi: ApiFromModules<{
   "lib/clientSecret": typeof lib_clientSecret;
   "lib/emails": typeof lib_emails;
   "lib/errors": typeof lib_errors;
+  "lib/googleLogin": typeof lib_googleLogin;
   "lib/grantInput": typeof lib_grantInput;
   "lib/grantVersion": typeof lib_grantVersion;
   "lib/inviteMailer": typeof lib_inviteMailer;

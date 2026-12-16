@@ -42,6 +42,8 @@ export const clientsTables = {
      * erro até o token velho vencer.
      */
     backchannelOnGrantChange: v.optional(v.boolean()),
+    /** Aceita login com Google (#28). Desligado por padrão; tenant com MFA obrigatório trava. */
+    allowGoogleLogin: v.optional(v.boolean()),
     signupMode,
     /** Perfil dado a quem se cadastra num client `open`. Sem ele, o acesso fica pendente. */
     defaultProfile: v.optional(v.string()),

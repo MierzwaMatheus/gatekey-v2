@@ -14,6 +14,7 @@ import {
   assertWebOrigins,
 } from "./lib/redirectUris";
 import { resolveSession } from "./lib/session";
+import { assertCanEnableGoogle } from "./lib/googleLogin";
 import {
   actor,
   branding,
@@ -44,6 +45,7 @@ export const create = internalMutation({
     webOrigins: v.optional(v.array(v.string())),
     backchannelLogoutUri: v.optional(v.string()),
     backchannelOnGrantChange: v.optional(v.boolean()),
+    allowGoogleLogin: v.optional(v.boolean()),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.string()),
     userPrefsMode: v.optional(userPrefsMode),
@@ -81,6 +83,7 @@ export const create = internalMutation({
 
     // Valida o resultado combinado com os padrões do tenant.
     resolveSession(tenant.sessionDefaults, args.session);
+    if (args.allowGoogleLogin === true) assertCanEnableGoogle(tenant);
 
     const mappers = args.mappers ?? [];
     assertMappers(mappers);
@@ -110,6 +113,7 @@ export const create = internalMutation({
       webOrigins,
       backchannelLogoutUri: args.backchannelLogoutUri,
       backchannelOnGrantChange: args.backchannelOnGrantChange,
+      allowGoogleLogin: args.allowGoogleLogin,
       signupMode: mode,
       defaultProfile: args.defaultProfile,
       userPrefsMode: args.userPrefsMode ?? "shared",
@@ -191,6 +195,7 @@ export const update = internalMutation({
     /** `null` remove. */
     backchannelLogoutUri: v.optional(v.union(v.string(), v.null())),
     backchannelOnGrantChange: v.optional(v.boolean()),
+    allowGoogleLogin: v.optional(v.boolean()),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.union(v.string(), v.null())),
     userPrefsMode: v.optional(userPrefsMode),
@@ -236,6 +241,10 @@ export const update = internalMutation({
     }
     if (args.backchannelOnGrantChange !== undefined) {
       patch.backchannelOnGrantChange = args.backchannelOnGrantChange;
+    }
+    if (args.allowGoogleLogin !== undefined) {
+      if (args.allowGoogleLogin) assertCanEnableGoogle(tenant);
+      patch.allowGoogleLogin = args.allowGoogleLogin;
     }
     const nextSignupMode = args.signupMode ?? client.signupMode;
     if (args.signupMode !== undefined) {
