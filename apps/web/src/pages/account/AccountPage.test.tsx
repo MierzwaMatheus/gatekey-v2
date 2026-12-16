@@ -30,6 +30,10 @@ vi.mock("convex/react", () => ({
   useAction: () => mockActionFn,
 }));
 
+vi.mock("@convex-dev/auth/methods/google/react", () => ({
+  useSignInWithGoogle: () => ({ signIn: vi.fn() }),
+}));
+
 vi.mock("@convex-dev/auth/react", () => ({
   useAuthActions: () => ({ signOut: mockSignOut }),
 }));

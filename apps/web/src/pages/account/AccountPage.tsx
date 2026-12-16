@@ -26,6 +26,7 @@ import {
 import { registerPasskeyWithBrowser, type PasskeyCreationOptionsJSON } from "../../lib/webauthn";
 import { formatTimestamp } from "../admin/adminUtils";
 import { ProfileSection } from "./ProfileSection";
+import { GoogleSection } from "./GoogleSection";
 import { useUserLook } from "../../lib/useUserLook";
 
 function formatPasswordError(error: {
@@ -631,7 +632,11 @@ function SessionsSection({ enabled }: { enabled: boolean }) {
                 <div className="grid gap-0.5">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-gk-fg-strong">
-                      {item.authMethod === "emailPasskey" ? "Passkey" : "E-mail e senha"}
+                      {item.authMethod === "emailPasskey"
+                        ? "Passkey"
+                        : item.authMethod === "google"
+                          ? "Google"
+                          : "E-mail e senha"}
                     </span>
                     {item.isCurrent ? (
                       <span className="rounded border border-gk-lime/40 bg-gk-lime/10 px-2 py-0.5 font-mono text-[10px] uppercase text-gk-lime">
@@ -720,6 +725,7 @@ export function AccountPage() {
           <ProfileSection enabled={queriesEnabled} />
           <PasswordSection />
           <PasskeysSection enabled={queriesEnabled} />
+          <GoogleSection enabled={queriesEnabled} />
           <MfaSection enabled={queriesEnabled} />
           <SessionsSection enabled={queriesEnabled} />
 
