@@ -145,6 +145,40 @@ describe("AccessSchemaSection — nova UX", () => {
     expect(screen.getByTestId("profile-dim-chip-0-loja")).toBeInTheDocument();
   });
 
+  it("perfil ganha texto próprio de convite e salva no schema", async () => {
+    queryResolver = (name) => {
+      if (name === "admin/accessSchema:get") return null;
+      if (name === "admin/clients:listByTenant") {
+        return [{ _id: CLIENT_ID, name: "Portal", clientId: "gk_1", tenantId: TENANT_ID }];
+      }
+      if (name === "admin/entities:listTypes") return [];
+      return null;
+    };
+    mockMutationFn.mockResolvedValueOnce(1);
+    renderSection();
+    fireEvent.click(screen.getByRole("button", { name: /níveis de acesso/i }));
+    fireEvent.click(screen.getAllByRole("button", { name: /regras avançadas/i })[1]!);
+    fireEvent.change(screen.getByLabelText("Quem convida"), {
+      target: { value: "Oficina Exemplo" },
+    });
+    fireEvent.change(screen.getByLabelText("Para quê"), {
+      target: { value: "acompanhar seu carro" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /salvar schema/i }));
+    await waitFor(() =>
+      expect(mockMutationFn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          profiles: expect.arrayContaining([
+            expect.objectContaining({
+              key: "editor",
+              invite: { sender: "Oficina Exemplo", purpose: "acompanhar seu carro" },
+            }),
+          ]),
+        }),
+      ),
+    );
+  });
+
   it("abre guia visual Como funciona e modal Ver JSON", () => {
     queryResolver = (name) => {
       if (name === "admin/clients:listByTenant") {

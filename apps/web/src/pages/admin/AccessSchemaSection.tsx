@@ -805,6 +805,50 @@ function AccessSchemaEditor({
                           </label>
                         </div>
 
+                        <div className="grid gap-1.5">
+                          <span className="text-[11px] text-gk-muted">
+                            Convite em nome do app (vazio = texto padrão):{" "}
+                            {prof.invite?.sender.trim() || "Nome do app"} te convidou para{" "}
+                            {prof.invite?.purpose.trim() || "…"}
+                          </span>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            <Input
+                              aria-label="Quem convida"
+                              placeholder="Quem convida (ex: Oficina Exemplo)"
+                              maxLength={60}
+                              value={prof.invite?.sender ?? ""}
+                              onChange={(e) => {
+                                const next = [...draft.profiles];
+                                next[idx] = {
+                                  ...prof,
+                                  invite: {
+                                    sender: e.target.value,
+                                    purpose: prof.invite?.purpose ?? "",
+                                  },
+                                };
+                                setProfiles(next);
+                              }}
+                            />
+                            <Input
+                              aria-label="Para quê"
+                              placeholder="Para quê (ex: acompanhar seu carro)"
+                              maxLength={80}
+                              value={prof.invite?.purpose ?? ""}
+                              onChange={(e) => {
+                                const next = [...draft.profiles];
+                                next[idx] = {
+                                  ...prof,
+                                  invite: {
+                                    sender: prof.invite?.sender ?? "",
+                                    purpose: e.target.value,
+                                  },
+                                };
+                                setProfiles(next);
+                              }}
+                            />
+                          </div>
+                        </div>
+
                         {prof.dimensions.length > 0 ? (
                           <div className="grid gap-1">
                             <span className="text-[11px] text-gk-muted">
