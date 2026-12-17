@@ -27,6 +27,9 @@ const legacyAccessModifier = v.object({
 });
 
 /** Perfil (nível de acesso) do app. */
+/** Texto próprio do convite: "<sender> te convidou para <purpose>". */
+export const invitePresentation = v.object({ sender: v.string(), purpose: v.string() });
+
 export const accessProfile = v.object({
   key: v.string(),
   name: v.optional(v.string()),
@@ -45,6 +48,8 @@ export const accessProfile = v.object({
   atLeastOne: v.optional(v.boolean()),
   /** Quem tem este perfil gerencia as pessoas deste app (painel, MCP e API). */
   managesUsers: v.optional(v.boolean()),
+  /** Convite deste perfil sai em nome do app (ex.: cliente final). Ausente = texto padrão. */
+  invite: v.optional(invitePresentation),
   /** Formato antigo (migração converte em `permissions`). */
   modifiers: v.optional(v.array(v.string())),
   /** Formato antigo (migração converte em `defaultPermissions`). */
@@ -174,6 +179,8 @@ export const accessTables = {
     ),
     expiresAt: v.number(),
     invitedBy: v.optional(v.id("users")),
+    /** Texto do perfil na hora do envio; a página do convite mostra o mesmo do e-mail. */
+    presentation: v.optional(invitePresentation),
     acceptedBy: v.optional(v.id("users")),
     acceptedAt: v.optional(v.number()),
   })

@@ -42,6 +42,7 @@ export type ProfileRule = {
   defaultPermissions?: string[];
   exclusive?: boolean;
   atLeastOne?: boolean;
+  invite?: { sender: string; purpose: string };
 };
 
 /**
@@ -99,6 +100,15 @@ export function findGrantConflict(
  * Regras que não dependem do banco. `entityType` existente é checado à parte,
  * porque depende do tenant.
  */
+const INVITE_SENDER_MAX = 60;
+const INVITE_PURPOSE_MAX = 80;
+
+/** O texto vai no assunto do e-mail: curto e numa linha só. */
+function isInviteText(text: string, max: number) {
+  // eslint-disable-next-line no-control-regex
+  return text.trim() !== "" && text.length <= max && !/[\u0000-\u001f\u007f]/.test(text);
+}
+
 export function validateAccessSchema(s: AccessSchemaInput) {
   assertUniqueKeys(s.profiles, "Perfil");
   assertUniqueKeys(s.permissions, "Permissão");
@@ -142,6 +152,21 @@ export function validateAccessSchema(s: AccessSchemaInput) {
       if (visited.has(next)) fail("DEPENDENCY_CYCLE", `Ciclo de dependsOn a partir de "${d.key}".`);
       visited.add(next);
       next = dims.get(next)?.dependsOn;
+    }
+  }
+
+  for (const p of s.profiles) {
+    if (
+      p.invite &&
+      !(
+        isInviteText(p.invite.sender, INVITE_SENDER_MAX) &&
+        isInviteText(p.invite.purpose, INVITE_PURPOSE_MAX)
+      )
+    ) {
+      fail(
+        "INVALID_INVITE_TEXT",
+        `Perfil "${p.key}": o convite precisa de quem convida (até ${INVITE_SENDER_MAX} letras) e para quê (até ${INVITE_PURPOSE_MAX}), numa linha só.`,
+      );
     }
   }
 

@@ -139,7 +139,26 @@ export function inviteEmail(args: {
   inviteeEmail: string;
   link: string;
   expiresAt: number;
+  /** Texto próprio do perfil: o convite sai em nome do app, sem citar tenant nem pessoa. */
+  presentation?: { sender: string; purpose: string };
 }): EmailWithSubject {
+  if (args.presentation) {
+    const subject = `${args.presentation.sender} te convidou para ${args.presentation.purpose}`;
+    return {
+      subject,
+      ...renderEmail({
+        preheader: "Aceite o convite para começar.",
+        title: subject,
+        paragraphs: ["Seu acesso já está pronto: é só aceitar o convite e entrar."],
+        details: [
+          { label: "Entre com o e-mail", value: args.inviteeEmail },
+          { label: "Convite vale até", value: formatDateBr(args.expiresAt) },
+        ],
+        button: { label: "Aceitar convite", url: args.link },
+        note: "Ainda não tem conta? O link leva para o cadastro; use o mesmo e-mail deste convite. Se não esperava este convite, ignore este e-mail.",
+      }),
+    };
+  }
   const who = args.inviterName ?? args.inviterEmail ?? "Um administrador";
   const inviter =
     args.inviterName && args.inviterEmail
