@@ -46,6 +46,31 @@ const valid = {
 };
 
 describe("accessSchema.set", () => {
+  test("perfil guarda o texto próprio do convite e recusa texto vazio, longo ou com quebra", async () => {
+    const { t, clientId } = await setup();
+    const save = (invite: { sender: string; purpose: string }) =>
+      t.mutation(internal.accessSchema.set, {
+        actor: system,
+        clientId,
+        profiles: [{ key: "cliente", dimensions: [], invite }],
+        permissions: [],
+        dimensions: [],
+      });
+    const ok = { sender: "Oficina Exemplo", purpose: "acompanhar seu carro" };
+    await save(ok);
+    const s = await t.query(internal.accessSchema.get, { clientId });
+    expect(s?.profiles[0]?.invite).toEqual(ok);
+    for (const bad of [
+      { ...ok, sender: " " },
+      { ...ok, purpose: "" },
+      { ...ok, sender: "a".repeat(61) },
+      { ...ok, purpose: "a".repeat(81) },
+      { ...ok, sender: "Oficina\nBcc: x@y.z" },
+    ]) {
+      await expect(save(bad)).rejects.toThrow(/INVALID_INVITE_TEXT/);
+    }
+  });
+
   test("grava, consulta e versiona", async () => {
     const { t, clientId } = await setup();
     await t.mutation(internal.accessSchema.set, { actor: system, clientId, ...valid });
