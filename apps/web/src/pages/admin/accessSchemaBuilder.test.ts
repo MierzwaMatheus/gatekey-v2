@@ -12,6 +12,15 @@ import {
   type SchemaDraft,
 } from "./accessSchemaBuilder";
 
+const EMPTY_PROFILE = {
+  key: "",
+  name: "",
+  description: "",
+  dimensions: [],
+  multiple: [],
+  defaultPermissions: [],
+};
+
 describe("accessSchemaBuilder", () => {
   it("slugifyKey gera chaves válidas em português e trata números/acentos", () => {
     expect(slugifyKey("Gerente Regional")).toBe("gerente_regional");
@@ -79,6 +88,26 @@ describe("accessSchemaBuilder", () => {
     expect(togglePermission(perms, ["homologacao", "editor", "gestor"], "editor")).toEqual([
       "homologacao",
     ]);
+  });
+
+  it("texto próprio do convite: ida e volta, e some quando os dois campos ficam vazios", () => {
+    const base = { ...EMPTY_PROFILE, key: "cliente" };
+    const doc = (invite?: { sender: string; purpose: string }) =>
+      toSchemaPayload({ dimensions: [], permissions: [], profiles: [{ ...base, invite }] });
+    const text = { sender: "Oficina Exemplo", purpose: "acompanhar seu carro" };
+    const payload = doc({ sender: " Oficina Exemplo ", purpose: "acompanhar seu carro" });
+    expect(payload.profiles[0]?.invite).toEqual(text);
+    const back = fromSchemaDoc({
+      ...payload,
+      _id: "s1" as never,
+      _creationTime: 1,
+      tenantId: "t1" as never,
+      clientId: "c1" as never,
+      version: 1,
+    });
+    expect(back.profiles[0]?.invite).toEqual(text);
+    expect(doc({ sender: " ", purpose: "" }).profiles[0]).not.toHaveProperty("invite");
+    expect(doc().profiles[0]).not.toHaveProperty("invite");
   });
 
   it("toSchemaPayload e fromSchemaDoc preservam todas as regras avançadas", () => {

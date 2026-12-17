@@ -59,6 +59,8 @@ export type ProfileDraft = {
   exclusive?: boolean;
   atLeastOne?: boolean;
   managesUsers?: boolean;
+  /** Texto próprio do convite; os dois campos vazios = texto padrão. */
+  invite?: { sender: string; purpose: string };
 };
 
 export type PermissionDraft = {
@@ -518,6 +520,7 @@ export function fromSchemaDoc(schema: Doc<"accessSchemas"> | null | undefined): 
         ...(p.exclusive !== undefined ? { exclusive: p.exclusive } : {}),
         ...(p.atLeastOne !== undefined ? { atLeastOne: p.atLeastOne } : {}),
         ...(p.managesUsers !== undefined ? { managesUsers: p.managesUsers } : {}),
+        ...(p.invite ? { invite: { ...p.invite } } : {}),
         defaultPermissions: [...(p.defaultPermissions ?? p.defaultScopes ?? [])],
       };
     }),
@@ -541,6 +544,9 @@ export function toSchemaPayload(draft: SchemaDraft) {
       ...(p.exclusive !== undefined ? { exclusive: p.exclusive } : {}),
       ...(p.atLeastOne ? { atLeastOne: true } : {}),
       ...(p.managesUsers ? { managesUsers: true } : {}),
+      ...(p.invite && (p.invite.sender.trim() || p.invite.purpose.trim())
+        ? { invite: { sender: p.invite.sender.trim(), purpose: p.invite.purpose.trim() } }
+        : {}),
       ...(p.defaultPermissions.length > 0 ? { defaultPermissions: p.defaultPermissions } : {}),
     })),
     permissions: draft.permissions.map((p) => ({

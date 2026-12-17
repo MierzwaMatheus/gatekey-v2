@@ -14,6 +14,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
+import { getAccessSchema } from "./accessSchema";
 import { recordAudit, withAuditOrigin } from "./audit";
 import { requireVerifiedUser } from "./admin/auth";
 import { setUserClientGrants, validateGrantSet, type GrantInput } from "./grants";
@@ -62,6 +63,9 @@ export async function pendingAccessOf(ctx: QueryCtx, inviteId: Id<"tenantInvites
     .collect();
 }
 
+/** App e perfil que motivaram o convite; o perfil pode ter texto próprio de convite. */
+const forProfile = v.object({ clientId: v.id("clients"), profile: v.string() });
+
 /** Grava o convite (o token em claro só existe na action `send`). */
 export const create = internalMutation({
   args: {
@@ -73,6 +77,7 @@ export const create = internalMutation({
     tokenHash: v.string(),
     expiresInSec: v.optional(v.number()),
     invitedBy: v.optional(v.id("users")),
+    forProfile: v.optional(forProfile),
   },
   handler: async (ctx, args) => {
     const tenant = await ctx.db.get("tenants", args.tenantId);
@@ -86,6 +91,12 @@ export const create = internalMutation({
     const open = (await pendingTenantInvites(ctx, args.tenantId)).find((i) => i.email === email);
     if (open) fail("DUPLICATE_INVITE", "Já existe um convite pendente para este e-mail.");
 
+    const access = args.forProfile ? await getAccessSchema(ctx, args.forProfile.clientId) : null;
+    const presentation =
+      access?.tenantId === args.tenantId
+        ? access.profiles.find((p) => p.key === args.forProfile?.profile)?.invite
+        : undefined;
+
     const expiresAt = Date.now() + ttl * 1000;
     const inviteId = await ctx.db.insert("tenantInvites", {
       tenantId: args.tenantId,
@@ -95,6 +106,7 @@ export const create = internalMutation({
       status: "pending",
       expiresAt,
       invitedBy: args.invitedBy,
+      presentation,
     });
     await recordAudit(ctx, {
       actor: args.actor,
@@ -116,6 +128,7 @@ export const create = internalMutation({
       email,
       expiresAt,
       inviter,
+      presentation,
       tenant: { slug: tenant.slug, name: tenant.branding?.displayName ?? tenant.name },
     };
   },
@@ -131,6 +144,7 @@ export const send = internalAction({
     name: v.optional(v.string()),
     expiresInSec: v.optional(v.number()),
     invitedBy: v.optional(v.id("users")),
+    forProfile: v.optional(forProfile),
   },
   handler: async (
     ctx,
@@ -154,6 +168,7 @@ export const send = internalAction({
         inviteeEmail: created.email,
         link,
         expiresAt: created.expiresAt,
+        presentation: created.presentation,
       });
       await ctx.runMutation(components.resend.lib.sendEmail, {
         options: {
@@ -368,6 +383,7 @@ export const getByToken = query({
       email: invite.email,
       tenantName: tenant?.branding?.displayName ?? tenant?.name ?? "",
       tenantSlug: tenant?.slug ?? "",
+      presentation: invite.presentation ?? null,
       status: isOpen(invite)
         ? ("pending" as const)
         : invite.status === "pending"

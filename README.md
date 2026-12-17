@@ -8,83 +8,85 @@
 <br />
 <br />
 
-### _Uma porta só para todos os seus apps._
+### _One door for all your apps._
 
-Servidor de login e de acesso, multi-empresa, feito em Convex. Seus apps entram pelo GateKey,
-recebem um token que já diz **o que cada pessoa pode fazer** e deixam de cuidar de senha,
-cadastro, passkey e permissão.
+Multi-tenant login and access server, built on Convex. Your apps sign people in through GateKey,
+get a token that already says **what each person can do**, and stop dealing with passwords,
+sign-up, passkeys and permissions.
+
+**English** · [Português](./README.pt-BR.md)
 
 <br />
 
-[![Licença](https://img.shields.io/badge/licen%C3%A7a-AGPL--3.0-B670F8?style=flat-square)](./LICENSE)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-B670F8?style=flat-square)](./LICENSE)
 [![Stack](https://img.shields.io/badge/Convex%20%2B%20React-141414?style=flat-square)](https://convex.dev)
-[![Protocolo](https://img.shields.io/badge/OIDC%20%2F%20OAuth%202.1-BEF264?style=flat-square&labelColor=141414)](./docs/oidc.md)
-[![MCP](https://img.shields.io/badge/MCP-pronto-B670F8?style=flat-square)](./docs/mcp.md)
+[![Protocol](https://img.shields.io/badge/OIDC%20%2F%20OAuth%202.1-BEF264?style=flat-square&labelColor=141414)](./docs/oidc.md)
+[![MCP](https://img.shields.io/badge/MCP-ready-B670F8?style=flat-square)](./docs/mcp.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-141414?style=flat-square)](https://www.typescriptlang.org)
 
-</div>
+<br />
+
+## What is GateKey
+
+Every new app starts with the same chores: login screen, sign-up, forgot password, email
+confirmation, who is an admin, who can only read. Each app does it its own way, and people end up
+with a different password for each one.
+
+GateKey takes that out of the apps. It is the identity provider (OIDC / OAuth 2.1) and also the
+place where you decide **who can access what**: profiles, permissions and even "manager of store X
+only". The app gets a signed token with all of it and only has to verify it.
+
+> Running in production at [auth.mmlo.app](https://auth.mmlo.app), with
+> [MY·SHORT](https://short.mmlo.app) and [Tucano](https://tucano.mmlo.app) already migrated.
+
+> The UI, the emails and the guides under `docs/` are currently in Portuguese (pt-BR).
 
 <br />
 
-## O que é o GateKey
+## What you get
 
-Todo app novo começa pelo mesmo trabalho repetido: tela de login, cadastro, esqueci a senha,
-confirmação de e-mail, quem é admin, quem só pode ver. Cada app faz do seu jeito, e a pessoa
-acaba com uma senha diferente em cada um.
-
-O GateKey tira isso dos apps. Ele é o provedor de identidade (OIDC / OAuth 2.1) e também o lugar
-onde você decide **quem acessa o quê**: perfis, permissões e até "gerente só da loja X". O app
-recebe um token assinado com tudo isso e só precisa conferir.
-
-> Em produção em [auth.mmlo.app](https://auth.mmlo.app), com o [MY·SHORT](https://short.mmlo.app)
-> e o [Tucano](https://tucano.mmlo.app) já migrados.
-
-<br />
-
-## O que vem pronto
-
-|     | Recurso                              | O que entrega                                                                                                       |
-| --- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| 🔐  | **Login completo**                   | Senha, passkey, MFA por app autenticador, confirmação de e-mail e troca de senha por link, com e-mails em português |
-| 🏢  | **Multi-empresa**                    | Cada tenant tem o próprio endereço (`/t/<slug>`), apps, pessoas e marca. Uma conta entra em vários tenants          |
-| 🧭  | **SSO entre apps**                   | Entrou num app, os outros abrem sem pedir senha de novo                                                             |
-| 🎛️  | **Acesso por app**                   | Cada app declara perfis, permissões, extras e onde o perfil vale. O GateKey recusa o que não cabe                   |
-| 🗂️  | **Entidades**                        | Regionais, lojas, equipes em árvore, para dizer "gerente da Loja Curitiba"                                          |
-| ⛔  | **Suspensão na hora**                | Suspender ou tirar o acesso derruba a pessoa no app e no agente dele imediatamente                                  |
-| ✉️  | **Convites e cadastro**              | Cadastro aberto com perfil padrão, só por convite ou com aprovação                                                  |
-| 🙋  | **Painel para todos**                | Admin gerencia tenants, apps e pessoas; qualquer usuário vê os apps em que tem acesso e edita o próprio perfil      |
-| 🔔  | **Preferências, avisos e novidades** | Nome, foto, tema e cor valem em todos os apps; sino de notificações e carrossel de novidades prontos no SDK         |
-| 🧩  | **API de gestão**                    | O servidor de cada app concede acesso, convida e notifica por HTTP                                                  |
-| 🤖  | **MCP**                              | Tudo o que o painel faz, um agente (Claude, ChatGPT) também faz, com a autorização de quem conectou                 |
-| 🔑  | **Chaves que giram**                 | Assinatura RS256 com rotação e sobreposição de chaves, JWKS público por tenant                                      |
-| 📜  | **Auditoria**                        | Quem fez o quê, por qual caminho (painel, MCP, API), com busca e retenção configurável                              |
+|     | Feature                                | What it does                                                                                                |
+| --- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 🔐  | **Complete login**                     | Password, passkey, MFA with an authenticator app, email confirmation and password reset by link             |
+| 🏢  | **Multi-tenant**                       | Each tenant has its own address (`/t/<slug>`), apps, people and brand. One account can join several tenants |
+| 🧭  | **SSO across apps**                    | Sign in to one app and the others open without asking for the password again                                |
+| 🎛️  | **Per-app access**                     | Each app declares profiles, permissions, extras and where a profile applies. GateKey rejects what doesn't fit |
+| 🗂️  | **Entities**                           | Regions, stores and teams in a tree, so you can say "manager of the Curitiba store"                         |
+| ⛔  | **Immediate suspension**               | Suspending someone or removing access kicks them out of the app and of their agent right away               |
+| ✉️  | **Invites and sign-up**                | Open sign-up with a default profile, invite only, or with approval                                          |
+| 🙋  | **A panel for everyone**               | Admins manage tenants, apps and people; any user sees their apps and edits their own profile                |
+| 🔔  | **Preferences, notices and changelog** | Name, photo, theme and color apply to every app; notification bell and what's-new carousel in the SDK       |
+| 🧩  | **Management API**                     | Each app's server grants access, invites and notifies over HTTP                                             |
+| 🤖  | **MCP**                                | Everything the panel does, an agent (Claude, ChatGPT) can do too, authorized by whoever connected it        |
+| 🔑  | **Rotating keys**                      | RS256 signing with key rotation and overlap, public JWKS per tenant                                         |
+| 📜  | **Audit log**                          | Who did what and through which path (panel, MCP, API), searchable, with configurable retention              |
 
 <br />
 
-## Como funciona
+## How it works
 
 ```mermaid
 sequenceDiagram
-    participant P as Pessoa
-    participant A as Seu app (React + Convex)
+    participant P as Person
+    participant A as Your app (React + Convex)
     participant G as GateKey
-    P->>A: Entrar
+    P->>A: Sign in
     A->>G: /t/mmlo/authorize (PKCE)
-    G->>P: Login, passkey ou MFA (ou SSO, se já entrou)
-    G->>A: código
+    G->>P: Password, passkey or MFA (or SSO, if already signed in)
+    G->>A: code
     A->>G: /t/mmlo/token
-    G-->>A: access token com perfis e permissões
-    A->>A: Convex confere a assinatura pelo JWKS do tenant
-    A->>P: Abre o app com o que ela pode fazer
+    G-->>A: access token with profiles and permissions
+    A->>A: Convex verifies the signature against the tenant's JWKS
+    A->>P: Opens the app with what they are allowed to do
 ```
 
-O app continua com o **próprio Convex** para os dados dele. O GateKey só diz quem é a pessoa e o
-que ela pode fazer: o Convex do app valida o token direto no JWKS do tenant, sem chamada extra
-por requisição.
+The app keeps its **own Convex** for its data. GateKey only says who the person is and what they
+can do: the app's Convex validates the token directly against the tenant's JWKS, with no extra
+call per request.
 
 <br />
 
-## Integrar um app
+## Integrating an app
 
 ```tsx
 // src/main.tsx
@@ -101,49 +103,51 @@ por requisição.
 ```
 
 ```ts
-// convex/pedidos.ts
-export const listar = query({
-  args: { loja: v.string() },
-  handler: async (ctx, { loja }) => {
-    await requireAccess(ctx, { profile: "gerente", scope: "pedidos:ler", dimension: { loja } });
+// convex/orders.ts
+export const list = query({
+  args: { store: v.string() },
+  handler: async (ctx, { store }) => {
+    await requireAccess(ctx, { profile: "manager", scope: "orders:read", dimension: { store } });
     // ...
   },
 });
 ```
 
-- [Guia de integração](./docs/sdk.md): do cadastro do app à tela de login, permissões e menu do usuário.
-- [Migrar um app que já existe](./docs/migracao.md): roteiro, ordem de publicação e armadilhas.
-- [Token](./docs/token.md), [OIDC](./docs/oidc.md), [API de gestão](./docs/management-api.md) e [MCP](./docs/mcp.md).
+Guides (in Portuguese):
+
+- [Integration guide](./docs/sdk.md): from registering the app to the login screen, permissions and user menu.
+- [Migrating an existing app](./docs/migracao.md): steps, publishing order and pitfalls.
+- [Token](./docs/token.md), [OIDC](./docs/oidc.md), [Management API](./docs/management-api.md) and [MCP](./docs/mcp.md).
 
 <br />
 
-## Estrutura
+## Layout
 
 ```
-convex/            backend: OIDC, acesso, painel, API de gestão, MCP, e-mails, chaves
-apps/web/          site: login, consentimento, Minha conta e painel /admin
-packages/sdk-react/    @gatekey/react: login, sessão, hooks, UserMenu, sino, novidades
-packages/sdk-convex/   @gatekey/convex: auth.config, requireAccess, ponte com o Convex
-packages/ui/       componentes e marca
-examples/          app de exemplo (React + Convex)
-scripts/           migração de senhas de apps antigos
-docs/              guias e decisões
+convex/            backend: OIDC, access, panel, management API, MCP, emails, keys
+apps/web/          web app: login, consent, My account and the /admin panel
+packages/sdk-react/    @gatekey/react: login, session, hooks, UserMenu, bell, what's new
+packages/sdk-convex/   @gatekey/convex: auth.config, requireAccess, Convex bridge
+packages/ui/       components and brand
+examples/          sample app (React + Convex)
+scripts/           password migration from older apps
+docs/              guides and decisions
 ```
 
 <br />
 
-## Rodando localmente
+## Running locally
 
-Requisitos: Node 22+, pnpm e uma conta no [Convex](https://convex.dev).
+You need Node 22+, pnpm and a [Convex](https://convex.dev) account.
 
 ```bash
 pnpm install
-npx convex dev          # cria/usa o deployment de desenvolvimento
-pnpm dev:web            # site em http://localhost:5173
+npx convex dev          # creates/uses the development deployment
+pnpm dev:web            # web app at http://localhost:5173
 ```
 
-Variáveis do Convex usadas em produção: `SITE_URL`, `ISSUER_BASE_URL`, `RP_ID` (passkeys),
-as chaves de cifra do chaveiro e as do [Resend](https://resend.com) para e-mail.
+Convex variables used in production: `SITE_URL`, `ISSUER_BASE_URL`, `RP_ID` (passkeys),
+the keyring encryption keys and the [Resend](https://resend.com) ones for email.
 
 ```bash
 pnpm test        # Vitest + convex-test
@@ -151,20 +155,20 @@ pnpm typecheck
 pnpm lint
 ```
 
-O projeto é feito em TDD: teste falhando antes do código, um commit por passo.
+The project is built with TDD: a failing test before the code, one commit per step.
 
 <br />
 
-## Licença
+## License
 
-- **Servidor, site e painel**: [GNU AGPL-3.0](./LICENSE). Você pode usar, estudar, mudar e
-  redistribuir. Se oferecer uma versão modificada como serviço pela rede, precisa disponibilizar o
-  código dessa versão para quem usa.
-- **SDKs** (`@gatekey/react` e `@gatekey/convex`): MIT. Seu app pode usar o GateKey sem mudar a
-  licença dele.
+- **Server, web app and panel**: [GNU AGPL-3.0](./LICENSE). You can use, study, change and
+  redistribute it. If you offer a modified version as a network service, you must make the source of
+  that version available to its users.
+- **SDKs** (`@gatekey/react` and `@gatekey/convex`): MIT. Your app can use GateKey without changing
+  its own license.
 
 <br />
 
 <div align="center">
-<sub>Feito por <a href="https://mmlo.app">mmlo.</a></sub>
+<sub>Made by <a href="https://mmlo.app">mmlo.</a></sub>
 </div>

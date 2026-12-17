@@ -206,6 +206,7 @@ export const invite = internalAction({
         tenantId,
         email,
         name,
+        forProfile: { clientId, profile: input.profile },
       });
       inviteId = sent.inviteId;
       emailSent = sent.emailSent;

@@ -414,6 +414,7 @@ export async function runInviteOrGrantScoped(
     tenantId: prep.tenantId,
     email: prep.email,
     name,
+    forProfile: grants.length === 1 ? { clientId, profile: grants[0]!.profile } : undefined,
   });
   await ctx.runMutation(internal.delegatedUsers.setScopedInviteAccessInternal, {
     actorUserId,

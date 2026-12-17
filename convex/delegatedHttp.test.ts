@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import { sentEmails } from "../tests/auth/setup";
 import { createOidcTest } from "../tests/oidc/setup";
 import { tenantIssuer } from "./oidc/config";
 
@@ -218,5 +219,68 @@ describe("HTTP API: /t/<slug>/api/user-management", () => {
       headers: { Authorization: `Bearer ${idToken}` },
     });
     expect(idTokenRes.status).toBe(401);
+  });
+
+  test("convite de perfil com texto próprio sai em nome do app; os outros perfis seguem no padrão", async () => {
+    const { root } = createOidcTest();
+    const admin = await registerUser(root);
+    const tenantId = await root.mutation(internal.tenants.create, {
+      actor: system,
+      slug: "clientes",
+      name: "Clientes",
+    });
+    const clientDocId = await root.mutation(internal.clients.create, {
+      actor: system,
+      tenantId,
+      name: "Oficina",
+      publicId: "oficina",
+      type: "public",
+      redirectUris: ["https://oficina.test/callback"],
+    });
+    const presentation = { sender: "Oficina Exemplo", purpose: "acompanhar seu carro" };
+    await root.mutation(internal.accessSchema.set, {
+      actor: system,
+      clientId: clientDocId,
+      profiles: [
+        { key: "admin", dimensions: [], managesUsers: true },
+        { key: "operador", dimensions: [] },
+        { key: "cliente", dimensions: [], invite: presentation },
+      ],
+      permissions: [],
+      dimensions: [],
+    });
+    await root.mutation(internal.grants.grant, {
+      actor: system,
+      clientId: clientDocId,
+      userId: admin,
+      profile: "admin",
+    });
+    const { token } = await root.action(internal.keyring.actions.sign, {
+      issuer: tenantIssuer("clientes"),
+      audience: "oficina",
+      subject: admin,
+      ttlSeconds: 300,
+      typ: "at+jwt",
+      payload: { gv: 1 },
+    });
+    const invite = async (email: string, profile: string) => {
+      const res = await root.fetch("/t/clientes/api/user-management/users/invite", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ email, grants: [{ profile }] }),
+      });
+      expect(res.status).toBe(201);
+      const mail = (await sentEmails(root)).find((m) => m.to.includes(email))!;
+      const inviteToken = decodeURIComponent(/token=([^\s"&<]+)/.exec(mail.text ?? "")![1]!);
+      return { mail, page: await root.query(api.tenantInvites.getByToken, { token: inviteToken }) };
+    };
+
+    const cliente = await invite("ana@oficina.test", "cliente");
+    expect(cliente.mail.subject).toBe("Oficina Exemplo te convidou para acompanhar seu carro");
+    expect(cliente.page?.presentation).toEqual(presentation);
+
+    const operador = await invite("beto@oficina.test", "operador");
+    expect(operador.mail.subject).toContain("te convidou para Clientes");
+    expect(operador.page?.presentation).toBeNull();
   });
 });

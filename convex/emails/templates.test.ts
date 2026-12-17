@@ -31,6 +31,28 @@ describe("modelo de e-mail", () => {
     expect(mail.html).toContain("17/12/2026");
     expect(mail.html).toContain(">Aceitar convite<");
   });
+
+  test("perfil com texto próprio: o convite sai em nome do app, sem tenant nem quem convidou", () => {
+    const mail = inviteEmail({
+      tenantName: "Clientes",
+      inviterName: "Matheus",
+      inviterEmail: "matheus@mmlo.app",
+      inviteeEmail: "ana@mmlo.app",
+      link: "https://auth.mmlo.app/convite?token=t",
+      expiresAt: Date.UTC(2026, 11, 17, 12),
+      presentation: { sender: "Oficina Exemplo", purpose: "acompanhar seu carro" },
+    });
+    expect(mail.subject).toBe("Oficina Exemplo te convidou para acompanhar seu carro");
+    for (const body of [mail.html, mail.text]) {
+      expect(body).toContain("Oficina Exemplo");
+      expect(body).toContain("ana@mmlo.app");
+      expect(body).toContain("17/12/2026");
+      expect(body).toContain("https://auth.mmlo.app/convite?token=t");
+      expect(body).not.toContain("Clientes");
+      expect(body).not.toContain("Matheus");
+      expect(body).not.toContain("matheus@mmlo.app");
+    }
+  });
 });
 
 describe("e-mails do login em português", () => {
