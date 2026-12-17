@@ -43,7 +43,14 @@ export function InviteAcceptPage() {
 
   if (apps) {
     return (
-      <AuthShell title="Convite aceito" subtitle={`Você agora faz parte de ${invite.tenantName}.`}>
+      <AuthShell
+        title="Convite aceito"
+        subtitle={
+          invite.presentation
+            ? `Seu acesso a ${invite.presentation.sender} está pronto.`
+            : `Você agora faz parte de ${invite.tenantName}.`
+        }
+      >
         <div className="grid gap-3">
           <p className="flex items-center gap-2 text-sm text-gk-lime">
             <CheckCircle2 className="h-4 w-4" /> Acessos liberados.
@@ -95,8 +102,16 @@ export function InviteAcceptPage() {
 
   return (
     <AuthShell
-      title={`Convite para ${invite.tenantName}`}
-      subtitle={`Enviado para ${invite.email}.`}
+      title={
+        invite.presentation
+          ? `${invite.presentation.sender} te convidou`
+          : `Convite para ${invite.tenantName}`
+      }
+      subtitle={
+        invite.presentation
+          ? `Para ${invite.presentation.purpose}. Enviado para ${invite.email}.`
+          : `Enviado para ${invite.email}.`
+      }
     >
       <div className="grid gap-4">
         <p className="flex items-start gap-2 text-sm text-gk-muted">
