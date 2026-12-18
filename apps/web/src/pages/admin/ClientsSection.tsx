@@ -58,6 +58,13 @@ export function ClientsSection() {
   const removeServerSecret = useAction(api.admin.clients.removeServerSecret);
   // Tenant com MFA obrigatório trava o login com Google nos apps dele (#28).
   const googleLocked = selectedTenant?.mfaPolicy === "required";
+  // MFA por app (#30) só vale com o tenant em opcional; fora disso a chave fica salva, sem efeito.
+  const appMfaLock =
+    selectedTenant?.mfaPolicy === "off"
+      ? "Sem efeito: o tenant está com a verificação em duas etapas desligada."
+      : selectedTenant?.mfaPolicy === "required"
+        ? "Sem efeito: o tenant já exige a verificação em duas etapas de todos."
+        : null;
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<(typeof clients)[number] | null>(null);
@@ -79,6 +86,7 @@ export function ClientsSection() {
   const [backchannelLogoutUri, setBackchannelLogoutUri] = useState("");
   const [backchannelOnGrantChange, setBackchannelOnGrantChange] = useState(false);
   const [allowGoogleLogin, setAllowGoogleLogin] = useState(false);
+  const [requireMfa, setRequireMfa] = useState(false);
   const [signupMode, setSignupMode] = useState<SignupMode>("invite");
   const [defaultProfile, setDefaultProfile] = useState("");
   const [userPrefsMode, setUserPrefsMode] = useState<UserPrefsMode>("shared");
@@ -101,6 +109,7 @@ export function ClientsSection() {
     setBackchannelLogoutUri("");
     setBackchannelOnGrantChange(false);
     setAllowGoogleLogin(false);
+    setRequireMfa(false);
     setSignupMode("invite");
     setDefaultProfile("");
     setUserPrefsMode("shared");
@@ -140,6 +149,7 @@ export function ClientsSection() {
         backchannelLogoutUri: backchannelLogoutUri.trim() || undefined,
         backchannelOnGrantChange: backchannelOnGrantChange || undefined,
         allowGoogleLogin: (allowGoogleLogin && !googleLocked) || undefined,
+        requireMfa: requireMfa || undefined,
         signupMode,
         defaultProfile:
           signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : undefined,
@@ -172,6 +182,7 @@ export function ClientsSection() {
     setBackchannelLogoutUri(client.backchannelLogoutUri ?? "");
     setBackchannelOnGrantChange(client.backchannelOnGrantChange ?? false);
     setAllowGoogleLogin(client.allowGoogleLogin ?? false);
+    setRequireMfa(client.requireMfa ?? false);
     setSignupMode(client.signupMode);
     setDefaultProfile(client.defaultProfile ?? "");
     setUserPrefsMode(client.userPrefsMode);
@@ -200,6 +211,7 @@ export function ClientsSection() {
         backchannelOnGrantChange,
         // Com o tenant travando, só desligar é aceito pelo servidor.
         allowGoogleLogin: googleLocked ? (allowGoogleLogin ? undefined : false) : allowGoogleLogin,
+        requireMfa,
         signupMode,
         defaultProfile:
           signupMode === "open" && defaultProfile.trim() ? defaultProfile.trim() : null,
@@ -534,6 +546,22 @@ export function ClientsSection() {
                 {googleLocked
                   ? "Travado: o tenant exige verificação em duas etapas, e o login com Google não pede código."
                   : "Quem entra pelo Google não passa pelo código de verificação em duas etapas. Ao ligar, o app assume esse risco."}
+              </p>
+            </div>
+
+            <div className="grid gap-1.5">
+              <label className="flex items-center gap-2 text-sm text-gk-fg">
+                <input
+                  type="checkbox"
+                  checked={requireMfa}
+                  disabled={appMfaLock !== null}
+                  onChange={(e) => setRequireMfa(e.target.checked)}
+                />
+                Exigir verificação em duas etapas neste app
+              </label>
+              <p className="text-xs text-gk-muted">
+                {appMfaLock ??
+                  "Quem entrou só com senha e não tem o código cadastrado é levado a cadastrar antes de entrar no app. Passkey e Google passam direto."}
               </p>
             </div>
 
