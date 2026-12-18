@@ -1,3 +1,5 @@
+import { useSignInWithGoogle } from "@convex-dev/auth/methods/google/react";
+import { useOauth } from "@convex-dev/auth/methods/oauth/react";
 import { AuthShell, Button } from "@gatekey/ui";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { CheckCircle2, ExternalLink, MailOpen } from "lucide-react";
@@ -5,11 +7,18 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { formatError } from "../admin/adminUtils";
 import { api } from "../../lib/convexApi";
+import { GoogleMark } from "../../components/GoogleMark";
 
 /** Token do convite guardado para voltar a esta página depois de criar a conta. */
 export const PENDING_INVITE_KEY = "gk.pendingInvite";
 
 type AcceptedApp = { clientId: string; name: string; url: string | null };
+
+/** "A", "A e B", "A, B e C". */
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+}
 
 /** Página do link do e-mail de convite: entra ou cria a conta e aceita. */
 export function InviteAcceptPage() {
@@ -21,6 +30,9 @@ export function InviteAcceptPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [apps, setApps] = useState<AcceptedApp[] | null>(null);
+  const { signIn: signInWithGoogle } = useSignInWithGoogle(api.auth);
+  const { flowError: googleFlowError } = useOauth();
+  const [googlePending, setGooglePending] = useState(false);
 
   useEffect(() => {
     if (token && !isAuthenticated) localStorage.setItem(PENDING_INVITE_KEY, token);
@@ -152,8 +164,39 @@ export function InviteAcceptPage() {
             >
               Já tenho conta
             </Link>
+            {invite.googleApps.length > 0 ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={googlePending}
+                  className="w-full gap-2"
+                  onClick={async () => {
+                    setError(null);
+                    setGooglePending(true);
+                    // Volta para esta página, já logado, para aceitar o convite.
+                    const result = await signInWithGoogle({ redirectTo: window.location.href });
+                    if (result.status !== "redirect") {
+                      setGooglePending(false);
+                      setError("Não foi possível abrir o login do Google.");
+                    }
+                  }}
+                >
+                  <GoogleMark />
+                  {googlePending ? "Abrindo o Google..." : "Entrar com Google"}
+                </Button>
+                <p className="text-xs text-gk-muted">
+                  Com o Google, você entra só em {joinNames(invite.googleApps)}. Use a conta
+                  Google de {invite.email}, a que recebeu este convite: com outra conta, o
+                  convite não é aceito.
+                </p>
+              </>
+            ) : null}
           </div>
         )}
+        {googleFlowError ? (
+          <p className="text-sm text-red-300">Não foi possível entrar com o Google.</p>
+        ) : null}
         {error ? <p className="text-sm text-red-300">{error}</p> : null}
       </div>
     </AuthShell>
