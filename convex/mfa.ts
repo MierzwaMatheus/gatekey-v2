@@ -27,11 +27,12 @@ type SessionContext = {
   email: string | null;
 };
 
-async function requireSession(ctx: ActionCtx): Promise<SessionContext> {
+async function requireSession(ctx: ActionCtx, authRequestId?: string): Promise<SessionContext> {
   const identity = await ctx.auth.getUserIdentity();
   if (identity === null) fail("NOT_LOGGED_IN", "Faça login.");
   const session: SessionContext | null = await ctx.runQuery(internal.mfaStore.sessionContext, {
     sessionId: identity.subject,
+    authRequestId,
   });
   if (session === null) fail("NOT_LOGGED_IN", "Faça login.");
   return session;
@@ -47,11 +48,15 @@ function assertCanEnroll(session: SessionContext) {
   }
 }
 
+/** `authRequestId`: pedido do app que exige MFA (#30), que libera o cadastro. */
 export const startTotpEnrollment = action({
-  args: {},
+  args: { authRequestId: v.optional(v.string()) },
   returns: v.object({ secret: v.string(), otpauthUri: v.string(), expiresAt: v.number() }),
-  handler: async (ctx): Promise<{ secret: string; otpauthUri: string; expiresAt: number }> => {
-    const session = await requireSession(ctx);
+  handler: async (
+    ctx,
+    { authRequestId },
+  ): Promise<{ secret: string; otpauthUri: string; expiresAt: number }> => {
+    const session = await requireSession(ctx, authRequestId);
     assertCanEnroll(session);
     const secret = generateTotpSecret();
     const sealed = await encryptTotpSecret(session.userId, secret);
@@ -75,10 +80,10 @@ export const startTotpEnrollment = action({
 });
 
 export const confirmTotpEnrollment = action({
-  args: { code: v.string() },
+  args: { code: v.string(), authRequestId: v.optional(v.string()) },
   returns: v.object({ backupCodes: v.array(v.string()) }),
-  handler: async (ctx, { code }): Promise<{ backupCodes: string[] }> => {
-    const session = await requireSession(ctx);
+  handler: async (ctx, { code, authRequestId }): Promise<{ backupCodes: string[] }> => {
+    const session = await requireSession(ctx, authRequestId);
     assertCanEnroll(session);
     const userId = session.userId;
     const row = await ctx.runQuery(internal.mfaStore.getTotp, { userId });
