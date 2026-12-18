@@ -63,4 +63,17 @@ describe("chave de MFA obrigatório por client (#30)", () => {
     expect(client.requireMfa).toBe(true);
     expect(isAppMfaActive(client, tenant)).toBe(false);
   });
+
+  test("MCP: clients_update liga a chave", async () => {
+    const { t, tenantId } = await setup();
+    const id = await t.mutation(internal.clients.create, { actor: system, tenantId, ...spa });
+    const userId = await t.run(async (ctx) => {
+      const uid = await ctx.db.insert("users", { createdAt: Date.now() });
+      await ctx.db.insert("superAdmins", { userId: uid });
+      return uid;
+    });
+    await t.mutation(internal.mcpOps.clientsUpdate, { userId, clientId: id, requireMfa: true });
+    const client = await t.run(async (ctx) => (await ctx.db.get("clients", id))!);
+    expect(client.requireMfa).toBe(true);
+  });
 });
