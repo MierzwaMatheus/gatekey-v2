@@ -173,4 +173,63 @@ describe("cadastro do TOTP", () => {
     await as.action(api.mfa.confirmTotpEnrollment, { code: await currentCode(second.secret) });
     expect(await auditActions(test)).toContain("mfa.totp_enrolled");
   });
+
+  test("app que exige MFA (#30) libera o cadastro mesmo com a política da pessoa desligada", async () => {
+    const test = createAuthTest();
+    const userId = await registerUser(test, "eva@mmlo.app");
+    const off = await test.root.mutation(internal.tenants.create, {
+      actor: SYSTEM,
+      slug: "livre",
+      name: "Livre",
+      mfaPolicy: "off",
+    });
+    await test.root.mutation(internal.tenants.addMember, {
+      actor: SYSTEM,
+      tenantId: off,
+      userId,
+      role: "member",
+    });
+    const appTenant = await test.root.mutation(internal.tenants.create, {
+      actor: SYSTEM,
+      slug: "fin",
+      name: "Fin",
+      mfaPolicy: "optional",
+    });
+    const clientDocId = await test.root.mutation(internal.clients.create, {
+      actor: SYSTEM,
+      tenantId: appTenant,
+      name: "Financeiro",
+      type: "public",
+      redirectUris: ["https://fin.mmlo.app/callback"],
+      postLogoutRedirectUris: [],
+      signupMode: "invite",
+    });
+    await test.root.run((ctx) => ctx.db.patch("clients", clientDocId, { requireMfa: true }));
+    const authRequestId = "req-fin";
+    await test.root.run(async (ctx) => {
+      const client = await ctx.db.get("clients", clientDocId);
+      await ctx.db.insert("oidcAuthRequests", {
+        requestId: authRequestId,
+        tenantId: appTenant,
+        tenantSlug: "fin",
+        clientDocId,
+        clientId: client!.clientId,
+        redirectUri: "https://fin.mmlo.app/callback",
+        scope: "openid",
+        status: "pending",
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 600_000,
+      });
+    });
+    const session = await signIn(test.client, "eva@mmlo.app");
+    await expect(session.as.action(api.mfa.startTotpEnrollment, {})).rejects.toMatchObject(
+      code("MFA_DISABLED"),
+    );
+    const started = await session.as.action(api.mfa.startTotpEnrollment, { authRequestId });
+    const confirmed = await session.as.action(api.mfa.confirmTotpEnrollment, {
+      code: await currentCode(started.secret),
+      authRequestId,
+    });
+    expect(confirmed.backupCodes).toHaveLength(10);
+  });
 });
