@@ -45,21 +45,21 @@ only". The app gets a signed token with all of it and only has to verify it.
 
 ## What you get
 
-|     | Feature                                | What it does                                                                                                |
-| --- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 🔐  | **Complete login**                     | Password, passkey, MFA with an authenticator app, email confirmation and password reset by link             |
-| 🏢  | **Multi-tenant**                       | Each tenant has its own address (`/t/<slug>`), apps, people and brand. One account can join several tenants |
-| 🧭  | **SSO across apps**                    | Sign in to one app and the others open without asking for the password again                                |
+|     | Feature                                | What it does                                                                                                  |
+| --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 🔐  | **Complete login**                     | Password, passkey, MFA with an authenticator app, email confirmation and password reset by link               |
+| 🏢  | **Multi-tenant**                       | Each tenant has its own address (`/t/<slug>`), apps, people and brand. One account can join several tenants   |
+| 🧭  | **SSO across apps**                    | Sign in to one app and the others open without asking for the password again                                  |
 | 🎛️  | **Per-app access**                     | Each app declares profiles, permissions, extras and where a profile applies. GateKey rejects what doesn't fit |
-| 🗂️  | **Entities**                           | Regions, stores and teams in a tree, so you can say "manager of the Curitiba store"                         |
-| ⛔  | **Immediate suspension**               | Suspending someone or removing access kicks them out of the app and of their agent right away               |
-| ✉️  | **Invites and sign-up**                | Open sign-up with a default profile, invite only, or with approval                                          |
-| 🙋  | **A panel for everyone**               | Admins manage tenants, apps and people; any user sees their apps and edits their own profile                |
-| 🔔  | **Preferences, notices and changelog** | Name, photo, theme and color apply to every app; notification bell and what's-new carousel in the SDK       |
-| 🧩  | **Management API**                     | Each app's server grants access, invites and notifies over HTTP                                             |
-| 🤖  | **MCP**                                | Everything the panel does, an agent (Claude, ChatGPT) can do too, authorized by whoever connected it        |
-| 🔑  | **Rotating keys**                      | RS256 signing with key rotation and overlap, public JWKS per tenant                                         |
-| 📜  | **Audit log**                          | Who did what and through which path (panel, MCP, API), searchable, with configurable retention              |
+| 🗂️  | **Entities**                           | Regions, stores and teams in a tree, so you can say "manager of the Curitiba store"                           |
+| ⛔  | **Immediate suspension**               | Suspending someone or removing access kicks them out of the app and of their agent right away                 |
+| ✉️  | **Invites and sign-up**                | Open sign-up with a default profile, invite only, or with approval                                            |
+| 🙋  | **A panel for everyone**               | Admins manage tenants, apps and people; any user sees their apps and edits their own profile                  |
+| 🔔  | **Preferences, notices and changelog** | Name, photo, theme and color apply to every app; notification bell and what's-new carousel in the SDK         |
+| 🧩  | **Management API**                     | Each app's server grants access, invites and notifies over HTTP                                               |
+| 🤖  | **MCP**                                | Everything the panel does, an agent (Claude, ChatGPT) can do too, authorized by whoever connected it          |
+| 🔑  | **Rotating keys**                      | RS256 signing with key rotation and overlap, public JWKS per tenant                                           |
+| 📜  | **Audit log**                          | Who did what and through which path (panel, MCP, API), searchable, with configurable retention                |
 
 <br />
 
