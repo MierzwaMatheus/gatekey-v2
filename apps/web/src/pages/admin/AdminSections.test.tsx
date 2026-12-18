@@ -181,6 +181,58 @@ describe("Painel /admin — seções", () => {
     }
   });
 
+  it("ClientsSection liga a exigência de MFA no app (#30)", async () => {
+    queryResolver = (name) => (name === "admin/clients:listByTenant" ? [] : undefined);
+    mockActionFn.mockResolvedValue({ id: CLIENT_ID, clientId: "gk_abc123", secret: null });
+    const original = mockContext.selectedTenant;
+    (mockContext as { selectedTenant: unknown }).selectedTenant = {
+      ...original,
+      mfaPolicy: "optional",
+    };
+    try {
+      render(
+        <MemoryRouter>
+          <ClientsSection />
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: /novo client/i }));
+      fireEvent.change(screen.getByLabelText(/^nome$/i), { target: { value: "Financeiro" } });
+      fireEvent.change(screen.getByLabelText(/^redirect uris/i), {
+        target: { value: "https://fin.mmlo.app/cb" },
+      });
+      const toggle = screen.getByLabelText(/exigir verificação em duas etapas neste app/i);
+      expect(toggle).not.toBeChecked();
+      fireEvent.click(toggle);
+      fireEvent.click(screen.getByRole("button", { name: /criar client/i }));
+      await waitFor(() =>
+        expect(mockActionFn).toHaveBeenCalledWith(expect.objectContaining({ requireMfa: true })),
+      );
+    } finally {
+      mockContext.selectedTenant = original;
+    }
+  });
+
+  it.each([
+    ["off", /sem efeito: o tenant está com a verificação em duas etapas desligada/i],
+    ["required", /sem efeito: o tenant já exige a verificação em duas etapas de todos/i],
+  ])("ClientsSection trava a exigência de MFA com o tenant em %s", (mfaPolicy, reason) => {
+    queryResolver = (name) => (name === "admin/clients:listByTenant" ? [] : undefined);
+    const original = mockContext.selectedTenant;
+    (mockContext as { selectedTenant: unknown }).selectedTenant = { ...original, mfaPolicy };
+    try {
+      render(
+        <MemoryRouter>
+          <ClientsSection />
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: /novo client/i }));
+      expect(screen.getByLabelText(/exigir verificação em duas etapas neste app/i)).toBeDisabled();
+      expect(screen.getByText(reason)).toBeInTheDocument();
+    } finally {
+      mockContext.selectedTenant = original;
+    }
+  });
+
   it("ClientsSection envia a URL de back-channel logout (e vazio vira nada)", async () => {
     queryResolver = (name) => (name === "admin/clients:listByTenant" ? [] : undefined);
     mockActionFn.mockResolvedValue({ id: CLIENT_ID, clientId: "gk_abc123", secret: null });
