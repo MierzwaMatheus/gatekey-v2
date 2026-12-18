@@ -27,6 +27,7 @@ export const GATEKEY_FUNCTIONS = {
   notificationsMarkRead: "sdk/notifications:markRead",
   notificationsMarkAllRead: "sdk/notifications:markAllRead",
   announcementsListUnread: "sdk/announcements:listUnread",
+  announcementsList: "sdk/announcements:list",
   announcementsMarkRead: "sdk/announcements:markRead",
 } as const;
 

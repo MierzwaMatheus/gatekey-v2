@@ -7,6 +7,7 @@ import {
   GateKeyRealtimeProvider,
   NotificationBell,
   UserMenu,
+  useAnnouncementHistory,
   WhatsNew,
 } from "./index";
 import { FakeRealtime, fakeGateKeyClient } from "./testing/fakes";
@@ -279,5 +280,44 @@ describe("WhatsNew", () => {
     await act(async () => {});
     act(() => rt.push(NEWS, [news[1]]));
     expect(await screen.findByRole("dialog")).toHaveTextContent("Modo escuro");
+  });
+});
+
+describe("useAnnouncementHistory", () => {
+  function Historico() {
+    const { items, markRead } = useAnnouncementHistory();
+    if (!items) return <p>carregando</p>;
+    return (
+      <ul>
+        {items.map((a) => (
+          <li key={a._id}>
+            {a.title} {a.isRead ? "lida" : "nova"}
+            <button type="button" onClick={() => void markRead(a._id)}>
+              marcar {a._id}
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  it("assina o histórico com o token e marca como vista", async () => {
+    const { rt, wrap } = setup();
+    rt.values.set("sdk/announcements:list", [
+      { ...news[1], isRead: false },
+      { ...news[0], isRead: true },
+    ]);
+    render(wrap(<Historico />));
+    expect(await screen.findByText(/Modo escuro nova/)).toBeInTheDocument();
+    expect(screen.getByText(/Filtro por loja lida/)).toBeInTheDocument();
+    expect([...rt.subs].find((s) => s.name === "sdk/announcements:list")?.args).toEqual({
+      token: "tok_1",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "marcar a2" }));
+    await waitFor(() =>
+      expect(rt.callsTo("sdk/announcements:markRead")).toEqual([
+        { token: "tok_1", announcementId: "a2" },
+      ]),
+    );
   });
 });

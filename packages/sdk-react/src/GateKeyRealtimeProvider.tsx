@@ -219,3 +219,21 @@ export function useAnnouncements() {
     markRead: (announcementId: string) => markReadMutation({ announcementId }),
   };
 }
+
+/** Item do histórico de novidades: a novidade e se o usuário já a viu. */
+export type GateKeyAnnouncementHistoryItem = GateKeyAnnouncement & { isRead: boolean };
+
+/**
+ * Histórico de novidades do usuário neste app: lidas e não lidas, inclusive as vencidas (o prazo
+ * só tira a novidade do `WhatsNew`), mais novas primeiro, no máximo 50. Requer GateKey com
+ * `sdk/announcements:list`.
+ */
+export function useAnnouncementHistory() {
+  const { data, error } = useGateKeyQuery<GateKeyAnnouncementHistoryItem[]>(F.announcementsList);
+  const markReadMutation = useGateKeyMutation<void>(F.announcementsMarkRead);
+  return {
+    items: data,
+    error,
+    markRead: (announcementId: string) => markReadMutation({ announcementId }),
+  };
+}

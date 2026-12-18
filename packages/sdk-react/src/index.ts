@@ -68,12 +68,14 @@ export {
 
 export {
   GateKeyRealtimeProvider,
+  useAnnouncementHistory,
   useAnnouncements,
   useGateKeyMutation,
   useGateKeyQuery,
   useNotifications,
   useUserPrefs,
   type GateKeyAnnouncement,
+  type GateKeyAnnouncementHistoryItem,
   type GateKeyNotification,
   type GateKeyPrefsPatch,
   type GateKeyRealtimeProviderProps,
