@@ -114,6 +114,15 @@ export function LoginPage() {
     }
   }, [urlAuthRequestId, urlTenantSlug]);
 
+  // App que exige MFA (#30) e sessão sem código: cadastra o MFA antes de concluir o pedido.
+  useEffect(() => {
+    if (!authRequestId || !authRequest?.appMfaRequired || session?.mfaPending) return;
+    navigate("/mfa/cadastrar", {
+      state: { from: fullPath, authRequestId, appName: authRequest.clientName },
+      replace: true,
+    });
+  }, [authRequestId, authRequest, session, fullPath, navigate]);
+
   useEffect(() => {
     if (isLoading || !isAuthenticated || session === undefined || session === null) {
       return;
@@ -137,17 +146,10 @@ export function LoginPage() {
       authRequest === undefined ||
       authRequest === null ||
       authRequest.requiresReauth ||
+      // App que exige MFA (#30): o efeito acima leva ao cadastro antes de concluir o pedido.
+      authRequest.appMfaRequired ||
       completingOidcRef.current
     ) {
-      return;
-    }
-
-    // App que exige MFA (#30) e sessão sem código: cadastra antes de concluir o pedido.
-    if (authRequest.appMfaRequired) {
-      navigate("/mfa/cadastrar", {
-        state: { from: fullPath, authRequestId, appName: authRequest.clientName },
-        replace: true,
-      });
       return;
     }
 
