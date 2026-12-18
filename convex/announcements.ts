@@ -230,6 +230,39 @@ export async function listUnreadFor(ctx: QueryCtx, reader: NotificationReader) {
   );
 }
 
+/** Limite do histórico do SDK: as mais recentes. */
+export const HISTORY_LIMIT = 50;
+
+/**
+ * Histórico de novidades do client para o usuário: lidas e não lidas, inclusive as vencidas (o
+ * prazo só tira a novidade do `WhatsNew`), mais novas primeiro, no máximo `HISTORY_LIMIT`.
+ * Novidade apagada some daqui também.
+ */
+export async function listHistoryFor(ctx: QueryCtx, reader: NotificationReader) {
+  const all = await ctx.db
+    .query("announcements")
+    .withIndex("by_client_expiresAt", (q) => q.eq("clientId", reader.client._id))
+    .collect();
+  const mine = all
+    .filter((a) => userMatchesAudience(a.audience, reader.userId, reader.grants))
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, HISTORY_LIMIT);
+  return await Promise.all(
+    mine.map(async (a) => {
+      const { imageUrls } = await withImageUrls(ctx, a);
+      return {
+        _id: a._id,
+        title: a.title,
+        description: a.description,
+        link: a.link,
+        imageUrls,
+        createdAt: a.createdAt,
+        isRead: (await readRow(ctx, reader.userId, a._id)) !== null,
+      };
+    }),
+  );
+}
+
 export async function markAnnouncementReadFor(
   ctx: MutationCtx,
   reader: NotificationReader,

@@ -106,4 +106,46 @@ describe("sdk.announcements (WhatsNew)", () => {
     );
     expect(reads).toHaveLength(1);
   });
+
+  test("histórico: lidas e não lidas, vencidas incluídas, mais novas primeiro, no público", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { harness, app, appB, ana, beto, publish } = await env();
+    const { announcementId: velha } = await publish(
+      app.clientDocId,
+      "velha",
+      { kind: "all" },
+      Date.now() + DAY,
+    );
+    vi.setSystemTime(Date.now() + 1000);
+    await publish(app.clientDocId, "nova", { kind: "all" }, Date.now() + 7 * DAY);
+    vi.setSystemTime(Date.now() + 1000);
+    await publish(app.clientDocId, "so beto", { kind: "users", userIds: [beto] });
+    await publish(appB.clientDocId, "do B");
+    const token = await userAccessToken(harness, app, ana);
+    await harness.client.mutation(api.sdk.announcements.markRead, { token, announcementId: velha });
+    vi.setSystemTime(Date.now() + 2 * DAY);
+    const list = await harness.client.query(api.sdk.announcements.list, {
+      token: await userAccessToken(harness, app, ana),
+    });
+    expect(list.map((a) => [a.title, a.isRead])).toEqual([
+      ["nova", false],
+      ["velha", true],
+    ]);
+    expect(list[0]).toMatchObject({ description: "descrição", imageUrls: [] });
+  });
+
+  test("histórico: no máximo as 50 mais recentes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { harness, app, ana, publish } = await env();
+    for (let i = 0; i < 52; i++) {
+      vi.setSystemTime(Date.now() + 1000);
+      await publish(app.clientDocId, `n${i}`);
+    }
+    const list = await harness.client.query(api.sdk.announcements.list, {
+      token: await userAccessToken(harness, app, ana),
+    });
+    expect(list).toHaveLength(50);
+    expect(list[0].title).toBe("n51");
+    expect(list[49].title).toBe("n2");
+  });
 });
