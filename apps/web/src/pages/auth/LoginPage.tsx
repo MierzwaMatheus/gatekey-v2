@@ -142,6 +142,15 @@ export function LoginPage() {
       return;
     }
 
+    // App que exige MFA (#30) e sessão sem código: cadastra antes de concluir o pedido.
+    if (authRequest.appMfaRequired) {
+      navigate("/mfa/cadastrar", {
+        state: { from: fullPath, authRequestId, appName: authRequest.clientName },
+        replace: true,
+      });
+      return;
+    }
+
     completingOidcRef.current = true;
     setCompletingOidc(true);
     const browserBinding = createHandoffBrowserBinding();
