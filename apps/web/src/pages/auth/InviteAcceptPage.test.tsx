@@ -98,9 +98,7 @@ describe("InviteAcceptPage", () => {
     invite.googleApps = ["MY·SHORT"];
     googleSignIn.mockResolvedValue({ status: "redirect" });
     renderPage();
-    expect(
-      screen.getByText(/com o Google, você entra só em MY·SHORT/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/com o Google, você entra só em MY·SHORT/i)).toBeInTheDocument();
     expect(screen.getByText(/conta Google de ana@mmlo\.app/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /entrar com google/i }));
     await waitFor(() =>

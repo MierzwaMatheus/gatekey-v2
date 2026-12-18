@@ -186,9 +186,9 @@ export function InviteAcceptPage() {
                   {googlePending ? "Abrindo o Google..." : "Entrar com Google"}
                 </Button>
                 <p className="text-xs text-gk-muted">
-                  Com o Google, você entra só em {joinNames(invite.googleApps)}. Use a conta
-                  Google de {invite.email}, a que recebeu este convite: com outra conta, o
-                  convite não é aceito.
+                  Com o Google, você entra só em {joinNames(invite.googleApps)}. Use a conta Google
+                  de {invite.email}, a que recebeu este convite: com outra conta, o convite não é
+                  aceito.
                 </p>
               </>
             ) : null}
