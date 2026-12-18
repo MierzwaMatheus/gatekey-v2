@@ -56,10 +56,10 @@ describe("chave de MFA obrigatório por client (#30)", () => {
     const { t, tenantId } = await setup("off");
     const id = await t.mutation(internal.clients.create, { actor: system, tenantId, ...spa });
     await t.mutation(internal.clients.update, { actor: system, clientId: id, requireMfa: true });
-    const [client, tenant] = await t.run(async (ctx) => [
-      (await ctx.db.get("clients", id))!,
-      (await ctx.db.get("tenants", tenantId))!,
-    ] as const);
+    const [client, tenant] = await t.run(
+      async (ctx) =>
+        [(await ctx.db.get("clients", id))!, (await ctx.db.get("tenants", tenantId))!] as const,
+    );
     expect(client.requireMfa).toBe(true);
     expect(isAppMfaActive(client, tenant)).toBe(false);
   });

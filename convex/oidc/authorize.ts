@@ -386,8 +386,7 @@ async function denyPendingRequest(ctx: MutationCtx, requestId: string, reason: D
 /** Recusa o consentimento na SPA e devolve a URL de retorno com `error=access_denied`. */
 export const denyAuthorization = mutation({
   args: { requestId: v.string() },
-  handler: async (ctx, { requestId }) =>
-    await denyPendingRequest(ctx, requestId, "ACCESS_REFUSED"),
+  handler: async (ctx, { requestId }) => await denyPendingRequest(ctx, requestId, "ACCESS_REFUSED"),
 });
 
 /**
