@@ -1,6 +1,6 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { AuthShell, Button, Input, Label } from "@gatekey/ui";
-import { useAction, useConvexAuth, useQuery } from "convex/react";
+import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Check, Copy, Download, RefreshCw } from "lucide-react";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -8,6 +8,16 @@ import { Navigate, useLocation, useNavigate } from "react-router";
 import { api } from "../../lib/convexApi";
 import { copyToClipboard, downloadBackupCodes, formatMfaError } from "../../lib/mfaHelpers";
 import { getRedirectTarget } from "../../lib/redirect";
+
+/** Estado de navegação quando o cadastro foi pedido por um app que exige MFA (#30). */
+type AppMfaState = { authRequestId?: unknown; appName?: unknown };
+
+function readAppMfa(state: unknown): { authRequestId: string; appName: string } | null {
+  if (!state || typeof state !== "object") return null;
+  const { authRequestId, appName } = state as AppMfaState;
+  if (typeof authRequestId !== "string" || authRequestId === "") return null;
+  return { authRequestId, appName: typeof appName === "string" ? appName : "app" };
+}
 
 type EnrollmentData = {
   secret: string;
@@ -25,6 +35,10 @@ export function MfaEnrollPage() {
   const mfaStatus = useQuery(api.mfa.status, isAuthenticated ? {} : "skip");
   const startTotpEnrollment = useAction(api.mfa.startTotpEnrollment);
   const confirmTotpEnrollment = useAction(api.mfa.confirmTotpEnrollment);
+  const denyForAppMfa = useMutation(api.oidc.authorize.denyForAppMfa);
+  const appMfa = readAppMfa(location.state);
+  const appRequestId = appMfa?.authRequestId;
+  const [leaving, setLeaving] = useState(false);
 
   const [enrollment, setEnrollment] = useState<EnrollmentData | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
@@ -44,7 +58,9 @@ export function MfaEnrollPage() {
     setError(null);
     setStarting(true);
     try {
-      const data = await startTotpEnrollment({});
+      const data = await startTotpEnrollment(
+        appRequestId ? { authRequestId: appRequestId } : {},
+      );
       setEnrollment(data);
       const url = await QRCode.toDataURL(data.otpauthUri, {
         width: 200,
@@ -57,7 +73,7 @@ export function MfaEnrollPage() {
     } finally {
       setStarting(false);
     }
-  }, [startTotpEnrollment]);
+  }, [startTotpEnrollment, appRequestId]);
 
   useEffect(() => {
     if (
@@ -66,7 +82,7 @@ export function MfaEnrollPage() {
       !mfaStatus ||
       session.mfaStatus === "pending" ||
       mfaStatus.totpEnabled ||
-      mfaStatus.policy === "off" ||
+      (mfaStatus.policy === "off" && !appRequestId) ||
       backupCodes !== null ||
       startedRef.current
     ) {
@@ -74,7 +90,7 @@ export function MfaEnrollPage() {
     }
     startedRef.current = true;
     void beginEnrollment();
-  }, [isAuthenticated, session, mfaStatus, backupCodes, beginEnrollment]);
+  }, [isAuthenticated, session, mfaStatus, backupCodes, beginEnrollment, appRequestId]);
 
   if (isLoading || (isAuthenticated && (session === undefined || mfaStatus === undefined))) {
     return (
@@ -179,12 +195,28 @@ export function MfaEnrollPage() {
     setError(null);
     setConfirming(true);
     try {
-      const result = await confirmTotpEnrollment({ code: code.trim() });
+      const result = await confirmTotpEnrollment({
+        code: code.trim(),
+        ...(appRequestId ? { authRequestId: appRequestId } : {}),
+      });
       setBackupCodes(result.backupCodes);
     } catch (err) {
       setError(formatMfaError(err).message);
     } finally {
       setConfirming(false);
+    }
+  }
+
+  async function handleBackToApp() {
+    if (!appRequestId) return;
+    setError(null);
+    setLeaving(true);
+    try {
+      const res = await denyForAppMfa({ requestId: appRequestId });
+      window.location.assign(res.redirectUrl);
+    } catch (err) {
+      setError(formatMfaError(err).message);
+      setLeaving(false);
     }
   }
 
@@ -194,6 +226,12 @@ export function MfaEnrollPage() {
       subtitle="Escaneie o QR code com seu aplicativo autenticador ou digite a chave manualmente."
     >
       <div className="grid gap-5">
+        {appMfa ? (
+          <div className="rounded-lg border border-gk-cyan/35 bg-gk-cyan/10 p-3 text-xs text-gk-fg">
+            O {appMfa.appName} exige a verificação em duas etapas. Cadastre o código para entrar.
+          </div>
+        ) : null}
+
         {starting && !enrollment ? (
           <p className="text-center text-sm text-gk-muted">Gerando chave TOTP...</p>
         ) : null}
@@ -283,15 +321,28 @@ export function MfaEnrollPage() {
             <RefreshCw className="h-3.5 w-3.5" />
             Gerar novo QR code
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="text-xs text-gk-muted"
-            onClick={() => void signOut()}
-          >
-            Sair
-          </Button>
+          {appMfa ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-xs text-gk-muted"
+              disabled={leaving || confirming}
+              onClick={() => void handleBackToApp()}
+            >
+              Voltar ao app
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-xs text-gk-muted"
+              onClick={() => void signOut()}
+            >
+              Sair
+            </Button>
+          )}
         </div>
       </div>
     </AuthShell>
