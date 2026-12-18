@@ -275,6 +275,10 @@ import {
   `--gk-surface` e `--gk-fg` para o app estilizar.
 - Hooks para UI própria: `useUserPrefs()`, `useNotifications()`, `useAnnouncements()` e, em
   baixo nível, `useGateKeyQuery(nome)` / `useGateKeyMutation(nome)`.
+- **`useAnnouncementHistory()`** (0.3.1+): histórico de novidades do usuário no app, para uma tela
+  "Novidades". Traz lidas e não lidas (`isRead`), **inclusive as vencidas**: o prazo só tira a
+  novidade do `WhatsNew`; apagar a novidade tira do histórico. Mais novas primeiro, no máximo 50.
+  `markRead(id)` marca como vista.
 
 ### `userPrefsMode` do client
 
