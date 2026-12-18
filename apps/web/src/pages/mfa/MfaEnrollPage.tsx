@@ -58,9 +58,7 @@ export function MfaEnrollPage() {
     setError(null);
     setStarting(true);
     try {
-      const data = await startTotpEnrollment(
-        appRequestId ? { authRequestId: appRequestId } : {},
-      );
+      const data = await startTotpEnrollment(appRequestId ? { authRequestId: appRequestId } : {});
       setEnrollment(data);
       const url = await QRCode.toDataURL(data.otpauthUri, {
         width: 200,
