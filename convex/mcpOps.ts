@@ -171,6 +171,7 @@ export const clientsUpdate = internalMutation({
     backchannelLogoutUri: v.optional(v.union(v.string(), v.null())),
     backchannelOnGrantChange: v.optional(v.boolean()),
     allowGoogleLogin: v.optional(v.boolean()),
+    requireMfa: v.optional(v.boolean()),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.union(v.string(), v.null())),
     userPrefsMode: v.optional(userPrefsMode),

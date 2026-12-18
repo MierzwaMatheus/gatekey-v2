@@ -17,7 +17,8 @@ import {
   MFA_MAX_FAILURES_BEFORE_LOCK,
   MFA_MAX_FAILURES_PER_SESSION,
 } from "./lib/mfaLockout";
-import { loadUserMfaPolicy } from "./lib/mfaPolicy";
+import { isAppMfaActive } from "./lib/appMfa";
+import { loadUserMfaPolicy, type MfaPolicy } from "./lib/mfaPolicy";
 import { getPrimaryEmail } from "./lib/userEmails";
 import { sendMfaLockedEmail } from "./emails/send";
 import { vAuthMethod, vMfaStatus } from "./schema/auth";
@@ -25,8 +26,30 @@ import { vAuthMethod, vMfaStatus } from "./schema/auth";
 const vSealed = v.object({ iv: v.string(), ciphertext: v.string() });
 
 /** Sessão viva + estado de MFA + política do usuário, para as actions decidirem. */
+/**
+ * Pessoa vinda de um app que exige MFA (#30): a política dela sobe para opcional, para poder
+ * cadastrar o código mesmo que os tenants dela estejam com MFA desligado.
+ */
+async function withAppMfa(
+  ctx: QueryCtx,
+  policy: MfaPolicy,
+  authRequestId: string | undefined,
+): Promise<MfaPolicy> {
+  if (policy !== "off" || authRequestId === undefined) return policy;
+  const req = await ctx.db
+    .query("oidcAuthRequests")
+    .withIndex("by_requestId", (q) => q.eq("requestId", authRequestId))
+    .unique();
+  if (!req || req.status !== "pending" || Date.now() >= req.expiresAt) return policy;
+  const [client, tenant] = await Promise.all([
+    ctx.db.get("clients", req.clientDocId),
+    ctx.db.get("tenants", req.tenantId),
+  ]);
+  return client && tenant && isAppMfaActive(client, tenant) ? "optional" : policy;
+}
+
 export const sessionContext = internalQuery({
-  args: { sessionId: v.string() },
+  args: { sessionId: v.string(), authRequestId: v.optional(v.string()) },
   returns: v.union(
     v.null(),
     v.object({
@@ -38,7 +61,7 @@ export const sessionContext = internalQuery({
       email: v.union(v.string(), v.null()),
     }),
   ),
-  handler: async (ctx, { sessionId }) => {
+  handler: async (ctx, { sessionId, authRequestId }) => {
     const live = await ctx.runQuery(components.auth.public.getSession, { sessionId });
     if (live === null) return null;
     const userId = live.userId as Id<"users">;
@@ -52,7 +75,7 @@ export const sessionContext = internalQuery({
       userId,
       authMethod: state?.authMethod ?? "emailPassword",
       mfaStatus: state?.mfaStatus ?? "not_required",
-      policy: await loadUserMfaPolicy(ctx.db, userId),
+      policy: await withAppMfa(ctx, await loadUserMfaPolicy(ctx.db, userId), authRequestId),
       email,
     };
   },

@@ -46,6 +46,8 @@ export const create = internalMutation({
     backchannelLogoutUri: v.optional(v.string()),
     backchannelOnGrantChange: v.optional(v.boolean()),
     allowGoogleLogin: v.optional(v.boolean()),
+    /** Exige MFA na entrada do app (#30); só vale com o tenant em MFA opcional. */
+    requireMfa: v.optional(v.boolean()),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.string()),
     userPrefsMode: v.optional(userPrefsMode),
@@ -114,6 +116,7 @@ export const create = internalMutation({
       backchannelLogoutUri: args.backchannelLogoutUri,
       backchannelOnGrantChange: args.backchannelOnGrantChange,
       allowGoogleLogin: args.allowGoogleLogin,
+      requireMfa: args.requireMfa,
       signupMode: mode,
       defaultProfile: args.defaultProfile,
       userPrefsMode: args.userPrefsMode ?? "shared",
@@ -196,6 +199,8 @@ export const update = internalMutation({
     backchannelLogoutUri: v.optional(v.union(v.string(), v.null())),
     backchannelOnGrantChange: v.optional(v.boolean()),
     allowGoogleLogin: v.optional(v.boolean()),
+    /** Exige MFA na entrada do app (#30); só vale com o tenant em MFA opcional. */
+    requireMfa: v.optional(v.boolean()),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.union(v.string(), v.null())),
     userPrefsMode: v.optional(userPrefsMode),
@@ -246,6 +251,7 @@ export const update = internalMutation({
       if (args.allowGoogleLogin) assertCanEnableGoogle(tenant);
       patch.allowGoogleLogin = args.allowGoogleLogin;
     }
+    if (args.requireMfa !== undefined) patch.requireMfa = args.requireMfa;
     const nextSignupMode = args.signupMode ?? client.signupMode;
     if (args.signupMode !== undefined) {
       patch.signupMode = args.signupMode;
@@ -322,6 +328,7 @@ export const update = internalMutation({
           clientId: client.clientId,
           ...(patch.clientId ? { newClientId: patch.clientId } : {}),
           ...(patch.managementScopes ? { managementScopes: patch.managementScopes } : {}),
+          ...(patch.requireMfa !== undefined ? { requireMfa: patch.requireMfa } : {}),
         },
         args.auditOrigin,
       ),

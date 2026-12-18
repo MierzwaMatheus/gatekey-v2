@@ -40,6 +40,8 @@ const ACCESS_DENIED: Record<string, Msg> = {
   REVOKED: (a) => `Seu acesso ${ao(a)} foi removido. ${ADMIN_HINT}`,
   CLIENT_DISABLED: (a) =>
     `${a ? `O ${a} está` : "O app está"} desativado no momento. ${ADMIN_HINT}`,
+  APP_MFA_REQUIRED: (a) =>
+    `${a ? `O ${a}` : "Este app"} exige a verificação em duas etapas. Entre de novo e cadastre o código para continuar.`,
   ACCESS_REFUSED: () =>
     "Você não autorizou o acesso do app. Entre de novo se quiser tentar outra vez.",
 };

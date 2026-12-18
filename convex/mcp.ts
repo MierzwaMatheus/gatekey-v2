@@ -239,6 +239,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         /** Avisa o app também quando os grants mudam e a pessoa segue com acesso (SDK novo). */
         backchannelOnGrantChange: v.optional(v.boolean()),
         allowGoogleLogin: v.optional(v.boolean()),
+        /** Exige MFA na entrada do app; só vale com o tenant em MFA opcional (passkey e Google passam). */
+        requireMfa: v.optional(v.boolean()),
         signupMode: v.optional(signupMode),
         defaultProfile: v.optional(v.string()),
         userPrefsMode: v.optional(userPrefsMode),
@@ -276,7 +278,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 
     clients_update: tool({
       description:
-        "Atualiza configurações de um client (nome, ID público, redirectUris, signupMode, defaultProfile, sessão, mappers, branding, loginPage, backchannelLogoutUri, backchannelOnGrantChange, allowGoogleLogin (aceitar login com Google; recusado se o tenant exige MFA), managementScopes ou disabled).",
+        "Atualiza configurações de um client (nome, ID público, redirectUris, signupMode, defaultProfile, sessão, mappers, branding, loginPage, backchannelLogoutUri, backchannelOnGrantChange, allowGoogleLogin (aceitar login com Google; recusado se o tenant exige MFA), requireMfa (exigir MFA na entrada do app; só vale com o tenant em MFA opcional; passkey e Google passam), managementScopes ou disabled).",
       args: {
         clientId: v.id("clients"),
         name: v.optional(v.string()),
@@ -291,6 +293,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         /** Avisa o app também quando os grants mudam e a pessoa segue com acesso (SDK novo). */
         backchannelOnGrantChange: v.optional(v.boolean()),
         allowGoogleLogin: v.optional(v.boolean()),
+        /** Exige MFA na entrada do app; só vale com o tenant em MFA opcional (passkey e Google passam). */
+        requireMfa: v.optional(v.boolean()),
         signupMode: v.optional(signupMode),
         defaultProfile: v.optional(v.union(v.string(), v.null())),
         userPrefsMode: v.optional(userPrefsMode),

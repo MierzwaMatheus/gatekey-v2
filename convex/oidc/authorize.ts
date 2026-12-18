@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query } from "../_generated/server";
+import { mutation, query, type MutationCtx } from "../_generated/server";
 import { resolveUserClientAccess } from "../access";
 import { recordAudit } from "../audit";
 import { getAuthSession, getVerifiedAuthUserId } from "../authSession";
@@ -9,6 +9,7 @@ import { appDisplayName, buildDeniedReturnUrl } from "./denial";
 import { AUTH_CODE_TTL_MS, isUserBlocked, parseScopes } from "./store";
 import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
 import { isGoogleAllowed } from "../lib/googleLogin";
+import { meetsAppMfa } from "../lib/appMfa";
 
 function buildRedirectWithParams(
   redirectUri: string,
@@ -122,6 +123,9 @@ export const getAuthRequest = query({
       requiresReauth,
       isAuthenticated: session !== null && !session.mfaPending,
       mfaPending: session?.mfaPending ?? false,
+      // App que exige MFA (#30) e sessão que ainda não cumpre: a SPA leva ao cadastro do MFA.
+      appMfaRequired:
+        session !== null && !session.mfaPending && !meetsAppMfa(client, tenant, session),
       consentGranted,
     };
   },
@@ -173,6 +177,10 @@ export const completeAuthorization = mutation({
         "GOOGLE_LOGIN_NOT_ALLOWED",
         "Este aplicativo não aceita login com Google. Entre com senha ou passkey.",
       );
+    }
+
+    if (!meetsAppMfa(client, tenant, session)) {
+      fail("APP_MFA_REQUIRED", "Este aplicativo exige a verificação em duas etapas.");
     }
 
     const appName = appDisplayName(client);
@@ -341,41 +349,54 @@ export const completeAuthorization = mutation({
   },
 });
 
+type DenyReason = "ACCESS_REFUSED" | "APP_MFA_REQUIRED";
+
+/** Fecha o pedido como negado e devolve a URL de retorno ao app com `error=access_denied`. */
+async function denyPendingRequest(ctx: MutationCtx, requestId: string, reason: DenyReason) {
+  const req = await ctx.db
+    .query("oidcAuthRequests")
+    .withIndex("by_requestId", (q) => q.eq("requestId", requestId))
+    .unique();
+  if (!req || req.status !== "pending") {
+    fail("INVALID_AUTH_REQUEST", "Solicitação de autorização inválida.");
+  }
+  await ctx.db.patch("oidcAuthRequests", req._id, { status: "denied", deniedReason: reason });
+
+  const session = await getAuthSession(ctx);
+  const client = await ctx.db.get("clients", req.clientDocId);
+  await recordAudit(ctx, {
+    actor: session ? { type: "user", userId: session.userId } : { type: "system" },
+    action: "oidc.authorization_denied",
+    target: { type: "oidcAuthRequest", id: req._id },
+    tenantId: req.tenantId,
+    clientId: req.clientDocId,
+    ...(reason === "ACCESS_REFUSED" ? {} : { details: { reason } }),
+  });
+
+  return {
+    redirectUrl: buildDeniedReturnUrl(
+      req.redirectUri,
+      req.state,
+      reason,
+      client ? appDisplayName(client) : "app",
+    ),
+  };
+}
+
 /** Recusa o consentimento na SPA e devolve a URL de retorno com `error=access_denied`. */
 export const denyAuthorization = mutation({
   args: { requestId: v.string() },
-  handler: async (ctx, { requestId }) => {
-    const req = await ctx.db
-      .query("oidcAuthRequests")
-      .withIndex("by_requestId", (q) => q.eq("requestId", requestId))
-      .unique();
-    if (!req || req.status !== "pending") {
-      fail("INVALID_AUTH_REQUEST", "Solicitação de autorização inválida.");
-    }
-    await ctx.db.patch("oidcAuthRequests", req._id, {
-      status: "denied",
-      deniedReason: "ACCESS_REFUSED",
-    });
+  handler: async (ctx, { requestId }) => await denyPendingRequest(ctx, requestId, "ACCESS_REFUSED"),
+});
 
-    const session = await getAuthSession(ctx);
-    const client = await ctx.db.get("clients", req.clientDocId);
-    await recordAudit(ctx, {
-      actor: session ? { type: "user", userId: session.userId } : { type: "system" },
-      action: "oidc.authorization_denied",
-      target: { type: "oidcAuthRequest", id: req._id },
-      tenantId: req.tenantId,
-      clientId: req.clientDocId,
-    });
-
-    return {
-      redirectUrl: buildDeniedReturnUrl(
-        req.redirectUri,
-        req.state,
-        "ACCESS_REFUSED",
-        client ? appDisplayName(client) : "app",
-      ),
-    };
-  },
+/**
+ * A pessoa desistiu de cadastrar o MFA que o app exige (#30): volta ao app com o erro.
+ * A sessão na central continua valendo nos outros apps.
+ */
+export const denyForAppMfa = mutation({
+  args: { requestId: v.string() },
+  handler: async (ctx, { requestId }) =>
+    await denyPendingRequest(ctx, requestId, "APP_MFA_REQUIRED"),
 });
 
 /**

@@ -24,6 +24,8 @@ export function deniedDescription(reason: string, appName: string): string {
       return `Seu acesso ${ao(appName)} foi removido. ${ADMIN_HINT}`;
     case "CLIENT_DISABLED":
       return `O ${appName} está desativado no momento. ${ADMIN_HINT}`;
+    case "APP_MFA_REQUIRED":
+      return `O ${appName} exige a verificação em duas etapas. Entre de novo e cadastre o código para continuar.`;
     case "ACCESS_REFUSED":
       return "Você não autorizou o acesso do app. Entre de novo se quiser tentar outra vez.";
     default:

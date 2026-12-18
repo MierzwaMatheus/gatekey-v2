@@ -58,6 +58,9 @@ describe("describeAccessDenied", () => {
     expect(describeAccessDenied("CLIENT_DISABLED", "MY·SHORT").message).toBe(
       "O MY·SHORT está desativado no momento. Fale com quem administra o app.",
     );
+    expect(describeAccessDenied("APP_MFA_REQUIRED", "Financeiro").message).toBe(
+      "O Financeiro exige a verificação em duas etapas. Entre de novo e cadastre o código para continuar.",
+    );
     expect(describeAccessDenied("REVOKED").message).toBe(
       "Seu acesso a este app foi removido. Fale com quem administra o app.",
     );

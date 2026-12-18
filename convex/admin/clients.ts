@@ -46,6 +46,8 @@ export const create = action({
     backchannelLogoutUri: v.optional(v.string()),
     backchannelOnGrantChange: v.optional(v.boolean()),
     allowGoogleLogin: v.optional(v.boolean()),
+    /** Exige MFA na entrada do app (#30); só vale com o tenant em MFA opcional. */
+    requireMfa: v.optional(v.boolean()),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.string()),
     userPrefsMode: v.optional(userPrefsMode),
@@ -91,6 +93,8 @@ export const update = mutation({
     backchannelLogoutUri: v.optional(v.union(v.string(), v.null())),
     backchannelOnGrantChange: v.optional(v.boolean()),
     allowGoogleLogin: v.optional(v.boolean()),
+    /** Exige MFA na entrada do app (#30); só vale com o tenant em MFA opcional. */
+    requireMfa: v.optional(v.boolean()),
     signupMode: v.optional(signupMode),
     defaultProfile: v.optional(v.union(v.string(), v.null())),
     userPrefsMode: v.optional(userPrefsMode),

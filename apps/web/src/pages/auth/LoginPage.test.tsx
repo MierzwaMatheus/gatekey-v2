@@ -182,6 +182,59 @@ describe("LoginPage", () => {
     });
   });
 
+  it("app que exige MFA (#30): leva ao cadastro do MFA sem concluir o pedido", async () => {
+    authState = { isAuthenticated: true, isLoading: false };
+    queryResolver = (name) => {
+      if (name === "auth:getCurrentSession") {
+        return {
+          sessionId: "s1",
+          userId: "u1",
+          email: "ana@mmlo.app",
+          authMethod: "emailPassword",
+          mfaStatus: "not_required",
+          mfaPending: false,
+        };
+      }
+      if (name === "oidc/authorize:getAuthRequest") {
+        return {
+          requestId: "req-1",
+          tenantSlug: "tucano",
+          tenantName: "Tucano",
+          clientId: "gk_1",
+          clientName: "Financeiro",
+          branding: { name: "Tucano", color: "#22D3EE", isCustomBrand: true },
+          scopes: ["openid"],
+          isAuthenticated: true,
+          mfaPending: false,
+          appMfaRequired: true,
+          consentGranted: true,
+        };
+      }
+      return undefined;
+    };
+
+    function EnrollProbe() {
+      const state = useLocation().state as { authRequestId?: string; appName?: string };
+      return (
+        <div>
+          Cadastrar MFA {state?.authRequestId} {state?.appName}
+        </div>
+      );
+    }
+
+    render(
+      <MemoryRouter initialEntries={["/login?auth_request=req-1&tenant=tucano"]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/mfa/cadastrar" element={<EnrollProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Cadastrar MFA req-1 Financeiro")).toBeInTheDocument();
+    expect(mockCompleteAuthorization).not.toHaveBeenCalled();
+  });
+
   it("redireciona para /mfa/verificar quando sessão autenticada exige MFA", async () => {
     authState = { isAuthenticated: true, isLoading: false };
     queryResolver = (name) => {
