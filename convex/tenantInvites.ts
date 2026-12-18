@@ -20,6 +20,7 @@ import { requireVerifiedUser } from "./admin/auth";
 import { setUserClientGrants, validateGrantSet, type GrantInput } from "./grants";
 import { normalizeEmail } from "./lib/emails";
 import { fail } from "./lib/errors";
+import { isGoogleAllowed } from "./lib/googleLogin";
 import { grantInput, grantPermissions } from "./lib/grantInput";
 import { generateInviteToken, hashInviteToken } from "./lib/inviteTokens";
 import { getNormalizedVerifiedEmails, getPrimaryEmail } from "./lib/userEmails";
@@ -379,8 +380,19 @@ export const getByToken = query({
     const invite = await inviteByToken(ctx, token);
     if (!invite) return null;
     const tenant = await ctx.db.get("tenants", invite.tenantId);
+    // Apps do convite que aceitam Google: só eles ganham o botão na página (#28).
+    const googleApps: string[] = [];
+    if (tenant) {
+      for (const row of await pendingAccessOf(ctx, invite._id)) {
+        const client = await ctx.db.get("clients", row.clientId);
+        if (client && !client.disabled && isGoogleAllowed(client, tenant)) {
+          googleApps.push(client.name);
+        }
+      }
+    }
     return {
       email: invite.email,
+      googleApps,
       tenantName: tenant?.branding?.displayName ?? tenant?.name ?? "",
       tenantSlug: tenant?.slug ?? "",
       presentation: invite.presentation ?? null,
