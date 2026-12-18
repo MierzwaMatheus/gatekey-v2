@@ -18,6 +18,7 @@ import { getPrimaryEmail } from "../lib/userEmails";
 import type { TokenUserContext } from "./claims";
 import { isOriginAllowed, resolveClientWebOrigins } from "./cors";
 import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
+import { meetsAppMfa } from "../lib/appMfa";
 import { isGoogleAllowed } from "../lib/googleLogin";
 
 export const AUTH_REQUEST_TTL_MS = 10 * 60 * 1000; // 10 min
@@ -234,12 +235,13 @@ export const validateSsoForAuthorize = internalQuery({
       .unique();
     if (isMfaBlocked(authState?.mfaStatus)) return null;
 
+    const client = await ctx.db.get("clients", clientDocId);
+    const tenant = await ctx.db.get("tenants", tenantId);
+    if (!client || !tenant) return null;
     // Sessão aberta pelo Google só reaproveita em app que aceita Google (#28).
-    if (authState?.authMethod === "google") {
-      const client = await ctx.db.get("clients", clientDocId);
-      const tenant = await ctx.db.get("tenants", tenantId);
-      if (!client || !tenant || !isGoogleAllowed(client, tenant)) return null;
-    }
+    if (authState?.authMethod === "google" && !isGoogleAllowed(client, tenant)) return null;
+    // App que exige MFA (#30) não reaproveita sessão sem código: cai no login interativo.
+    if (!meetsAppMfa(client, tenant, authState)) return null;
 
     // Usuário bloqueado não usa SSO
     if (await isUserBlocked(ctx, sso.userId, tenantId, clientDocId)) return null;
@@ -542,6 +544,23 @@ export const rotateRefreshToken = internalMutation({
         clientId: existing.clientId,
         details: { userId: existing.userId, reason: "session_ended" },
       });
+      return { ok: false as const, error: "invalid_grant" as const };
+    }
+
+    // App que passou a exigir MFA (#30): sessão sem código não renova; o app manda ao login.
+    const [refreshClient, refreshTenant, refreshState] = await Promise.all([
+      ctx.db.get("clients", clientDocId),
+      ctx.db.get("tenants", tenantId),
+      ctx.db
+        .query("authSessionStates")
+        .withIndex("by_sessionId", (q) => q.eq("sessionId", existing.sessionId))
+        .unique(),
+    ]);
+    if (
+      refreshClient &&
+      refreshTenant &&
+      !meetsAppMfa(refreshClient, refreshTenant, refreshState)
+    ) {
       return { ok: false as const, error: "invalid_grant" as const };
     }
 
