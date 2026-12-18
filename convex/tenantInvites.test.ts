@@ -115,6 +115,38 @@ describe("convite para o tenant com acessos configurados antes do aceite", () =>
     expect(invite?.status).toBe("accepted");
   });
 
+  test("página do convite lista só os apps convidados que aceitam Google", async () => {
+    const { root, t, tenantId, short, tucano } = await setup();
+    await root.mutation(internal.clients.update, {
+      actor: system,
+      clientId: short,
+      allowGoogleLogin: true,
+    });
+    const { inviteId, token } = await root.action(internal.tenantInvites.send, {
+      actor: system,
+      tenantId,
+      email: "ana@mmlo.app",
+    });
+    const before = await t.query(api.tenantInvites.getByToken, { token });
+    expect(before?.googleApps).toEqual([]);
+
+    for (const clientId of [short, tucano]) {
+      await root.mutation(internal.tenantInvites.setPendingAccess, {
+        actor: system,
+        inviteId,
+        clientId,
+        grants: [{ profile: "usuario" }],
+      });
+    }
+    const after = await t.query(api.tenantInvites.getByToken, { token });
+    expect(after?.googleApps).toEqual(["myshort"]);
+
+    // Tenant que passa a exigir MFA desliga o Google em todos os apps dele.
+    await root.run((ctx) => ctx.db.patch("tenants", tenantId, { mfaPolicy: "required" }));
+    const required = await t.query(api.tenantInvites.getByToken, { token });
+    expect(required?.googleApps).toEqual([]);
+  });
+
   test("convite de outro e-mail não serve", async () => {
     const { root, t, tenantId } = await setup();
     const { token } = await root.action(internal.tenantInvites.send, {
