@@ -16,6 +16,15 @@
 - Pessoa cuja política efetiva é "desligado" (só tenants com MFA desligado) consegue cadastrar quando
   vem de um app que exige: `startTotpEnrollment`/`confirmTotpEnrollment` aceitam `authRequestId`.
 
+## Teste no navegador (dev `precise-ibis-124`)
+
+- App de teste `mfa-app-teste` (tenant `mmlo`, opcional) com a chave ligada.
+- Sessão do Google: entra direto e o app recebe o código.
+- Conta nova só com senha: cai no cadastro do MFA com o aviso do app. "Voltar ao app" nega o pedido
+  com `APP_MFA_REQUIRED`. Cadastrar o código volta ao pedido e o app recebe o código.
+- Não testados no navegador (cobertos por testes): a chave no painel (falta login de admin sem MFA
+  no dev) e o tenant fora do opcional.
+
 ## Fora
 
 - Claim `amr`/`acr` no id_token.
