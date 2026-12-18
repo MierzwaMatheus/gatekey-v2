@@ -7,13 +7,22 @@ import { InviteAcceptPage, PENDING_INVITE_KEY } from "./InviteAcceptPage";
 
 let authed = false;
 const accept = vi.fn();
+const googleSignIn = vi.fn();
 const invite = {
   email: "ana@mmlo.app",
   tenantName: "mmlo",
   tenantSlug: "mmlo",
   status: "pending",
   presentation: null as { sender: string; purpose: string } | null,
+  googleApps: [] as string[],
 };
+
+vi.mock("@convex-dev/auth/methods/google/react", () => ({
+  useSignInWithGoogle: () => ({ signIn: googleSignIn }),
+}));
+vi.mock("@convex-dev/auth/methods/oauth/react", () => ({
+  useOauth: () => ({ flowError: null }),
+}));
 
 vi.mock("convex/react", () => ({
   useConvexAuth: () => ({ isAuthenticated: authed, isLoading: false }),
@@ -28,6 +37,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   invite.presentation = null;
+  invite.googleApps = [];
   localStorage.clear();
 });
 
@@ -75,5 +85,33 @@ describe("InviteAcceptPage", () => {
       "href",
       "https://short.mmlo.app",
     );
+  });
+
+  it("sem app com Google: não mostra o botão do Google", () => {
+    authed = false;
+    renderPage();
+    expect(screen.queryByRole("button", { name: /entrar com google/i })).not.toBeInTheDocument();
+  });
+
+  it("app com Google: botão do Google e aviso de usar a conta Google do convite", async () => {
+    authed = false;
+    invite.googleApps = ["MY·SHORT"];
+    googleSignIn.mockResolvedValue({ status: "redirect" });
+    renderPage();
+    expect(
+      screen.getByText(/com o Google, você entra só em MY·SHORT/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/conta Google de ana@mmlo\.app/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /entrar com google/i }));
+    await waitFor(() =>
+      expect(googleSignIn).toHaveBeenCalledWith({ redirectTo: window.location.href }),
+    );
+  });
+
+  it("logado: não mostra o botão do Google", () => {
+    authed = true;
+    invite.googleApps = ["MY·SHORT"];
+    renderPage();
+    expect(screen.queryByRole("button", { name: /entrar com google/i })).not.toBeInTheDocument();
   });
 });
