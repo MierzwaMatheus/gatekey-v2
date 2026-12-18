@@ -67,6 +67,8 @@ claude mcp add --transport http gatekey https://<deployment>.convex.site/mcp \
 | `clients_create` | `admin:write` | Admin do tenant | Cria um client OIDC/OAuth. Para `confidential`, retorna `secret` uma única vez. Aceita `managementScopes` opcional (escopos da [Management API](management-api.md) que o app pode pedir; validados). |
 | `clients_update` | `admin:write` | Admin do client | Atualiza nome, `redirectUris`, `postLogoutRedirectUris`, `signupMode`, `defaultProfile`, `userPrefsMode`, `session`, `mappers`, `branding`, `backchannelLogoutUri` (`null` remove), `backchannelOnGrantChange` (avisa também a troca de grants; veja [sdk.md](sdk.md), seção 13), `managementScopes` (substitui a lista; validados) ou `disabled`. |
 | `clients_rotate_secret` | `admin:write` | Admin do client | Rotaciona o secret de um client confidencial, retornando o novo `secret` uma única vez. **Exige `confirm: true`.** |
+| `clients_rotate_server_secret` | `admin:write` | Admin do client | Gera ou troca a credencial de servidor de um app público (SPA), para o backend dele usar `client_credentials` e a [Management API](management-api.md). Aceita `managementScopes` (padrão `["grants:read"]`). Invalida a anterior e retorna o `secret` uma única vez. **Exige `confirm: true`.** |
+| `clients_remove_server_secret` | `admin:write` | Admin do client | Remove a credencial de servidor de um app público; o backend dele perde o acesso à Management API. **Exige `confirm: true`.** |
 
 ### Access Schema
 

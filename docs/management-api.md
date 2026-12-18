@@ -1,6 +1,6 @@
 # Management API
 
-API REST para um app (client confidencial) gerenciar, no próprio tenant, entidades, usuários (acesso, suspensão e convites), grants e notificações, como o painel do GateKey faz para aquele client. Decisões #9 e #23 de `docs/escopo-decisoes.md`.
+API REST para um app (client confidencial, ou app público com credencial de servidor) gerenciar, no próprio tenant, entidades, usuários (acesso, suspensão e convites), grants e notificações, como o painel do GateKey faz para aquele client. Decisões #9 e #23 de `docs/escopo-decisoes.md`.
 
 Base: `https://auth.mmlo.app/t/<slug>/api/v1` (o mesmo prefixo `/t/<slug>/` do OIDC, ver `docs/oidc.md`).
 
@@ -13,8 +13,11 @@ Base: `https://auth.mmlo.app/t/<slug>/api/v1` (o mesmo prefixo `/t/<slug>/` do O
 
 ## Autenticação
 
-1. O admin libera os escopos que o client pode pedir no campo `managementScopes` do client (painel ou `clients.update`). Só client confidencial; escopo fora da lista abaixo é recusado.
-2. O app pede o token com `client_credentials`; o token leva só `pedido ∩ managementScopes` (sem `scope` no pedido, leva todos os permitidos):
+1. O admin libera os escopos que o client pode pedir no campo `managementScopes` do client (painel ou `clients.update`). Escopo fora da lista abaixo é recusado. Vale para:
+   - **client confidencial**: usa o próprio `client_secret`;
+   - **app público (SPA)** com **credencial de servidor**: um segredo à parte, que só o backend do app guarda (nunca vai para o navegador). O login do app continua público (PKCE); a credencial serve só para `client_credentials`. Gerar ou trocar: MCP `clients_rotate_server_secret` (devolve o segredo uma única vez; sem `managementScopes`, libera `grants:read`) ou painel. Remover: `clients_remove_server_secret`, que corta o acesso à Management API na hora.
+   App público sem credencial de servidor não recebe `managementScopes` (`MANAGEMENT_SCOPES_NOT_ALLOWED`) nem token `client_credentials` (`unauthorized_client`).
+2. O app pede o token com `client_credentials` (no app público, `-u "$CLIENT_ID:$SERVER_SECRET"`); o token leva só `pedido ∩ managementScopes` (sem `scope` no pedido, leva todos os permitidos):
 
 ```bash
 curl -s -X POST https://auth.mmlo.app/t/mmlo/token \
