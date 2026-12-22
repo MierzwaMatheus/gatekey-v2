@@ -3,8 +3,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { getFunctionName, type FunctionReference } from "convex/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { devicePasskeyEmail } from "../../lib/devicePasskey";
 import { PhonePage } from "./PhonePage";
 
+const register = vi.fn<(options: unknown) => Promise<unknown>>(async () => ({ id: "nova" }));
 const fns: Record<string, ReturnType<typeof vi.fn>> = {};
 const fn = (name: string) => (fns[name] ??= vi.fn());
 let data: Record<string, unknown> = {};
@@ -20,7 +22,7 @@ vi.mock("@convex-dev/auth/react", () => ({ useAuthActions: () => ({ signOut: vi.
 vi.mock("../../lib/useUserLook", () => ({ useUserLook: () => ({}) }));
 vi.mock("../../lib/webauthn", () => ({
   authenticatePasskeyWithBrowser: async () => ({ id: "assinatura" }),
-  registerPasskeyWithBrowser: async () => ({ id: "nova" }),
+  registerPasskeyWithBrowser: (options: unknown) => register(options),
 }));
 
 const session = {
@@ -56,6 +58,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  register.mockClear();
   for (const key of Object.keys(fns)) delete fns[key];
 });
 
@@ -121,6 +126,23 @@ describe("PhonePage", () => {
     open();
     expect(screen.getByRole("button", { name: "Cadastrar a digital" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Gerar código" })).not.toBeInTheDocument();
+  });
+
+  it("no Android, cadastra a digital presa ao aparelho e lembra a conta", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 15) Chrome/140" });
+    data["auth:listPasskeys"] = [];
+    fn("auth:startPasskeyRegistration").mockResolvedValue({
+      success: true,
+      options: { user: { name: "ana@mmlo.app" }, authenticatorSelection: {} },
+    });
+    fn("auth:finishPasskeyRegistration").mockResolvedValue({ success: true });
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar a digital" }));
+    expect(await screen.findByText("Digital cadastrada.")).toBeInTheDocument();
+    expect(register.mock.calls[0]![0]).toMatchObject({
+      authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "discouraged" },
+    });
+    expect(devicePasskeyEmail()).toBe("ana@mmlo.app");
   });
 
   it("numa sessão temporária não libera login nem dá mais tempo", () => {

@@ -6,8 +6,9 @@ export type PasskeyCreationOptionsJSON = {
   timeout: number;
   excludeCredentials: Array<{ id: string; type: "public-key"; transports?: string[] }>;
   authenticatorSelection: {
-    residentKey: "required";
-    requireResidentKey: true;
+    authenticatorAttachment?: "platform";
+    residentKey: "required" | "discouraged";
+    requireResidentKey: boolean;
     userVerification: "required";
   };
   attestation: "none";

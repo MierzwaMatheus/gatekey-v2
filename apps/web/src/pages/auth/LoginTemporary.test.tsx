@@ -194,3 +194,20 @@ describe("convite da digital", () => {
     expect(await screen.findByText("Painel")).toBeInTheDocument();
   });
 });
+
+describe("digital presa ao aparelho", () => {
+  it("entra sem digitar o e-mail: usa o que ficou guardado no celular", async () => {
+    localStorage.setItem("gk:device-passkey-email", "ana@mmlo.app");
+    fn("auth:startPasskeySignIn").mockResolvedValue({
+      success: false,
+      userError: { error: "EMAIL_NOT_FOUND" },
+    });
+    render(tree);
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com passkey" }));
+    await waitFor(() =>
+      expect(fn("auth:startPasskeySignIn")).toHaveBeenCalledWith({ email: "ana@mmlo.app" }),
+    );
+    // Conta que não existe mais: esquece.
+    await waitFor(() => expect(localStorage.getItem("gk:device-passkey-email")).toBeNull());
+  });
+});

@@ -20,6 +20,7 @@ import {
 import { onLoginNotice, takeLoginNotice } from "../../lib/loginNotice";
 import { getRedirectTarget } from "../../lib/redirect";
 import { GoogleMark } from "../../components/GoogleMark";
+import { devicePasskeyEmail, forgetDevicePasskey } from "../../lib/devicePasskey";
 import { authenticatePasskeyWithBrowser } from "../../lib/webauthn";
 import {
   clearPasswordLogin,
@@ -354,9 +355,11 @@ export function LoginPage() {
     clearPasswordLogin();
     let signedIn = false;
     try {
-      const trimmed = email.trim();
+      // Digital presa a este aparelho só responde quando o site diz de quem ela é.
+      const trimmed = email.trim() || devicePasskeyEmail();
       const started = await startPasskeySignIn(trimmed ? { email: trimmed } : {});
       if (!started.success) {
+        if (started.userError.error === "EMAIL_NOT_FOUND") forgetDevicePasskey();
         setError(formatAuthError(started.userError));
         return;
       }
