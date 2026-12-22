@@ -1,5 +1,10 @@
 {
+  "id": "/celular",
   "name": "GateKey",
+  "short_name": "GateKey",
+  "lang": "pt-BR",
+  "start_url": "/celular",
+  "scope": "/",
   "icons": [
     {
       "src": "/icon-192.png",
