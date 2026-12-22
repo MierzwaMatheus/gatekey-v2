@@ -6,6 +6,8 @@ export const vAuthMethod = v.union(
   v.literal("emailPasskey"),
   /** Login com Google (#28): dispensa MFA; o painel não aceita esta sessão. */
   v.literal("google"),
+  /** Login liberado pelo celular (#31): quem aprova já provou a passkey, então dispensa MFA. */
+  v.literal("phone"),
 );
 
 export const vMfaStatus = v.union(
@@ -53,6 +55,10 @@ export const authTables = {
     mfaVerifiedAt: v.optional(v.number()),
     /** Códigos de MFA errados nesta sessão pendente (no limite, a sessão cai). */
     mfaFailedAttempts: v.optional(v.number()),
+    /** Sessão temporária (#31): vale até este instante. Ausente = sessão normal. */
+    temporaryUntil: v.optional(v.number()),
+    /** Navegador e sistema de onde a pessoa entrou (ex.: "Chrome no Windows"). */
+    device: v.optional(v.string()),
     createdAt: v.number(),
   })
     .index("by_sessionId", ["sessionId"])
