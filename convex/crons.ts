@@ -28,4 +28,7 @@ crons.daily(
   {},
 );
 
+// Login pelo celular (#31): apaga pedidos vencidos.
+crons.hourly("purge expired phone logins", { minuteUTC: 40 }, internal.phoneLogin.purgeExpired, {});
+
 export default crons;

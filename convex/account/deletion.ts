@@ -194,6 +194,11 @@ export async function deleteAccount(ctx: MutationCtx, userId: Id<"users">): Prom
   );
   await deleteAll(
     ctx,
+    "phoneLogins",
+    await db.query("phoneLogins").withIndex("by_userId", byUser).collect(),
+  );
+  await deleteAll(
+    ctx,
     "googleIdentities",
     await db.query("googleIdentities").withIndex("by_userId", byUser).collect(),
   );

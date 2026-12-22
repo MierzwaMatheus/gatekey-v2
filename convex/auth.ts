@@ -6,6 +6,7 @@ import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { env, query } from "./_generated/server";
 import { setupEmailPasskey } from "./authPasskey";
+import { setupPhoneSignIn } from "./authPhone";
 import { getAuthSession, getVerifiedAuthUserId, withSessionTracking } from "./authSession";
 import { vAuthMethod, vMfaStatus } from "./schema/auth";
 import { getPrimaryEmail } from "./lib/userEmails";
@@ -81,6 +82,9 @@ export const {
   rpName: SENDER_NAME,
   origin: SITE_URL,
 });
+
+/** Login do computador liberado pelo celular (#31); os outros passos ficam em `phoneLogin.ts`. */
+export const { finishPhoneSignIn } = setupPhoneSignIn(auth);
 
 /**
  * Retorna os metadados da sessão atual (incluindo estado de MFA) ou `null`.

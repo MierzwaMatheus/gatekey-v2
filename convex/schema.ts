@@ -9,6 +9,7 @@ import { keysTables } from "./schema/keys";
 import { mfaTables } from "./schema/mfa";
 import { notificationsTables } from "./schema/notifications";
 import { oidcTables } from "./schema/oidc";
+import { phoneLoginTables } from "./schema/phoneLogin";
 import { rateLimitTables } from "./schema/rateLimit";
 import { tenantsTables } from "./schema/tenants";
 import { userPrefsTables } from "./schema/userPrefs";
@@ -25,6 +26,7 @@ export default defineSchema({
   ...auditTables,
   ...keysTables,
   ...oidcTables,
+  ...phoneLoginTables,
   ...rateLimitTables,
   ...mfaTables,
   ...notificationsTables,

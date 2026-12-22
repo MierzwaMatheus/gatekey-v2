@@ -8,10 +8,10 @@ import { getPrimaryEmail } from "./lib/userEmails";
 
 const PASSKEY_SIGN_IN_PURPOSE = "gatekey:signIn";
 const MAX_PASSKEYS_PER_USER = 20;
-const CEREMONY_TIMEOUT_MS = 4 * 60 * 1000;
+export const CEREMONY_TIMEOUT_MS = 4 * 60 * 1000;
 const SUPPORTED_ALGORITHM_IDS = [-7, -257, -8] as const;
 
-function toBase64Url(buffer: ArrayBuffer): string {
+export function toBase64Url(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   let binary = "";
   for (let i = 0; i < bytes.length; i++) {
@@ -46,7 +46,7 @@ const vCreationOptionsJSON = v.object({
   extensions: v.object({}),
 });
 
-const vRequestOptionsJSON = v.object({
+export const vRequestOptionsJSON = v.object({
   challenge: v.string(),
   timeout: v.number(),
   rpId: v.string(),
@@ -66,7 +66,7 @@ const vRegistrationResponseJSON = v.object({
   type: v.literal("public-key"),
 });
 
-const vAuthenticationResponseJSON = v.object({
+export const vAuthenticationResponseJSON = v.object({
   id: v.string(),
   rawId: v.string(),
   response: v.object({
@@ -84,7 +84,7 @@ type CredentialDescriptor = {
   transports?: string[];
 };
 
-function toDescriptorsJSON(credentials: CredentialDescriptor[]) {
+export function toDescriptorsJSON(credentials: CredentialDescriptor[]) {
   return credentials.map(({ id, transports }) => ({
     id: toBase64Url(id),
     type: "public-key" as const,

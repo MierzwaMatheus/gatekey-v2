@@ -29,6 +29,7 @@ describe("configuração", () => {
       "management_api.client",
       "mfa_challenge.ip",
       "mfa_challenge.user",
+      "phone_login.ip",
       "reset.email",
       "reset.ip",
       "token.client",
