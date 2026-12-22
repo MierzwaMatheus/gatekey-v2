@@ -593,7 +593,7 @@ function SessionsSection({ enabled }: { enabled: boolean }) {
 
   return (
     <HudPanel className="grid gap-4 p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
         <div className="grid gap-1">
           <SectionTitle>Sessões ativas</SectionTitle>
           <p className="text-xs text-gk-muted">
@@ -609,7 +609,7 @@ function SessionsSection({ enabled }: { enabled: boolean }) {
           variant="outline"
           size="sm"
           disabled={busy}
-          className="gap-1.5 text-red-300 hover:text-red-200"
+          className="shrink-0 gap-1.5 text-red-300 hover:text-red-200"
           onClick={() => void handleSignOutAll()}
         >
           <LogOut className="h-3.5 w-3.5" />
