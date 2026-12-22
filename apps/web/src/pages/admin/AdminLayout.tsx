@@ -31,6 +31,7 @@ import { useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { useConvexAuth, useQuery } from "convex/react";
 import { ProtectedRoute } from "../../components/ProtectedRoute";
+import { TemporaryBanner } from "../../components/TemporaryBanner";
 import { useUserLook } from "../../lib/useUserLook";
 import { api, type Id } from "../../lib/convexApi";
 import type { AdminOutletContext } from "./AdminContext";
@@ -278,6 +279,9 @@ export function AdminLayout() {
 
           <main className="flex-1 overflow-x-clip px-4 py-6 sm:px-8 lg:px-10">
             <div className="mx-auto max-w-6xl">
+              {session?.temporaryUntil !== undefined ? (
+                <TemporaryBanner until={session.temporaryUntil} />
+              ) : null}
               {me?.strongLoginRequired ? (
                 <StrongLoginNotice
                   onOpenAccount={() => navigate("/conta")}

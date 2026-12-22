@@ -13,8 +13,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { ProtectedRoute } from "../../components/ProtectedRoute";
+import { TemporaryBanner } from "../../components/TemporaryBanner";
+import { methodLabel } from "../../lib/sessionLabels";
+import { formatUntil } from "../../lib/temporarySession";
 import { formatAuthError } from "../../lib/authErrors";
 import { api } from "../../lib/convexApi";
 import {
@@ -593,7 +596,13 @@ function SessionsSection({ enabled }: { enabled: boolean }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-1">
           <SectionTitle>Sessões ativas</SectionTitle>
-          <p className="text-xs text-gk-muted">Gerencie onde sua conta está conectada.</p>
+          <p className="text-xs text-gk-muted">
+            Gerencie onde sua conta está conectada. No celular, use a{" "}
+            <Link to="/celular" className="text-gk-fg-strong underline underline-offset-4">
+              área do celular
+            </Link>{" "}
+            para liberar logins e dar mais tempo.
+          </p>
         </div>
         <Button
           type="button"
@@ -633,11 +642,9 @@ function SessionsSection({ enabled }: { enabled: boolean }) {
                 <div className="grid gap-0.5">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-gk-fg-strong">
-                      {item.authMethod === "emailPasskey"
-                        ? "Passkey"
-                        : item.authMethod === "google"
-                          ? "Google"
-                          : "E-mail e senha"}
+                      {item.device
+                        ? `${item.device} · ${methodLabel(item.authMethod)}`
+                        : methodLabel(item.authMethod)}
                     </span>
                     {item.isCurrent ? (
                       <span className="rounded border border-gk-lime/40 bg-gk-lime/10 px-2 py-0.5 font-mono text-[10px] uppercase text-gk-lime">
@@ -648,6 +655,9 @@ function SessionsSection({ enabled }: { enabled: boolean }) {
                   <span className="font-mono text-[11px] text-gk-muted">
                     Iniciada em {formatTimestamp(item.creationTime)} · Último refresh{" "}
                     {formatTimestamp(item.lastRefreshedAt)}
+                    {item.temporaryUntil !== undefined
+                      ? ` · Termina ${formatUntil(item.temporaryUntil)}`
+                      : ""}
                   </span>
                 </div>
               </div>
@@ -677,6 +687,7 @@ export function AccountPage() {
   const { signOut } = useAuthActions();
   const session = useQuery(api.auth.getCurrentSession, isAuthenticated ? {} : "skip");
   useUserLook();
+  const temporary = session?.temporaryUntil !== undefined;
   const queriesEnabled = Boolean(isAuthenticated && session && !session.mfaPending);
 
   return (
@@ -723,13 +734,25 @@ export function AccountPage() {
             </div>
           </header>
 
+          {session?.temporaryUntil !== undefined ? (
+            <TemporaryBanner until={session.temporaryUntil} />
+          ) : null}
           <ProfileSection enabled={queriesEnabled} />
-          <PasswordSection />
-          <PasskeysSection enabled={queriesEnabled} />
-          <GoogleSection enabled={queriesEnabled} />
-          <MfaSection enabled={queriesEnabled} />
+          {temporary ? (
+            <p className="text-sm text-gk-muted">
+              Senha, e-mail, passkeys, verificação em duas etapas, Google e exclusão da conta não
+              mudam numa sessão temporária. Faça isso pelo celular ou no seu computador.
+            </p>
+          ) : (
+            <>
+              <PasswordSection />
+              <PasskeysSection enabled={queriesEnabled} />
+              <GoogleSection enabled={queriesEnabled} />
+              <MfaSection enabled={queriesEnabled} />
+            </>
+          )}
           <SessionsSection enabled={queriesEnabled} />
-          <DeleteAccountSection />
+          {temporary ? null : <DeleteAccountSection />}
 
           <footer className="flex items-center justify-center gap-2 pt-4 text-xs text-gk-muted/80">
             <span className="font-mono tracking-wide">desenvolvido por</span>

@@ -164,6 +164,34 @@ const RULES: Record<string, Rule> = {
     label: "Bloqueio por excesso de tentativas",
     sentence: (x) => `${x.a} foi bloqueado por excesso de tentativas`,
   },
+  "phone_login.approved": {
+    label: "Login liberado pelo celular",
+    sentence: (x) => `${x.a} liberou um login pelo celular`,
+  },
+  "phone_login.denied": {
+    label: "Login recusado pelo celular",
+    sentence: (x) => `${x.a} recusou um login pelo celular`,
+  },
+  "phone_login.completed": {
+    label: "Entrou com o celular",
+    sentence: (x) => `${x.a} entrou em um computador liberado pelo celular`,
+  },
+  "session.temporary_started": {
+    label: "Sessão temporária iniciada",
+    sentence: (x) => `${x.a} abriu uma sessão temporária`,
+  },
+  "session.temporary_expired": {
+    label: "Sessão temporária encerrada no prazo",
+    sentence: (x) => `A sessão temporária de ${x.t || "uma pessoa"} terminou`,
+  },
+  "session.extended": {
+    label: "Sessão temporária estendida",
+    sentence: (x) => `${x.a} deu mais tempo a uma sessão temporária`,
+  },
+  "session.revoked": {
+    label: "Sessão encerrada",
+    sentence: (x) => `${x.a} encerrou uma sessão`,
+  },
   "mfa.totp_enrolled": {
     label: "Verificação em duas etapas ativada",
     sentence: (x) => `${x.t || x.a} ativou a verificação em duas etapas`,

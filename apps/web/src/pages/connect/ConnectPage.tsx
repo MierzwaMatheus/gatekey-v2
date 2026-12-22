@@ -27,6 +27,7 @@ function ConnectDecision({ onRedirect }: { onRedirect: (url: string) => void }) 
   const location = useLocation();
   const requestId = new URLSearchParams(location.search).get("request")?.trim() ?? "";
   const request = useQuery(api.mcp.getAuthRequest, requestId ? { requestId } : "skip");
+  const session = useQuery(api.auth.getCurrentSession, {});
   const authorize = useAction(api.mcp.authorize);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +45,16 @@ function ConnectDecision({ onRedirect }: { onRedirect: (url: string) => void }) 
       <AuthShell title="Conectar agente">
         <p className="text-sm text-gk-danger">
           Pedido de conexão inválido ou expirado. Inicie a conexão de novo pelo agente.
+        </p>
+      </AuthShell>
+    );
+  }
+
+  if (session?.temporaryUntil !== undefined) {
+    return (
+      <AuthShell title="Conectar agente">
+        <p className="text-sm text-gk-muted">
+          Esta é uma sessão temporária. Conecte o agente no seu computador, com uma sessão normal.
         </p>
       </AuthShell>
     );

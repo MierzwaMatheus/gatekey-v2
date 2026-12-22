@@ -4,7 +4,7 @@ import { useSignInWithGoogle } from "@convex-dev/auth/methods/google/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { AuthShell, Button, Input, Label } from "@gatekey/ui";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { Eye, EyeOff, KeyRound } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Smartphone } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { formatAuthError } from "../../lib/authErrors";
@@ -21,12 +21,28 @@ import { onLoginNotice, takeLoginNotice } from "../../lib/loginNotice";
 import { getRedirectTarget } from "../../lib/redirect";
 import { GoogleMark } from "../../components/GoogleMark";
 import { authenticatePasskeyWithBrowser } from "../../lib/webauthn";
+import {
+  clearPasswordLogin,
+  dismissFingerprintInvite,
+  hasPlatformAuthenticator,
+  markPasswordLogin,
+  mayInviteFingerprint,
+} from "../../lib/fingerprintInvite";
+import {
+  clearTemporaryChoice,
+  DEFAULT_TEMPORARY_MINUTES,
+  readTemporaryChoice,
+  saveTemporaryChoice,
+} from "../../lib/temporarySession";
+import { DurationPicker } from "../../components/DurationPicker";
+import { FingerprintInvite } from "./FingerprintInvite";
+import { PhoneSignIn } from "./PhoneSignIn";
 
 export function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated, isLoading } = useConvexAuth();
-  const { setSession } = useAuthActions();
+  const { setSession, signOut } = useAuthActions();
   const { signIn, pending } = useSignInWithEmailPassword(api.auth);
   const { signIn: signInWithGoogle } = useSignInWithGoogle(api.auth);
   const { flowError: googleFlowError } = useOauth();
@@ -71,6 +87,61 @@ export function LoginPage() {
     show();
     return onLoginNotice(show);
   }, []);
+  const startTemporary = useMutation(api.account.temporary.start);
+  const [notMine, setNotMine] = useState(false);
+  const [minutes, setMinutes] = useState<number>(DEFAULT_TEMPORARY_MINUTES);
+  const [phoneMode, setPhoneMode] = useState(false);
+  const startingTemporaryRef = useRef(false);
+
+  // "Este computador não é meu" (#31): a sessão que acabou de abrir ganha prazo antes de
+  // qualquer outro passo. Se não der, sai da conta: nunca deixa uma sessão normal aberta.
+  const temporaryChoice = session ? readTemporaryChoice() : null;
+  const needsTemporary =
+    !!session &&
+    temporaryChoice !== null &&
+    session.sessionId !== temporaryChoice.replaces &&
+    session.temporaryUntil === undefined;
+  const temporaryMinutes = temporaryChoice?.minutes;
+
+  useEffect(() => {
+    if (session?.temporaryUntil !== undefined) clearTemporaryChoice();
+  }, [session]);
+
+  useEffect(() => {
+    if (!needsTemporary || temporaryMinutes === undefined || startingTemporaryRef.current) return;
+    startingTemporaryRef.current = true;
+    startTemporary({ minutes: temporaryMinutes })
+      .catch(async () => {
+        await signOut();
+        clearTemporaryChoice();
+        setError("Não foi possível abrir a sessão temporária. Entre de novo.");
+      })
+      .finally(() => {
+        startingTemporaryRef.current = false;
+      });
+  }, [needsTemporary, temporaryMinutes, startTemporary, signOut]);
+
+  // Convite para cadastrar a digital, logo depois de entrar com senha no celular (#31).
+  const [invite, setInvite] = useState<"checking" | "show" | "no">("checking");
+  const canInvite =
+    !!session &&
+    !session.mfaPending &&
+    !needsTemporary &&
+    session.temporaryUntil === undefined &&
+    session.authMethod === "emailPassword" &&
+    mayInviteFingerprint(session.userId);
+  useEffect(() => {
+    if (!canInvite) return;
+    let live = true;
+    void hasPlatformAuthenticator().then((ok) => {
+      if (live) setInvite(ok ? "show" : "no");
+    });
+    return () => {
+      live = false;
+    };
+  }, [canInvite]);
+  const invitePending = canInvite && invite !== "no";
+
   const completingOidcRef = useRef(false);
   const [completingOidc, setCompletingOidc] = useState(false);
 
@@ -118,16 +189,18 @@ export function LoginPage() {
   // App que exige MFA (#30) e sessão sem código: cadastra o MFA antes de concluir o pedido.
   useEffect(() => {
     if (!authRequestId || !authRequest?.appMfaRequired || session?.mfaPending) return;
+    if (needsTemporary) return;
     navigate("/mfa/cadastrar", {
       state: { from: fullPath, authRequestId, appName: authRequest.clientName },
       replace: true,
     });
-  }, [authRequestId, authRequest, session, fullPath, navigate]);
+  }, [authRequestId, authRequest, session, needsTemporary, fullPath, navigate]);
 
   useEffect(() => {
     if (isLoading || !isAuthenticated || session === undefined || session === null) {
       return;
     }
+    if (needsTemporary) return;
 
     if (session.mfaStatus === "enroll_required") {
       navigate("/mfa/cadastrar", { state: { from: fullPath }, replace: true });
@@ -137,6 +210,8 @@ export function LoginPage() {
       navigate("/mfa/verificar", { state: { from: fullPath }, replace: true });
       return;
     }
+
+    if (invitePending) return;
 
     if (!authRequestId) {
       navigate(target, { replace: true });
@@ -208,6 +283,8 @@ export function LoginPage() {
     isLoading,
     isAuthenticated,
     session,
+    needsTemporary,
+    invitePending,
     authRequestId,
     authRequest,
     completeAuthorization,
@@ -230,11 +307,21 @@ export function LoginPage() {
     );
   }
 
+  /** Guarda a escolha antes de entrar: ela espera a sessão nova abrir. */
+  function rememberChoice() {
+    if (notMine) saveTemporaryChoice({ minutes, replaces: session?.sessionId ?? null });
+    else clearTemporaryChoice();
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    rememberChoice();
+    markPasswordLogin();
     const result = await signIn({ email: email.trim(), password });
     if (result.status !== "complete") {
+      clearTemporaryChoice();
+      clearPasswordLogin();
       setError(formatAuthError(result.userError));
     }
   }
@@ -242,9 +329,12 @@ export function LoginPage() {
   async function handleGoogleSignIn() {
     setError(null);
     setGooglePending(true);
+    rememberChoice();
+    clearPasswordLogin();
     // Volta para esta mesma URL (mantém o pedido do app); o provider conclui sozinho na volta.
     const result = await signInWithGoogle({ redirectTo: window.location.href });
     if (result.status !== "redirect") {
+      clearTemporaryChoice();
       setGooglePending(false);
       setError("Não foi possível abrir o login do Google.");
     }
@@ -253,6 +343,9 @@ export function LoginPage() {
   async function handlePasskeySignIn() {
     setError(null);
     setPasskeyPending(true);
+    rememberChoice();
+    clearPasswordLogin();
+    let signedIn = false;
     try {
       const trimmed = email.trim();
       const started = await startPasskeySignIn(trimmed ? { email: trimmed } : {});
@@ -268,23 +361,40 @@ export function LoginPage() {
         return;
       }
 
+      signedIn = true;
       await setSession(finished.tokens);
     } catch (err) {
       setError(
         friendlyError(err, { fallback: "Não foi possível autenticar com a passkey." }).message,
       );
     } finally {
+      if (!signedIn) clearTemporaryChoice();
       setPasskeyPending(false);
     }
   }
 
   if (
     isLoading ||
+    needsTemporary ||
+    (canInvite && invite === "checking") ||
     (isAuthenticated && (session === undefined || (authRequestId && authRequest === undefined)))
   ) {
     return (
       <AuthShell tenant={effectiveTenant} loginPage={loginPage} title={pageTitle}>
         <p className="text-sm text-gk-muted">Carregando sessão...</p>
+      </AuthShell>
+    );
+  }
+
+  if (canInvite && invite === "show" && session) {
+    return (
+      <AuthShell tenant={effectiveTenant} loginPage={loginPage} title="Entrar com a digital">
+        <FingerprintInvite
+          onDone={() => {
+            dismissFingerprintInvite(session.userId);
+            setInvite("no");
+          }}
+        />
       </AuthShell>
     );
   }
@@ -303,6 +413,14 @@ export function LoginPage() {
           Concluindo autenticação para{" "}
           <strong className="text-gk-fg-strong">{authRequest?.clientName}</strong>...
         </p>
+      </AuthShell>
+    );
+  }
+
+  if (phoneMode) {
+    return (
+      <AuthShell tenant={effectiveTenant} loginPage={loginPage} title="Entrar com o celular">
+        <PhoneSignIn onCancel={() => setPhoneMode(false)} />
       </AuthShell>
     );
   }
@@ -413,6 +531,31 @@ export function LoginPage() {
             </div>
           </div>
 
+          <div className="grid gap-2">
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-gk-muted">
+              <input
+                type="checkbox"
+                checked={notMine}
+                onChange={(e) => setNotMine(e.target.checked)}
+                disabled={busy}
+                className="h-4 w-4 accent-gk-accent"
+              />
+              <span>Este computador não é meu</span>
+            </label>
+            {notMine ? (
+              <>
+                <DurationPicker
+                  value={minutes}
+                  onChange={(value) => setMinutes(value ?? DEFAULT_TEMPORARY_MINUTES)}
+                  disabled={busy}
+                />
+                <p className="text-xs text-gk-muted">
+                  A sessão termina sozinha nesse tempo e não mexe na segurança da conta.
+                </p>
+              </>
+            ) : null}
+          </div>
+
           {error ? (
             <p
               role="alert"
@@ -446,6 +589,22 @@ export function LoginPage() {
             >
               <KeyRound className="h-4 w-4" />
               {passkeyPending ? "Aguardando passkey..." : "Entrar com passkey"}
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setError(null);
+                clearTemporaryChoice();
+                clearPasswordLogin();
+                setPhoneMode(true);
+              }}
+              className="w-full gap-2"
+            >
+              <Smartphone className="h-4 w-4" />
+              Entrar com o celular
             </Button>
           </>
         ) : null}
