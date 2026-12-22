@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
-import { getAuthSession } from "../authSession";
+import { getAccessSchema } from "../accessSchema";
+import { assertPermanentSession, getAuthSession } from "../authSession";
 import { fail } from "../lib/errors";
 import type { Actor } from "../lib/validators";
 
@@ -106,6 +107,30 @@ export async function requireClientAdmin(
   const userId = await requireStrongUser(ctx);
   return await assertUserIsClientAdmin(ctx, userId, clientId);
 }
+
+/**
+ * Perfil com `managesUsers` administra pessoas do app: dar esse perfil é promover
+ * administrador, e a sessão temporária não faz (#31).
+ */
+export async function assertCanGrantProfiles(
+  ctx: QueryCtx,
+  clientId: Id<"clients">,
+  profiles: readonly string[],
+): Promise<void> {
+  if ((await getAuthSession(ctx))?.temporaryUntil === undefined) return;
+  const schema = await getAccessSchema(ctx, clientId);
+  const managers = new Set(schema?.profiles.filter((p) => p.managesUsers).map((p) => p.key));
+  if (profiles.some((p) => managers.has(p))) await assertPermanentSession(ctx);
+}
+
+/** O mesmo, para actions. */
+export const checkCanGrantProfiles = internalQuery({
+  args: { clientId: v.id("clients"), profiles: v.array(v.string()) },
+  handler: async (ctx, { clientId, profiles }): Promise<null> => {
+    await assertCanGrantProfiles(ctx, clientId, profiles);
+    return null;
+  },
+});
 
 export function userActor(userId: Id<"users">): Actor {
   return { type: "user", userId };

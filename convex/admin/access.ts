@@ -5,7 +5,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, query } from "../_generated/server";
 import { grantInput } from "../lib/grantInput";
 import { fail } from "../lib/errors";
-import { requireClientAdmin, requireTenantAdmin, userActor } from "./auth";
+import { assertCanGrantProfiles, requireClientAdmin, requireTenantAdmin, userActor } from "./auth";
 
 export type PendingAccessItem = Doc<"clientAccess"> & { user: { email: string | null } };
 
@@ -32,6 +32,7 @@ export const approve = mutation({
     const row = await ctx.db.get("clientAccess", args.accessId);
     if (!row) fail("NOT_FOUND", "Solicitação de acesso não existe.");
     const { userId } = await requireTenantAdmin(ctx, row.tenantId);
+    await assertCanGrantProfiles(ctx, row.clientId, [args.profile]);
     return await ctx.runMutation(internal.access.approve, {
       actor: userActor(userId),
       ...args,

@@ -4,6 +4,7 @@ import type { Id } from "../_generated/dataModel";
 import { mutation, query, type QueryCtx } from "../_generated/server";
 import { recordAudit } from "../audit";
 import { requireVerifiedUser } from "../admin/auth";
+import { assertPermanentSession } from "../authSession";
 import { fail } from "../lib/errors";
 
 /**
@@ -53,6 +54,7 @@ export const disconnect = mutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
+    await assertPermanentSession(ctx);
     const userId = await requireVerifiedUser(ctx);
     const rows = await googleRows(ctx, userId);
     if (rows.length === 0) return null;
@@ -79,6 +81,7 @@ export const allowConnect = mutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
+    await assertPermanentSession(ctx);
     const userId = await requireVerifiedUser(ctx);
     await ctx.db.patch("users", userId, { googleLinkBlocked: undefined });
     return null;

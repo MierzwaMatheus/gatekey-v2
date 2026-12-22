@@ -7,6 +7,7 @@ import {
   removeSuperAdmin,
   type SuperAdminRow,
 } from "../superAdmins";
+import { assertPermanentSession } from "../authSession";
 import { requireSuperAdmin } from "./auth";
 
 export const list = query({
@@ -17,8 +18,10 @@ export const list = query({
 
 export const add = mutation({
   args: { email: v.string() },
-  handler: async (ctx, { email }): Promise<Id<"users">> =>
-    await addSuperAdminByEmail(ctx, await requireSuperAdmin(ctx), email),
+  handler: async (ctx, { email }): Promise<Id<"users">> => {
+    await assertPermanentSession(ctx);
+    return await addSuperAdminByEmail(ctx, await requireSuperAdmin(ctx), email);
+  },
 });
 
 export const remove = mutation({

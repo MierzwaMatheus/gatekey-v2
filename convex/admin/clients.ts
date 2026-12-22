@@ -12,7 +12,7 @@ import {
   signupMode,
   userPrefsMode,
 } from "../lib/validators";
-import { requireClientAdmin, requireTenantAdmin, userActor } from "./auth";
+import { assertCanGrantProfiles, requireClientAdmin, requireTenantAdmin, userActor } from "./auth";
 
 export type PublicClient = Omit<Doc<"clients">, "secretHash" | "serverSecretHash"> & {
   hasSecret: boolean;
@@ -64,6 +64,9 @@ export const create = action({
     const { userId } = await ctx.runQuery(internal.admin.auth.assertTenantAdmin, {
       tenantId: args.tenantId,
     });
+    if (args.type === "confidential") {
+      await ctx.runQuery(internal.authSession.requirePermanentSession, {});
+    }
     let secret: string | null = null;
     let secretHash: string | undefined;
     if (args.type === "confidential") {
@@ -107,6 +110,9 @@ export const update = mutation({
   },
   handler: async (ctx, args): Promise<Id<"clients">> => {
     const { userId } = await requireClientAdmin(ctx, args.clientId);
+    if (args.defaultProfile) {
+      await assertCanGrantProfiles(ctx, args.clientId, [args.defaultProfile]);
+    }
     return await ctx.runMutation(internal.clients.update, {
       actor: userActor(userId),
       ...args,
@@ -122,6 +128,7 @@ export const rotateServerSecret = action({
   args: { clientId: v.id("clients"), managementScopes: v.optional(v.array(v.string())) },
   handler: async (ctx, { clientId, managementScopes }): Promise<{ secret: string }> => {
     const { userId } = await ctx.runQuery(internal.admin.auth.assertClientAdmin, { clientId });
+    await ctx.runQuery(internal.authSession.requirePermanentSession, {});
     const secret = generateClientSecret();
     await ctx.runMutation(internal.clients.setServerSecret, {
       actor: userActor(userId),
@@ -159,6 +166,7 @@ export const rotateSecret = action({
   args: { clientId: v.id("clients") },
   handler: async (ctx, { clientId }): Promise<{ secret: string }> => {
     const { userId } = await ctx.runQuery(internal.admin.auth.assertClientAdmin, { clientId });
+    await ctx.runQuery(internal.authSession.requirePermanentSession, {});
     const secret = generateClientSecret();
     const secretHash = await hashClientSecret(secret);
     await ctx.runMutation(internal.clients.rotateSecret, {

@@ -12,7 +12,12 @@ import {
   setScopedUserAccess,
 } from "../delegatedUsers";
 import { grantInput } from "../lib/grantInput";
-import { isGoogleSession, requireStrongUser, requireVerifiedUser } from "./auth";
+import {
+  assertCanGrantProfiles,
+  isGoogleSession,
+  requireStrongUser,
+  requireVerifiedUser,
+} from "./auth";
 
 export const myManagedApps = query({
   args: {},
@@ -56,6 +61,11 @@ export const setUserAccess = mutation({
   },
   handler: async (ctx, args): Promise<number> => {
     const actorUserId = await requireStrongUser(ctx);
+    await assertCanGrantProfiles(
+      ctx,
+      args.clientId,
+      args.grants.map((g) => g.profile),
+    );
     return await setScopedUserAccess(ctx, { actorUserId, ...args });
   },
 });
@@ -68,6 +78,11 @@ export const setInviteAccess = mutation({
   },
   handler: async (ctx, args): Promise<null> => {
     const actorUserId = await requireStrongUser(ctx);
+    await assertCanGrantProfiles(
+      ctx,
+      args.clientId,
+      args.grants.map((g) => g.profile),
+    );
     return await setScopedInviteAccess(ctx, { actorUserId, ...args });
   },
 });
@@ -87,6 +102,10 @@ export const inviteOrGrant = action({
     | { kind: "invited"; inviteId: Id<"tenantInvites">; link: string | null; emailSent: boolean }
   > => {
     const actorUserId = await ctx.runQuery(internal.delegatedUsers.verifyCaller, {});
+    await ctx.runQuery(internal.admin.auth.checkCanGrantProfiles, {
+      clientId: args.clientId,
+      profiles: args.grants.map((g) => g.profile),
+    });
     return await runInviteOrGrantScoped(ctx, { actorUserId, ...args });
   },
 });

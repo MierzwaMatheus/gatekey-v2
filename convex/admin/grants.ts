@@ -5,7 +5,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, query } from "../_generated/server";
 import { grantInput } from "../lib/grantInput";
 import { fail } from "../lib/errors";
-import { requireClientAdmin, requireTenantAdmin, userActor } from "./auth";
+import { assertCanGrantProfiles, requireClientAdmin, requireTenantAdmin, userActor } from "./auth";
 
 export type ClientUserGrants = {
   userId: Id<"users">;
@@ -35,6 +35,7 @@ export const grant = mutation({
   },
   handler: async (ctx, args): Promise<Id<"grants">> => {
     const { userId: adminUserId } = await requireClientAdmin(ctx, args.clientId);
+    await assertCanGrantProfiles(ctx, args.clientId, [args.profile]);
     return await ctx.runMutation(internal.grants.grant, {
       actor: userActor(adminUserId),
       ...args,

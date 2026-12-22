@@ -33,6 +33,10 @@ export const send = action({
     const { userId } = await ctx.runQuery(internal.admin.auth.assertClientAdmin, {
       clientId: args.clientId,
     });
+    await ctx.runQuery(internal.admin.auth.checkCanGrantProfiles, {
+      clientId: args.clientId,
+      profiles: [args.profile],
+    });
     return await ctx.runAction(internal.invites.send, {
       actor: userActor(userId),
       ...args,

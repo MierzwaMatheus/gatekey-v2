@@ -2,7 +2,7 @@ import type { AuthCore } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { mutation, query, type MutationCtx } from "./_generated/server";
-import { getVerifiedAuthUserId } from "./authSession";
+import { assertPermanentSession, getVerifiedAuthUserId } from "./authSession";
 import { normalizeEmail } from "./lib/emails";
 import { getPrimaryEmail } from "./lib/userEmails";
 
@@ -162,6 +162,7 @@ export function setupEmailPasskey(core: AuthCore<"users">, config: EmailPasskeyC
       }),
     ),
     handler: async (ctx) => {
+      await assertPermanentSession(ctx);
       const userId = await getVerifiedAuthUserId(ctx);
       if (userId === null) {
         return {
@@ -227,6 +228,7 @@ export function setupEmailPasskey(core: AuthCore<"users">, config: EmailPasskeyC
       name: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
+      await assertPermanentSession(ctx);
       const userId = await getVerifiedAuthUserId(ctx);
       if (userId === null) {
         return {
@@ -287,6 +289,7 @@ export function setupEmailPasskey(core: AuthCore<"users">, config: EmailPasskeyC
       name: v.string(),
     },
     handler: async (ctx, args) => {
+      await assertPermanentSession(ctx);
       const userId = await getVerifiedAuthUserId(ctx);
       if (userId === null) {
         return {
@@ -307,6 +310,7 @@ export function setupEmailPasskey(core: AuthCore<"users">, config: EmailPasskeyC
       passkeyId: v.string(),
     },
     handler: async (ctx, args) => {
+      await assertPermanentSession(ctx);
       const userId = await getVerifiedAuthUserId(ctx);
       if (userId === null) {
         return {

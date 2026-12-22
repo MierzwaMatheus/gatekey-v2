@@ -1152,11 +1152,19 @@ export const mcp: McpServer = new McpServer(components.mcp, {
   },
 });
 
-export const { getAuthRequest, authorize, listConnections, revokeConnection, createApiKey } =
-  mcp.api({
-    getUserId: async (ctx) => {
-      const runQuery = (ctx as { runQuery?: ActionCtx["runQuery"] }).runQuery;
-      if (!runQuery) return null;
-      return await runQuery(internal.authSession.getVerifiedUserId, {});
-    },
-  });
+export const { getAuthRequest, listConnections, revokeConnection } = mcp.api({
+  getUserId: async (ctx) => {
+    const runQuery = (ctx as { runQuery?: ActionCtx["runQuery"] }).runQuery;
+    if (!runQuery) return null;
+    return await runQuery(internal.authSession.getVerifiedUserId, {});
+  },
+});
+
+/** Conexão nova sobrevive à sessão: a temporária não cria (#31). */
+export const { authorize, createApiKey } = mcp.api({
+  getUserId: async (ctx) => {
+    const runQuery = (ctx as { runQuery?: ActionCtx["runQuery"] }).runQuery;
+    if (!runQuery) return null;
+    return await runQuery(internal.authSession.getPermanentUserId, {});
+  },
+});

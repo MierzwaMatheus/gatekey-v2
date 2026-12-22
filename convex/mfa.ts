@@ -56,6 +56,7 @@ export const startTotpEnrollment = action({
     ctx,
     { authRequestId },
   ): Promise<{ secret: string; otpauthUri: string; expiresAt: number }> => {
+    await ctx.runQuery(internal.authSession.requirePermanentSession, {});
     const session = await requireSession(ctx, authRequestId);
     assertCanEnroll(session);
     const secret = generateTotpSecret();
@@ -83,6 +84,7 @@ export const confirmTotpEnrollment = action({
   args: { code: v.string(), authRequestId: v.optional(v.string()) },
   returns: v.object({ backupCodes: v.array(v.string()) }),
   handler: async (ctx, { code, authRequestId }): Promise<{ backupCodes: string[] }> => {
+    await ctx.runQuery(internal.authSession.requirePermanentSession, {});
     const session = await requireSession(ctx, authRequestId);
     assertCanEnroll(session);
     const userId = session.userId;
@@ -180,8 +182,9 @@ export const verifyChallenge = action({
   },
 });
 
-/** Gerenciar o MFA pede sessão completa: nem desafio pendente nem cadastro obrigatório. */
+/** Gerenciar o MFA pede sessão completa: nem desafio pendente, nem cadastro obrigatório, nem temporária (#31). */
 async function requireFullSession(ctx: ActionCtx): Promise<SessionContext> {
+  await ctx.runQuery(internal.authSession.requirePermanentSession, {});
   const session = await requireSession(ctx);
   if (session.mfaStatus === "pending" || session.mfaStatus === "enroll_required") {
     fail("MFA_PENDING", "Conclua a verificação em duas etapas antes.");

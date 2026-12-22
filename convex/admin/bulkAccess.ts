@@ -10,7 +10,7 @@ import {
   previewAddLines,
   previewRevokeItems,
 } from "../bulkAccess";
-import { requireClientAdmin, userActor } from "./auth";
+import { assertCanGrantProfiles, requireClientAdmin, userActor } from "./auth";
 
 /** Quem tem acesso ao app: uma linha por grant, com os convidados. */
 export const listAppAccess = query({
@@ -33,6 +33,11 @@ export const applyAdd = mutation({
   args: { clientId: v.id("clients"), lines: v.array(bulkAddLine) },
   handler: async (ctx, { clientId, lines }) => {
     const { userId, client } = await requireClientAdmin(ctx, clientId);
+    await assertCanGrantProfiles(
+      ctx,
+      clientId,
+      lines.map((l) => l.grant.profile),
+    );
     return await applyAddLines(ctx, { actor: userActor(userId), client, lines });
   },
 });

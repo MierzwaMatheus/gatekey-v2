@@ -14,7 +14,8 @@ import {
   listTenantUsers,
   userAccessOverview,
 } from "../tenantUsers";
-import { requireClientAdmin, requireTenantAdmin, userActor } from "./auth";
+import { assertPermanentSession } from "../authSession";
+import { assertCanGrantProfiles, requireClientAdmin, requireTenantAdmin, userActor } from "./auth";
 
 /** Usuários do tenant (tela central de usuários, #26). */
 export const listByTenant = query({
@@ -43,6 +44,11 @@ export const setAppAccess = mutation({
   },
   handler: async (ctx, args): Promise<number> => {
     const { userId: adminUserId } = await requireClientAdmin(ctx, args.clientId);
+    await assertCanGrantProfiles(
+      ctx,
+      args.clientId,
+      args.grants.map((g) => g.profile),
+    );
     return await ctx.runMutation(internal.grants.setForUserClient, {
       actor: userActor(adminUserId),
       ...args,
@@ -118,6 +124,11 @@ export const setInviteAppAccess = mutation({
   },
   handler: async (ctx, args): Promise<null> => {
     const { userId } = await requireClientAdmin(ctx, args.clientId);
+    await assertCanGrantProfiles(
+      ctx,
+      args.clientId,
+      args.grants.map((g) => g.profile),
+    );
     await ctx.runMutation(internal.tenantInvites.setPendingAccess, {
       actor: userActor(userId),
       ...args,
@@ -179,6 +190,7 @@ export const setTenantRole = mutation({
   },
   handler: async (ctx, args): Promise<null> => {
     const { userId: adminUserId, isSuperAdmin } = await requireTenantAdmin(ctx, args.tenantId);
+    if (args.role === "admin") await assertPermanentSession(ctx);
     await assertUserInTenant(ctx, args.tenantId, args.userId);
     if (!isSuperAdmin && adminUserId === args.userId && args.role !== "admin") {
       fail("FORBIDDEN", "Você não pode remover seu próprio acesso de admin do tenant.");

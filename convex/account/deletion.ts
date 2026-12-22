@@ -16,6 +16,7 @@ import {
 } from "../_generated/server";
 import { requireVerifiedUser } from "../admin/auth";
 import { recordAudit } from "../audit";
+import { assertPermanentSession } from "../authSession";
 import { scheduleBackchannelLogout } from "../backchannel";
 import { sendAccountDeletionCodeEmail } from "../emails/send";
 import { hashClientSecret } from "../lib/clientSecret";
@@ -49,6 +50,7 @@ async function assertNotLastSuperAdmin(ctx: QueryCtx, userId: Id<"users">) {
 export const checkRequest = internalQuery({
   args: { email: v.string() },
   handler: async (ctx, { email }) => {
+    await assertPermanentSession(ctx);
     const userId = await requireVerifiedUser(ctx);
     const typed = email.trim().toLowerCase();
     const emails = await getNormalizedVerifiedEmails(ctx, userId);
@@ -106,6 +108,7 @@ export const confirm = mutation({
     v.object({ status: v.literal("too_many_attempts") }),
   ),
   handler: async (ctx, { code }) => {
+    await assertPermanentSession(ctx);
     const userId = await requireVerifiedUser(ctx);
     const row = await ctx.db
       .query("accountDeletionCodes")
