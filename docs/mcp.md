@@ -48,7 +48,16 @@ claude mcp add --transport http gatekey https://<deployment>.convex.site/mcp \
 - `clients_list` omite `secretHash` (expõe apenas `hasSecret`); o `secret` em claro só é retornado em `clients_create` (para clients `confidential`) e `clients_rotate_secret`.
 - `keys_list` retorna apenas metadados das chaves de assinatura (nunca a chave privada).
 
-## Catálogo de tools (61)
+## Catálogo de tools (63)
+
+### Minhas sessões
+
+| Tool | Escopo | Autorização | Descrição |
+|---|---|---|---|
+| `me_list_sessions` | `account` | Usuário verificado | Onde a conta está conectada: aparelho, método, datas e `temporaryUntil` (sessão temporária). |
+| `me_revoke_session` | `account` | Usuário verificado | Encerra uma das próprias sessões, no GateKey e nos apps. **Exige `confirm: true`.** |
+
+Liberar login e dar mais tempo a uma sessão ficam só no celular, porque pedem a digital. Uma sessão temporária não cria conexão MCP nova.
 
 ### Tenants
 

@@ -22,7 +22,7 @@ Premissas (padrões adotados, não perguntados): vale para todos os usuários; l
 - **Prazo na sessão:** `authSessionStates.temporaryUntil` (opcional). `getAuthSession` trata a sessão vencida como inexistente. Um job agendado revoga a sessão e os tokens dos apps no vencimento (`revokeOidcBySessionIds`); ao estender, o job antigo confere o prazo atual e não faz nada.
 - **Apps:** emissão e renovação de token e a sessão SSO conferem o prazo atual da sessão. Não copiar o prazo para o refresh token, senão estender não alcança os apps já abertos. O access token não passa do prazo da sessão quando for possível limitar o `exp`; sem isso, um app cai em até 5 min depois.
 - **Trava:** um helper único, `requirePermanentSession`, no servidor (`TEMPORARY_SESSION`). A tela só acompanha.
-- **Código:** tabela própria, só com hash; uso único; limite de tentativas. O computador recebe um segredo próprio ao digitar o código e só ele conclui o login. Aprovar exige uma confirmação de passkey nova.
+- **Código:** tabela própria, só com hash; uso único; limite de tentativas. O computador recebe um segredo próprio ao digitar o código e só ele conclui o login. A digital é pedida uma vez, para gerar o código, e só a sessão do celular que gerou aprova. Dar mais tempo a uma sessão pede a digital de novo.
 - **Sem escalada:** sessão temporária não gera código, não aprova login e não estende sessão, nem a própria.
 - **Auditoria:** código gerado, login aprovado ou recusado, sessão estendida, encerrada e vencida.
 
