@@ -49,6 +49,8 @@ recebe um token assinado com tudo isso e só precisa conferir.
 | --- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | 🔐  | **Login completo**                   | Senha, passkey, MFA por app autenticador, confirmação de e-mail e troca de senha por link, com e-mails em português |
 | 🏢  | **Multi-empresa**                    | Cada tenant tem o próprio endereço (`/t/<slug>`), apps, pessoas e marca. Uma conta entra em vários tenants          |
+| 📱  | **Login pelo celular**               | Libera o login de um computador com a digital, pelo tempo que você escolher; encerra qualquer sessão pelo celular   |
+| ⏳  | **Sessão temporária**                | Em computador emprestado, a sessão termina sozinha e não mexe na segurança da conta                                 |
 | 🧭  | **SSO entre apps**                   | Entrou num app, os outros abrem sem pedir senha de novo                                                             |
 | 🎛️  | **Acesso por app**                   | Cada app declara perfis, permissões, extras e onde o perfil vale. O GateKey recusa o que não cabe                   |
 | 🗂️  | **Entidades**                        | Regionais, lojas, equipes em árvore, para dizer "gerente da Loja Curitiba"                                          |
@@ -83,6 +85,26 @@ sequenceDiagram
 O app continua com o **próprio Convex** para os dados dele. O GateKey só diz quem é a pessoa e o
 que ela pode fazer: o Convex do app valida o token direto no JWKS do tenant, sem chamada extra
 por requisição.
+
+<br />
+
+## Entrar com o celular
+
+Num computador que não é seu, você não precisa digitar a senha. Abra `/celular` no celular (dá para
+instalar como app) e use a digital:
+
+1. O celular mostra um código de 8 dígitos, que vale 1 minuto e uma única vez.
+2. No computador, escolha "Entrar com o celular" e digite o código.
+3. O celular mostra qual aparelho está pedindo. Você escolhe por quanto tempo e libera ou recusa.
+
+A **sessão temporária** dura 15 min, 1 h, 4 h ou 8 h e termina sozinha, junto com os apps abertos por
+ela. Também dá para escolher na tela de login ("Este computador não é meu"). Enquanto dura, ela não
+mexe na segurança da conta, não promove administradores, não cria nem troca chaves de apps e não
+conecta agentes novos. Pelo celular, você dá mais tempo a ela ou encerra qualquer sessão.
+
+No Android, `/celular` cadastra uma passkey presa ao aparelho, para o Chrome abrir o leitor de
+digital em vez do gerenciador de senhas. Detalhes e limites conhecidos:
+[login pelo celular](./docs/entregas/login-celular.md).
 
 <br />
 
@@ -123,7 +145,7 @@ export const listar = query({
 
 ```
 convex/            backend: OIDC, acesso, painel, API de gestão, MCP, e-mails, chaves
-apps/web/          site: login, consentimento, Minha conta e painel /admin
+apps/web/          site: login, consentimento, Minha conta, /celular e painel /admin
 packages/sdk-react/    @gatekey/react: login, sessão, hooks, UserMenu, sino, novidades
 packages/sdk-convex/   @gatekey/convex: auth.config, requireAccess, ponte com o Convex
 packages/ui/       componentes e marca

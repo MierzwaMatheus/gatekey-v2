@@ -49,6 +49,8 @@ only". The app gets a signed token with all of it and only has to verify it.
 | --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | 🔐  | **Complete login**                     | Password, passkey, MFA with an authenticator app, email confirmation and password reset by link               |
 | 🏢  | **Multi-tenant**                       | Each tenant has its own address (`/t/<slug>`), apps, people and brand. One account can join several tenants   |
+| 📱  | **Phone sign-in**                      | Approve a computer login with your fingerprint, for as long as you choose; end any session from the phone     |
+| ⏳  | **Temporary sessions**                 | On a borrowed computer, the session ends by itself and can't touch account security                           |
 | 🧭  | **SSO across apps**                    | Sign in to one app and the others open without asking for the password again                                  |
 | 🎛️  | **Per-app access**                     | Each app declares profiles, permissions, extras and where a profile applies. GateKey rejects what doesn't fit |
 | 🗂️  | **Entities**                           | Regions, stores and teams in a tree, so you can say "manager of the Curitiba store"                           |
@@ -83,6 +85,26 @@ sequenceDiagram
 The app keeps its **own Convex** for its data. GateKey only says who the person is and what they
 can do: the app's Convex validates the token directly against the tenant's JWKS, with no extra
 call per request.
+
+<br />
+
+## Signing in with your phone
+
+On a computer that isn't yours, you don't have to type your password. Open `/celular` on your phone
+(it can be installed as an app) and use your fingerprint:
+
+1. The phone shows an 8-digit code, valid for 1 minute and only once.
+2. On the computer, choose "Entrar com o celular" (sign in with phone) and type the code.
+3. The phone shows which device is asking. You pick for how long, and approve or refuse.
+
+A **temporary session** lasts 15 min, 1 h, 4 h or 8 h and ends by itself, together with the apps it
+opened. It can also be chosen on the login screen ("Este computador não é meu", this computer isn't
+mine). While it lasts, it can't change the account's security, promote admins, create or rotate app
+secrets, or connect new agents. From the phone you can give it more time or end any session.
+
+On Android, `/celular` registers a passkey bound to the device, so Chrome opens the fingerprint
+reader instead of the password manager. Details and known limits:
+[phone login](./docs/entregas/login-celular.md) (in Portuguese).
 
 <br />
 
@@ -125,7 +147,7 @@ Guides (in Portuguese):
 
 ```
 convex/            backend: OIDC, access, panel, management API, MCP, emails, keys
-apps/web/          web app: login, consent, My account and the /admin panel
+apps/web/          web app: login, consent, My account, /celular (phone) and the /admin panel
 packages/sdk-react/    @gatekey/react: login, session, hooks, UserMenu, bell, what's new
 packages/sdk-convex/   @gatekey/convex: auth.config, requireAccess, Convex bridge
 packages/ui/       components and brand

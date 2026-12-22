@@ -7,6 +7,7 @@
 - **Login pelo celular:** `/celular` gera um código de 8 dígitos com a digital (1 min, uso único, só hash no banco). O computador digita, o celular mostra o aparelho e aprova com o tempo escolhido.
 - **Sessões abertas no celular:** encerrar e dar mais tempo (com a digital).
 - **Convite da digital** depois de entrar com senha no celular.
+- **Android:** `/celular` cadastra uma passkey presa ao aparelho (não descobrível), porque a comum o Chrome manda para o gerenciador de senhas. O e-mail fica guardado no aparelho para o login sem digitar. "Minha conta" continua cadastrando a passkey comum.
 - **App instalável:** o ícone abre em `/celular`.
 - **MCP:** `me_list_sessions` e `me_revoke_session`.
 
@@ -20,4 +21,4 @@
 
 - Quem é obrigado a ter MFA e ainda não cadastrou não conclui o cadastro numa sessão temporária: precisa fazer isso no próprio aparelho antes.
 - Sessões abertas antes desta entrega aparecem sem o nome do aparelho.
-- Falta testar com a digital num celular real, depois de publicar no ambiente de desenvolvimento.
+- Publicado em dev e produção em 2026-12-22. O fluxo completo foi testado em dev com leitor de digital simulado.
