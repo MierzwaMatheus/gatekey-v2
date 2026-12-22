@@ -10,6 +10,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { markSessionVerified } from "./authSession";
+import { loadLiveSession } from "./lib/liveSession";
 import { recordAudit } from "./audit";
 import { fail } from "./lib/errors";
 import {
@@ -62,13 +63,9 @@ export const sessionContext = internalQuery({
     }),
   ),
   handler: async (ctx, { sessionId, authRequestId }) => {
-    const live = await ctx.runQuery(components.auth.public.getSession, { sessionId });
+    const live = await loadLiveSession(ctx, sessionId);
     if (live === null) return null;
-    const userId = live.userId as Id<"users">;
-    const state = await ctx.db
-      .query("authSessionStates")
-      .withIndex("by_sessionId", (q) => q.eq("sessionId", sessionId))
-      .unique();
+    const { userId, state } = live;
     const email = await getPrimaryEmail(ctx, userId);
     return {
       sessionId,

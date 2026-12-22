@@ -95,6 +95,8 @@ export const getCurrentSession = query({
       authMethod: vAuthMethod,
       mfaStatus: vMfaStatus,
       mfaPending: v.boolean(),
+      /** Sessão temporária (#31): até quando vale. */
+      temporaryUntil: v.optional(v.number()),
     }),
     v.null(),
   ),
@@ -111,6 +113,7 @@ export const getCurrentSession = query({
       authMethod: session.authMethod,
       mfaStatus: session.mfaStatus,
       mfaPending: session.mfaPending,
+      temporaryUntil: session.temporaryUntil,
     };
   },
 });

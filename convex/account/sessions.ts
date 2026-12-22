@@ -3,6 +3,7 @@ import { components } from "../_generated/api";
 import { mutation, query, type QueryCtx } from "../_generated/server";
 import { getAuthSession, type AuthSessionInfo } from "../authSession";
 import { fail } from "../lib/errors";
+import { isTemporaryExpired } from "../lib/liveSession";
 import { revokeOidcBySessionIds } from "../oidc/store";
 import { vAuthMethod, vMfaStatus } from "../schema/auth";
 
@@ -24,6 +25,9 @@ const vSessionItem = v.object({
   authMethod: vAuthMethod,
   mfaStatus: vMfaStatus,
   isCurrent: v.boolean(),
+  /** Sessão temporária (#31): até quando vale. */
+  temporaryUntil: v.optional(v.number()),
+  device: v.optional(v.string()),
 });
 
 /**
@@ -45,8 +49,9 @@ export const list = query({
 
     const stateBySessionId = new Map(states.map((s) => [s.sessionId, s]));
 
-    return sessions.map((item) => {
+    return sessions.flatMap((item) => {
       const state = stateBySessionId.get(item.sessionId);
+      if (isTemporaryExpired(state)) return [];
       return {
         sessionId: item.sessionId,
         creationTime: item.creationTime,
@@ -54,6 +59,8 @@ export const list = query({
         authMethod: state?.authMethod ?? "emailPassword",
         mfaStatus: state?.mfaStatus ?? "pending",
         isCurrent: item.sessionId === session.sessionId,
+        temporaryUntil: state?.temporaryUntil,
+        device: state?.device,
       };
     });
   },

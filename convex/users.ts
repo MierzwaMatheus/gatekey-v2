@@ -27,6 +27,10 @@ const vAuthMethodPayload = v.union(
     name: v.literal("google"),
     profile: vGoogleProfile,
   }),
+  v.object({
+    name: v.literal("phone"),
+    profile: v.object({}),
+  }),
 );
 
 export const createUser = internalMutation({

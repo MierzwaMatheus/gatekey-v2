@@ -66,6 +66,12 @@ export function extractClientCredentials(
   };
 }
 
+/** Access token de sessão temporária (#31) não passa do prazo dela. */
+function cappedTtl(ttlSec: number, temporaryUntil: number | undefined): number {
+  if (temporaryUntil === undefined) return ttlSec;
+  return Math.max(1, Math.min(ttlSec, Math.floor((temporaryUntil - Date.now()) / 1000)));
+}
+
 export async function handleToken(
   ctx: ActionCtx,
   slug: string,
@@ -188,10 +194,11 @@ export async function handleToken(
       }
     }
 
+    const ttlSeconds = cappedTtl(session.accessTokenTtlSec, consumed.temporaryUntil);
     const { accessToken, idToken } = await issueUserTokens(ctx, {
       issuer,
       client,
-      ttlSeconds: session.accessTokenTtlSec,
+      ttlSeconds,
       userId: consumed.userId,
       scope: consumed.scope,
       idTokenProtocolClaims: {
@@ -221,7 +228,7 @@ export async function handleToken(
       {
         access_token: accessToken,
         token_type: "Bearer",
-        expires_in: session.accessTokenTtlSec,
+        expires_in: ttlSeconds,
         refresh_token: refreshToken,
         scope: consumed.scope,
         ...(idToken ? { id_token: idToken } : {}),
@@ -258,10 +265,11 @@ export async function handleToken(
       );
     }
 
+    const ttlSeconds = cappedTtl(session.accessTokenTtlSec, rotated.temporaryUntil);
     const { accessToken, idToken } = await issueUserTokens(ctx, {
       issuer,
       client,
-      ttlSeconds: session.accessTokenTtlSec,
+      ttlSeconds,
       userId: rotated.userId,
       scope: rotated.scope,
     });
@@ -270,7 +278,7 @@ export async function handleToken(
       {
         access_token: accessToken,
         token_type: "Bearer",
-        expires_in: session.accessTokenTtlSec,
+        expires_in: ttlSeconds,
         refresh_token: newRefreshToken,
         scope: rotated.scope,
         ...(idToken ? { id_token: idToken } : {}),

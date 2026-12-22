@@ -1,7 +1,6 @@
 import type { AuthCore } from "@convex-dev/auth/server";
 import type { Auth, GenericDatabaseReader } from "convex/server";
 import { v } from "convex/values";
-import { components } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
 import {
   internalMutation,
@@ -16,8 +15,11 @@ import {
   type SessionMfaStatus,
 } from "./lib/mfaPolicy";
 import { clearMfaLock } from "./lib/mfaLockout";
+import { describeDevice } from "./lib/device";
+import { fail } from "./lib/errors";
+import { loadLiveSession } from "./lib/liveSession";
 
-export type GateKeyAuthMethod = "emailPassword" | "emailPasskey" | "google";
+export type GateKeyAuthMethod = "emailPassword" | "emailPasskey" | "google" | "phone";
 export type MfaStatus = SessionMfaStatus;
 
 export type AuthSessionInfo = {
@@ -27,6 +29,8 @@ export type AuthSessionInfo = {
   mfaStatus: MfaStatus;
   mfaPending: boolean;
   authenticatedAt: number;
+  /** Sessão temporária (#31): até quando vale. Ausente = sessão normal. */
+  temporaryUntil?: number;
 };
 
 /**
@@ -64,7 +68,8 @@ export async function evaluateMfaRequirement(
   args: { userId: Id<"users">; authMethod: GateKeyAuthMethod },
 ): Promise<MfaStatus> {
   // Passkey já é segundo fator; o Google dispensa por decisão (#28): o app que aceita assume o risco.
-  if (args.authMethod === "emailPasskey" || args.authMethod === "google") {
+  // O login pelo celular (#31) é aprovado com a passkey.
+  if (args.authMethod !== "emailPassword") {
     return "not_required";
   }
   const policy = await loadUserMfaPolicy(db, args.userId);
@@ -119,6 +124,9 @@ export function withSessionTracking(core: AuthCore<"users">): AuthCore<"users"> 
           return builders.authMutation({
             ...fn,
             handler: async (ctx, args) => {
+              // Trocar senha ou e-mail pede a senha atual: são as ações da conta que a
+              // sessão temporária não faz (#31).
+              if ("currentPassword" in (fn.args as object)) await assertPermanentSession(ctx);
               const original = ctx.convexAuth;
               const recordSession = async (accessToken: string, userIdStr: string) => {
                 const userId = userIdStr as Id<"users">;
@@ -127,11 +135,13 @@ export function withSessionTracking(core: AuthCore<"users">): AuthCore<"users"> 
                   userId,
                   authMethod,
                 });
+                const { userAgent } = await ctx.meta.getRequestMetadata();
                 await ctx.db.insert("authSessionStates", {
                   sessionId,
                   userId,
                   authMethod,
                   mfaStatus,
+                  device: describeDevice(userAgent),
                   createdAt: Date.now(),
                 });
               };
@@ -190,18 +200,11 @@ export async function getAuthSession(ctx: {
     return null;
   }
   const sessionId = identity.subject;
-  const liveSession = await ctx.runQuery(components.auth.public.getSession, {
-    sessionId,
-  });
-  if (liveSession === null) {
+  const live = await loadLiveSession(ctx, sessionId);
+  if (live === null) {
     return null;
   }
-  const state = await ctx.db
-    .query("authSessionStates")
-    .withIndex("by_sessionId", (q) => q.eq("sessionId", sessionId))
-    .unique();
-
-  const userId = liveSession.userId as Id<"users">;
+  const { userId, state } = live;
   const authMethod: GateKeyAuthMethod = state?.authMethod ?? "emailPassword";
   const mfaStatus: MfaStatus = state?.mfaStatus ?? "pending";
   const authenticatedAt = state?.createdAt ?? 0;
@@ -214,8 +217,36 @@ export async function getAuthSession(ctx: {
     // `enroll_required` também bloqueia: a sessão só pode cadastrar o TOTP.
     mfaPending: mfaStatus === "pending" || mfaStatus === "enroll_required",
     authenticatedAt,
+    ...(state?.temporaryUntil !== undefined ? { temporaryUntil: state.temporaryUntil } : {}),
   };
 }
+
+/**
+ * Recusa a sessão temporária (#31) nas ações que continuam valendo depois que ela acaba:
+ * segurança da conta, promoção de administrador, chaves de app e novas conexões MCP.
+ */
+export async function assertPermanentSession(ctx: {
+  auth: Auth;
+  db: QueryCtx["db"];
+  runQuery: QueryCtx["runQuery"];
+}): Promise<void> {
+  if ((await getAuthSession(ctx))?.temporaryUntil !== undefined) {
+    fail(
+      "TEMPORARY_SESSION",
+      "Esta é uma sessão temporária. Faça isso pelo celular ou no seu computador.",
+    );
+  }
+}
+
+/** O mesmo, para actions. */
+export const requirePermanentSession = internalQuery({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    await assertPermanentSession(ctx);
+    return null;
+  },
+});
 
 /**
  * Retorna o `userId` autenticado APENAS se a sessão estiver ativa E não estiver
@@ -241,6 +272,16 @@ export const getVerifiedUserId = internalQuery({
   args: {},
   returns: v.union(v.id("users"), v.null()),
   handler: async (ctx) => {
+    return await getVerifiedAuthUserId(ctx);
+  },
+});
+
+/** Como `getVerifiedUserId`, mas recusa a sessão temporária (novas conexões MCP, #31). */
+export const getPermanentUserId = internalQuery({
+  args: {},
+  returns: v.union(v.id("users"), v.null()),
+  handler: async (ctx) => {
+    await assertPermanentSession(ctx);
     return await getVerifiedAuthUserId(ctx);
   },
 });

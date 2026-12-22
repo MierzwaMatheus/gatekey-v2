@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { components, internal } from "../_generated/api";
+import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import {
   internalMutation,
@@ -19,6 +19,7 @@ import type { TokenUserContext } from "./claims";
 import { isOriginAllowed, resolveClientWebOrigins } from "./cors";
 import { generateOpaqueToken, hashOpaqueToken } from "./tokens";
 import { meetsAppMfa } from "../lib/appMfa";
+import { loadLiveSession } from "../lib/liveSession";
 import { isGoogleAllowed } from "../lib/googleLogin";
 
 export const AUTH_REQUEST_TTL_MS = 10 * 60 * 1000; // 10 min
@@ -223,16 +224,11 @@ export const validateSsoForAuthorize = internalQuery({
     if (now >= sso.idleExpiresAt || now >= sso.absoluteExpiresAt) return null;
 
     // Sessão no Convex Auth precisa estar viva
-    const liveSession = await ctx.runQuery(components.auth.public.getSession, {
-      sessionId: sso.sessionId,
-    });
+    const liveSession = await loadLiveSession(ctx, sso.sessionId);
     if (liveSession === null) return null;
 
     // Sessão pendente de MFA (pending ou enroll_required) NUNCA emite code
-    const authState = await ctx.db
-      .query("authSessionStates")
-      .withIndex("by_sessionId", (q) => q.eq("sessionId", sso.sessionId))
-      .unique();
+    const authState = liveSession.state;
     if (isMfaBlocked(authState?.mfaStatus)) return null;
 
     const client = await ctx.db.get("clients", clientDocId);
@@ -394,9 +390,7 @@ export const consumeAuthCode = internalMutation({
     await ctx.db.patch("oidcAuthCodes", row._id, { usedAt: now });
 
     // Sessão no Convex Auth precisa estar viva
-    const liveSession = await ctx.runQuery(components.auth.public.getSession, {
-      sessionId: row.sessionId,
-    });
+    const liveSession = await loadLiveSession(ctx, row.sessionId);
     if (liveSession === null) {
       return { ok: false as const, error: "invalid_grant" as const };
     }
@@ -405,10 +399,7 @@ export const consumeAuthCode = internalMutation({
     if (await isUserBlocked(ctx, row.userId, tenantId, clientDocId)) {
       return { ok: false as const, error: "user_blocked" as const };
     }
-    const authState = await ctx.db
-      .query("authSessionStates")
-      .withIndex("by_sessionId", (q) => q.eq("sessionId", row.sessionId))
-      .unique();
+    const authState = liveSession.state;
     if (isMfaBlocked(authState?.mfaStatus)) {
       return { ok: false as const, error: "mfa_required" as const };
     }
@@ -434,6 +425,7 @@ export const consumeAuthCode = internalMutation({
       codeChallenge: row.codeChallenge,
       codeChallengeMethod: row.codeChallengeMethod,
       authTime: row.authTime,
+      temporaryUntil: authState?.temporaryUntil,
     };
   },
 });
@@ -531,9 +523,7 @@ export const rotateRefreshToken = internalMutation({
     }
 
     // Sessão no Convex Auth precisa estar viva; se encerrada, revoga a família inteira
-    const liveSession = await ctx.runQuery(components.auth.public.getSession, {
-      sessionId: existing.sessionId,
-    });
+    const liveSession = await loadLiveSession(ctx, existing.sessionId);
     if (liveSession === null) {
       await revokeRefreshFamily(ctx, existing.familyId, "session_ended");
       await recordAudit(ctx, {
@@ -548,13 +538,10 @@ export const rotateRefreshToken = internalMutation({
     }
 
     // App que passou a exigir MFA (#30): sessão sem código não renova; o app manda ao login.
-    const [refreshClient, refreshTenant, refreshState] = await Promise.all([
+    const refreshState = liveSession.state;
+    const [refreshClient, refreshTenant] = await Promise.all([
       ctx.db.get("clients", clientDocId),
       ctx.db.get("tenants", tenantId),
-      ctx.db
-        .query("authSessionStates")
-        .withIndex("by_sessionId", (q) => q.eq("sessionId", existing.sessionId))
-        .unique(),
     ]);
     if (
       refreshClient &&
@@ -577,10 +564,7 @@ export const rotateRefreshToken = internalMutation({
       return { ok: false as const, error: "invalid_grant" as const };
     }
 
-    const authState = await ctx.db
-      .query("authSessionStates")
-      .withIndex("by_sessionId", (q) => q.eq("sessionId", existing.sessionId))
-      .unique();
+    const authState = liveSession.state;
     if (isMfaBlocked(authState?.mfaStatus)) {
       return { ok: false as const, error: "invalid_grant" as const };
     }
@@ -636,6 +620,7 @@ export const rotateRefreshToken = internalMutation({
       sessionId: existing.sessionId,
       scope: existing.scope,
       nonce: existing.nonce,
+      temporaryUntil: authState?.temporaryUntil,
     };
   },
 });

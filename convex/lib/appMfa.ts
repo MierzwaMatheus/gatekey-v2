@@ -1,5 +1,5 @@
 // MFA obrigatório por app (#30): a chave do client só vale com o tenant em MFA opcional.
-// Passa quem verificou o código na sessão, entrou por passkey ou pelo Google (#28).
+// Passa quem verificou o código na sessão, entrou por passkey, pelo celular (#31) ou pelo Google (#28).
 import type { MfaPolicy, SessionMfaStatus } from "./mfaPolicy";
 
 type AppMfaClient = { requireMfa?: boolean };
@@ -21,7 +21,7 @@ export function meetsAppMfa(
 ): boolean {
   if (!isAppMfaActive(client, tenant)) return true;
   if (!session) return false;
-  if (session.authMethod === "emailPasskey" || session.authMethod === "google") return true;
+  if (["emailPasskey", "google", "phone"].includes(session.authMethod ?? "")) return true;
   return session.mfaStatus === "verified";
 }
 
