@@ -1,4 +1,5 @@
 import { paginationOptsValidator, type PaginationResult } from "convex/server";
+import { listUserSessions, revokeUserSession } from "./account/sessions";
 import { v } from "convex/values";
 import { accessSchemaFields } from "./schema/access";
 import { internal } from "./_generated/api";
@@ -769,6 +770,17 @@ export const meUpdateProfile = internalMutation({
   handler: async (ctx, { userId, ...patch }) => {
     await updatePrefs(ctx, userId, null, patch);
   },
+});
+
+export const meSessions = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => await listUserSessions(ctx, userId),
+});
+
+export const meRevokeSession = internalMutation({
+  args: { userId: v.id("users"), sessionId: v.string() },
+  handler: async (ctx, { userId, sessionId }): Promise<boolean> =>
+    await revokeUserSession(ctx, userId, sessionId),
 });
 
 // ---- Super admins -----------------------------------------------------------------

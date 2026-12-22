@@ -66,7 +66,8 @@ export const mcp: McpServer = new McpServer(components.mcp, {
       "Consultar tenants, clients, accessSchema, entidades, grants, convites, acessos pendentes, novidades, notificações, audit log e chaves de assinatura",
     "admin:write":
       "Criar e alterar tenants, clients, accessSchema, entidades, grants, convites, acessos pendentes, novidades, notificações e retenção do audit log",
-    account: "Ver os apps em que você tem acesso e ver ou alterar seu perfil (nome, tema e cor)",
+    account:
+      "Ver os apps em que você tem acesso, ver ou alterar seu perfil (nome, tema e cor) e ver ou encerrar suas sessões",
   },
   tools: {
     // ---- Minha conta (qualquer usuário) -------------------------------------
@@ -104,6 +105,32 @@ export const mcp: McpServer = new McpServer(components.mcp, {
           ...args,
         });
         return { updated: true };
+      },
+    }),
+
+    me_list_sessions: tool({
+      description:
+        "Lista onde sua conta está conectada: aparelho, como entrou, quando e, na sessão temporária, até quando vale (temporaryUntil). Liberar login e estender sessão só pelo celular, com a digital.",
+      args: {},
+      annotations: { readOnlyHint: true },
+      scope: "account",
+      handler: async (ctx, _args, user) =>
+        await ctx.runQuery(internal.mcpOps.meSessions, { userId: user.userId as Id<"users"> }),
+    }),
+
+    me_revoke_session: tool({
+      description:
+        "Encerra uma das suas sessões, no GateKey e nos apps abertos por ela. Exige confirm: true.",
+      args: { sessionId: v.string(), confirm: v.boolean() },
+      scope: "account",
+      handler: async (ctx, { sessionId, confirm }, user) => {
+        requireConfirm(confirm, "encerrar esta sessão");
+        return {
+          revoked: await ctx.runMutation(internal.mcpOps.meRevokeSession, {
+            userId: user.userId as Id<"users">,
+            sessionId,
+          }),
+        };
       },
     }),
 

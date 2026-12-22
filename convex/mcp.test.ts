@@ -108,6 +108,8 @@ describe("Servidor MCP do root", () => {
         "me_list_apps",
         "me_get_profile",
         "me_update_profile",
+        "me_list_sessions",
+        "me_revoke_session",
         "tenants_me",
         "tenants_list",
         "tenants_create",
@@ -161,6 +163,21 @@ describe("Servidor MCP do root", () => {
       ]),
     );
     expect(verifiedUserId).toBeTruthy();
+
+    // A pessoa vê e encerra as próprias sessões (#31); encerrar pede confirm: true.
+    const other = await signIn(client, "verified-mcp@mmlo.app");
+    const call = (name: string, args: Record<string, unknown>) =>
+      rpc(root, "tools/call", { name, arguments: args }, apiKey);
+    const before = parseToolJson(await call("me_list_sessions", {})) as { sessionId: string }[];
+    expect(before.map((s) => s.sessionId)).toContain(other.sessionId);
+    expect(
+      parseToolError(
+        await call("me_revoke_session", { sessionId: other.sessionId, confirm: false }),
+      ),
+    ).toBeTruthy();
+    await call("me_revoke_session", { sessionId: other.sessionId, confirm: true });
+    const after = parseToolJson(await call("me_list_sessions", {})) as { sessionId: string }[];
+    expect(after.map((s) => s.sessionId)).not.toContain(other.sessionId);
   });
 
   test("aplica autorização (usuário comum, admin de outro tenant, super admin) e executa tools de todos os grupos com audit log", async () => {

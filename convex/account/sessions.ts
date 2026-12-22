@@ -1,9 +1,11 @@
 import { v } from "convex/values";
 import { components } from "../_generated/api";
-import { mutation, query, type QueryCtx } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
+import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
+import { recordAudit } from "../audit";
 import { getAuthSession, type AuthSessionInfo } from "../authSession";
 import { fail } from "../lib/errors";
-import { isTemporaryExpired } from "../lib/liveSession";
+import { isTemporaryExpired, loadSessionState } from "../lib/liveSession";
 import { revokeOidcBySessionIds } from "../oidc/store";
 import { vAuthMethod, vMfaStatus } from "../schema/auth";
 
@@ -30,39 +32,66 @@ const vSessionItem = v.object({
   device: v.optional(v.string()),
 });
 
-/**
- * Lista as sessões ativas do usuário autenticado (sem MFA pendente),
- * enriquecidas com método de autenticação, status de MFA e flag `isCurrent`.
- */
+/** Sessões ativas da pessoa, com método, aparelho e prazo. Também serve ao MCP. */
+export async function listUserSessions(ctx: QueryCtx, userId: Id<"users">) {
+  const [sessions, states] = await Promise.all([
+    ctx.runQuery(components.auth.public.listSessions, { userId }),
+    ctx.db
+      .query("authSessionStates")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .collect(),
+  ]);
+  const stateBySessionId = new Map(states.map((s) => [s.sessionId, s]));
+  return sessions.flatMap((item) => {
+    const state = stateBySessionId.get(item.sessionId);
+    if (isTemporaryExpired(state)) return [];
+    return [
+      {
+        sessionId: item.sessionId,
+        creationTime: item.creationTime,
+        lastRefreshedAt: item.lastRefreshedAt,
+        authMethod: state?.authMethod ?? ("emailPassword" as const),
+        mfaStatus: state?.mfaStatus ?? ("pending" as const),
+        temporaryUntil: state?.temporaryUntil,
+        device: state?.device,
+      },
+    ];
+  });
+}
+
+/** Encerra uma sessão da pessoa, no GateKey e nos apps abertos por ela. */
+export async function revokeUserSession(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  sessionId: string,
+): Promise<boolean> {
+  const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId });
+  if (!sessions.some((s) => s.sessionId === sessionId)) {
+    fail("NOT_FOUND", "Sessão não encontrada.");
+  }
+  const revoked = await ctx.runMutation(components.auth.public.revokeSessions, {
+    sessionIds: [sessionId],
+  });
+  await revokeOidcBySessionIds(ctx, [sessionId], "session_ended");
+  await recordAudit(ctx, {
+    actor: { type: "user", userId },
+    action: "session.revoked",
+    target: { type: "user", id: userId },
+    details: { device: (await loadSessionState(ctx, sessionId))?.device },
+  });
+  return revoked.length > 0;
+}
+
+/** Lista as sessões ativas do usuário autenticado (sem MFA pendente). */
 export const list = query({
   args: {},
   returns: v.array(vSessionItem),
   handler: async (ctx) => {
     const session = await requireVerifiedSession(ctx);
-    const [sessions, states] = await Promise.all([
-      ctx.runQuery(components.auth.public.listSessions, { userId: session.userId }),
-      ctx.db
-        .query("authSessionStates")
-        .withIndex("by_userId", (q) => q.eq("userId", session.userId))
-        .collect(),
-    ]);
-
-    const stateBySessionId = new Map(states.map((s) => [s.sessionId, s]));
-
-    return sessions.flatMap((item) => {
-      const state = stateBySessionId.get(item.sessionId);
-      if (isTemporaryExpired(state)) return [];
-      return {
-        sessionId: item.sessionId,
-        creationTime: item.creationTime,
-        lastRefreshedAt: item.lastRefreshedAt,
-        authMethod: state?.authMethod ?? "emailPassword",
-        mfaStatus: state?.mfaStatus ?? "pending",
-        isCurrent: item.sessionId === session.sessionId,
-        temporaryUntil: state?.temporaryUntil,
-        device: state?.device,
-      };
-    });
+    return (await listUserSessions(ctx, session.userId)).map((item) => ({
+      ...item,
+      isCurrent: item.sessionId === session.sessionId,
+    }));
   },
 });
 
@@ -71,19 +100,8 @@ export const revoke = mutation({
   args: { sessionId: v.string() },
   returns: v.boolean(),
   handler: async (ctx, { sessionId }) => {
-    const session = await requireVerifiedSession(ctx);
-    const sessions = await ctx.runQuery(components.auth.public.listSessions, {
-      userId: session.userId,
-    });
-    const ownsSession = sessions.some((s) => s.sessionId === sessionId);
-    if (!ownsSession) {
-      fail("NOT_FOUND", "Sessão não encontrada.");
-    }
-    const revoked = await ctx.runMutation(components.auth.public.revokeSessions, {
-      sessionIds: [sessionId],
-    });
-    await revokeOidcBySessionIds(ctx, [sessionId], "session_ended");
-    return revoked.length > 0;
+    const { userId } = await requireVerifiedSession(ctx);
+    return await revokeUserSession(ctx, userId, sessionId);
   },
 });
 
