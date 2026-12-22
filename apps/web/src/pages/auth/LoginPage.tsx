@@ -92,6 +92,7 @@ export function LoginPage() {
   const [minutes, setMinutes] = useState<number>(DEFAULT_TEMPORARY_MINUTES);
   const [phoneMode, setPhoneMode] = useState(false);
   const startingTemporaryRef = useRef(false);
+  const [temporaryFailed, setTemporaryFailed] = useState(false);
 
   // "Este computador não é meu" (#31): a sessão que acabou de abrir ganha prazo antes de
   // qualquer outro passo. Se não der, sai da conta: nunca deixa uma sessão normal aberta.
@@ -108,18 +109,24 @@ export function LoginPage() {
   }, [session]);
 
   useEffect(() => {
-    if (!needsTemporary || temporaryMinutes === undefined || startingTemporaryRef.current) return;
+    if (!needsTemporary || temporaryMinutes === undefined || temporaryFailed) return;
+    if (startingTemporaryRef.current) return;
     startingTemporaryRef.current = true;
     startTemporary({ minutes: temporaryMinutes })
       .catch(async () => {
-        await signOut();
-        clearTemporaryChoice();
-        setError("Não foi possível abrir a sessão temporária. Entre de novo.");
+        try {
+          await signOut();
+          clearTemporaryChoice();
+          setError("Não foi possível abrir a sessão temporária. Entre de novo.");
+        } catch {
+          // Nem o prazo nem a saída deram certo: fica parado aqui, com a escolha guardada.
+          setTemporaryFailed(true);
+        }
       })
       .finally(() => {
         startingTemporaryRef.current = false;
       });
-  }, [needsTemporary, temporaryMinutes, startTemporary, signOut]);
+  }, [needsTemporary, temporaryMinutes, temporaryFailed, startTemporary, signOut]);
 
   // Convite para cadastrar a digital, logo depois de entrar com senha no celular (#31).
   const [invite, setInvite] = useState<"checking" | "show" | "no">("checking");
@@ -371,6 +378,21 @@ export function LoginPage() {
       if (!signedIn) clearTemporaryChoice();
       setPasskeyPending(false);
     }
+  }
+
+  if (needsTemporary && temporaryFailed) {
+    return (
+      <AuthShell tenant={effectiveTenant} loginPage={loginPage} title={pageTitle}>
+        <div className="grid gap-4">
+          <p role="alert" className="text-sm text-gk-danger">
+            Não foi possível abrir a sessão temporária. Confira a internet e tente de novo.
+          </p>
+          <Button type="button" onClick={() => setTemporaryFailed(false)}>
+            Tentar de novo
+          </Button>
+        </div>
+      </AuthShell>
+    );
   }
 
   if (
