@@ -25,7 +25,7 @@ import { dimensionTypes } from "./lib/accessSchemaRules";
 import { grantInput, grantPermissions } from "./lib/grantInput";
 import { findUserIdByEmail, getPrimaryEmail } from "./lib/userEmails";
 import { isSuspendedIn } from "./suspension";
-import { pendingAccessOf, pendingTenantInvites } from "./tenantInvites";
+import { findOpenTenantInvite, pendingAccessOf, pendingTenantInvites } from "./tenantInvites";
 import { assertUserInTenant, belongsToTenant } from "./tenantUsers";
 import { getEffectivePrefs } from "./userPrefs";
 
@@ -345,9 +345,7 @@ export const prepareInviteOrGrant = internalMutation({
       return { kind: "granted", userId: existingUserId };
     }
 
-    const open = (await pendingTenantInvites(ctx, client.tenantId)).find(
-      (i) => i.email === normalized,
-    );
+    const open = await findOpenTenantInvite(ctx, client.tenantId, normalized);
     if (open) {
       await setScopedInviteAccess(ctx, {
         actorUserId,

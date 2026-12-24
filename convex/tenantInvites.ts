@@ -57,6 +57,20 @@ export async function pendingTenantInvites(ctx: QueryCtx, tenantId: Id<"tenants"
   return rows.filter(isOpen);
 }
 
+/** Convite aberto deste e-mail no tenant, por índice (`email` já normalizado). */
+export async function findOpenTenantInvite(
+  ctx: QueryCtx,
+  tenantId: Id<"tenants">,
+  email: string,
+): Promise<Doc<"tenantInvites"> | null> {
+  for await (const invite of ctx.db
+    .query("tenantInvites")
+    .withIndex("by_email_status", (q) => q.eq("email", email).eq("status", "pending"))) {
+    if (invite.tenantId === tenantId && isOpen(invite)) return invite;
+  }
+  return null;
+}
+
 export async function pendingAccessOf(ctx: QueryCtx, inviteId: Id<"tenantInvites">) {
   return await ctx.db
     .query("pendingAppAccess")
@@ -89,7 +103,7 @@ export const create = internalMutation({
     if (!Number.isInteger(ttl) || ttl < MIN_TTL_SEC || ttl > MAX_TTL_SEC) {
       fail("INVALID_EXPIRATION", "Validade do convite: de 1 hora a 30 dias.");
     }
-    const open = (await pendingTenantInvites(ctx, args.tenantId)).find((i) => i.email === email);
+    const open = await findOpenTenantInvite(ctx, args.tenantId, email);
     if (open) fail("DUPLICATE_INVITE", "Já existe um convite pendente para este e-mail.");
 
     const access = args.forProfile ? await getAccessSchema(ctx, args.forProfile.clientId) : null;

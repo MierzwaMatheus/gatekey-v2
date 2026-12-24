@@ -18,7 +18,7 @@ import { grantInput } from "../lib/grantInput";
 import { findUserIdByEmail } from "../lib/userEmails";
 import { actor } from "../lib/validators";
 import { belongsToTenant } from "../tenantUsers";
-import { pendingAccessOf, pendingTenantInvites } from "../tenantInvites";
+import { findOpenTenantInvite, pendingAccessOf, pendingTenantInvites } from "../tenantInvites";
 
 const MAX_PAGE = 100;
 
@@ -137,7 +137,7 @@ export const plan = internalQuery({
     const client = await ctx.db.get("clients", clientId);
     if (!client || client.tenantId !== tenantId) fail("NOT_FOUND", "Client não existe.");
     await validateGrantSet(ctx, client, [input]);
-    const open = (await pendingTenantInvites(ctx, tenantId)).find((i) => i.email === normalized);
+    const open = await findOpenTenantInvite(ctx, tenantId, normalized);
     if (!open) return { kind: "invite", openInviteId: null, alreadyPending: false };
     const mine = (await pendingAccessOf(ctx, open._id)).some(
       (r) => r.clientId === clientId && r.grants.length > 0,
