@@ -18,6 +18,7 @@ import { getAccessSchema } from "./accessSchema";
 import { recordAudit, withAuditOrigin } from "./audit";
 import { requireVerifiedUser } from "./admin/auth";
 import { setUserClientGrants, validateGrantSet, type GrantInput } from "./grants";
+import { deletePendingAccess, insertPendingAccess, replacePendingGrants } from "./lib/accessStore";
 import { normalizeEmail } from "./lib/emails";
 import { fail } from "./lib/errors";
 import { isGoogleAllowed } from "./lib/googleLogin";
@@ -241,11 +242,11 @@ export async function setInvitePendingGrants(
     .withIndex("by_invite_client", (q) => q.eq("inviteId", inviteId).eq("clientId", clientId))
     .unique();
   if (normalized.length === 0) {
-    if (row) await ctx.db.delete("pendingAppAccess", row._id);
+    if (row) await deletePendingAccess(ctx, row._id);
   } else if (row) {
-    await ctx.db.patch("pendingAppAccess", row._id, { grants: normalized });
+    await replacePendingGrants(ctx, row, normalized);
   } else {
-    await ctx.db.insert("pendingAppAccess", {
+    await insertPendingAccess(ctx, {
       tenantId: invite.tenantId,
       inviteId,
       clientId,
@@ -286,7 +287,7 @@ export const revoke = internalMutation({
     if (invite.status !== "pending") fail("INVITE_NOT_PENDING", "Convite já usado ou revogado.");
     await ctx.db.patch("tenantInvites", inviteId, { status: "revoked" });
     for (const row of await pendingAccessOf(ctx, inviteId)) {
-      await ctx.db.delete("pendingAppAccess", row._id);
+      await deletePendingAccess(ctx, row._id);
     }
     await recordAudit(ctx, {
       actor,
@@ -343,7 +344,7 @@ export async function acceptTenantInvite(
     } catch {
       // O app mudou o JSON depois do convite e o acesso não cabe mais: fica sem, o admin ajusta.
     }
-    await ctx.db.delete("pendingAppAccess", row._id);
+    await deletePendingAccess(ctx, row._id);
   }
   await ctx.db.patch("tenantInvites", invite._id, {
     status: "accepted",

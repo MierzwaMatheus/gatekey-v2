@@ -20,6 +20,7 @@ import { assertPermanentSession } from "../authSession";
 import { scheduleBackchannelLogout } from "../backchannel";
 import { sendAccountDeletionCodeEmail } from "../emails/send";
 import { hashClientSecret } from "../lib/clientSecret";
+import { deleteGrant, deletePendingAccess } from "../lib/accessStore";
 import { fail } from "../lib/errors";
 import { bumpGrantVersion } from "../lib/grantVersion";
 import { getNormalizedVerifiedEmails } from "../lib/userEmails";
@@ -178,7 +179,7 @@ export async function deleteAccount(ctx: MutationCtx, userId: Id<"users">): Prom
   });
 
   // Tabelas do GateKey.
-  await deleteAll(ctx, "grants", grants);
+  for (const g of grants) await deleteGrant(ctx, g._id);
   await deleteAll(ctx, "clientAccess", access);
   await deleteAll(ctx, "oidcRefreshTokens", refresh);
   await deleteAll(
@@ -285,7 +286,7 @@ export async function deleteAccount(ctx: MutationCtx, userId: Id<"users">): Prom
         .query("pendingAppAccess")
         .withIndex("by_invite_client", (q) => q.eq("inviteId", invite._id))
         .collect();
-      await deleteAll(ctx, "pendingAppAccess", pending);
+      for (const p of pending) await deletePendingAccess(ctx, p._id);
     }
     await deleteAll(ctx, "tenantInvites", tenantInvites);
     await deleteAll(

@@ -58,6 +58,7 @@ import type * as keyring_crypto from "../keyring/crypto.js";
 import type * as keyring_policy from "../keyring/policy.js";
 import type * as keyring_store from "../keyring/store.js";
 import type * as lib_accessSchemaRules from "../lib/accessSchemaRules.js";
+import type * as lib_accessStore from "../lib/accessStore.js";
 import type * as lib_aesKey from "../lib/aesKey.js";
 import type * as lib_appMfa from "../lib/appMfa.js";
 import type * as lib_auditLabels from "../lib/auditLabels.js";
@@ -206,6 +207,7 @@ declare const fullApi: ApiFromModules<{
   "keyring/policy": typeof keyring_policy;
   "keyring/store": typeof keyring_store;
   "lib/accessSchemaRules": typeof lib_accessSchemaRules;
+  "lib/accessStore": typeof lib_accessStore;
   "lib/aesKey": typeof lib_aesKey;
   "lib/appMfa": typeof lib_appMfa;
   "lib/auditLabels": typeof lib_auditLabels;

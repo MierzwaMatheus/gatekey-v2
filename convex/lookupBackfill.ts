@@ -6,17 +6,54 @@
 //   npx convex run lookupBackfill:run '{"restart": true}'  # refaz do zero (conserto)
 //
 // Até um índice terminar, quem busca usa a leitura antiga como reserva.
+import type { PaginationOptions, PaginationResult } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import {
+  internalAction,
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+} from "./_generated/server";
+import { syncGrantEntities, syncPendingEntities } from "./lib/accessStore";
 import { lookupBackfillRow, type LookupKind } from "./lib/lookupState";
 import { syncEmailOwners } from "./lib/userEmails";
 import { lookupKind } from "./schema/lookup";
 
-const KINDS = ["verifiedEmails"] as const satisfies readonly LookupKind[];
+const KINDS = [
+  "verifiedEmails",
+  "grants",
+  "pendingAccess",
+] as const satisfies readonly LookupKind[];
 const DEFAULT_BATCH = 100;
 
 type Step = { processed: number; isDone: boolean };
+
+/** Lê uma página da tabela de origem e põe no índice o que falta. */
+async function fillPage(ctx: MutationCtx, kind: LookupKind, opts: PaginationOptions) {
+  const done = (r: PaginationResult<unknown>) => ({
+    size: r.page.length,
+    cursor: r.continueCursor,
+    isDone: r.isDone,
+  });
+  switch (kind) {
+    case "verifiedEmails": {
+      const users = await ctx.db.query("users").paginate(opts);
+      for (const user of users.page) await syncEmailOwners(ctx, user._id, { keepExtra: true });
+      return done(users);
+    }
+    case "grants": {
+      const grants = await ctx.db.query("grants").paginate(opts);
+      for (const grant of grants.page) await syncGrantEntities(ctx, grant);
+      return done(grants);
+    }
+    case "pendingAccess": {
+      const pending = await ctx.db.query("pendingAppAccess").paginate(opts);
+      for (const access of pending.page) await syncPendingEntities(ctx, access);
+      return done(pending);
+    }
+  }
+}
 
 /** Um lote de um índice, a partir do ponto gravado. Depois de concluído, não faz nada. */
 export const step = internalMutation({
@@ -33,9 +70,7 @@ export const step = internalMutation({
     const from = row && !restart ? row : { cursor: null, processed: 0 };
     const opts = { cursor: from.cursor, numItems: batchSize ?? DEFAULT_BATCH };
 
-    const users = await ctx.db.query("users").paginate(opts);
-    for (const user of users.page) await syncEmailOwners(ctx, user._id, { keepExtra: true });
-    const page = { size: users.page.length, cursor: users.continueCursor, isDone: users.isDone };
+    const page = await fillPage(ctx, kind, opts);
 
     const next = {
       kind,
