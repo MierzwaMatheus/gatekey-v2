@@ -204,6 +204,11 @@ export async function deleteAccount(ctx: MutationCtx, userId: Id<"users">): Prom
   );
   await deleteAll(
     ctx,
+    "verifiedEmailOwners",
+    await db.query("verifiedEmailOwners").withIndex("by_userId", byUser).collect(),
+  );
+  await deleteAll(
+    ctx,
     "accountDeletionCodes",
     await db.query("accountDeletionCodes").withIndex("by_userId", byUser).collect(),
   );
