@@ -8,6 +8,8 @@ import {
   listScopedInvites,
   listScopedUsers,
   runInviteOrGrantScoped,
+  scopedInvitesPage,
+  scopedUsersPage,
   setScopedInviteAccess,
   setScopedUserAccess,
 } from "../delegatedUsers";
@@ -29,6 +31,31 @@ export const myManagedApps = query({
   },
 });
 
+const pageArgs = {
+  clientId: v.id("clients"),
+  cursor: v.optional(v.string()),
+  limit: v.optional(v.number()),
+};
+
+/** Pessoas do gestor, uma página por vez (é o que a tela usa). */
+export const listUsersPage = query({
+  args: pageArgs,
+  handler: async (ctx, { clientId, ...page }) => {
+    const userId = await requireStrongUser(ctx);
+    return await scopedUsersPage(ctx, userId, clientId, page);
+  },
+});
+
+/** Convites do gestor, uma página por vez. */
+export const listInvitesPage = query({
+  args: pageArgs,
+  handler: async (ctx, { clientId, ...page }) => {
+    const userId = await requireStrongUser(ctx);
+    return await scopedInvitesPage(ctx, userId, clientId, page);
+  },
+});
+
+/** Lista inteira numa consulta só: fica para telas antigas ainda abertas. */
 export const listUsers = query({
   args: { clientId: v.id("clients") },
   handler: async (ctx, { clientId }) => {

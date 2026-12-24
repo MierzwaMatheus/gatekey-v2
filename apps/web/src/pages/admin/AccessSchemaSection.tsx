@@ -811,6 +811,12 @@ function AccessSchemaEditor({
                             {prof.invite?.sender.trim() || "Nome do app"} te convidou para{" "}
                             {prof.invite?.purpose.trim() || "…"}
                           </span>
+                          {prof.dimensions[0] ? (
+                            <span className="text-[11px] text-gk-muted">
+                              Para citar o nome da entidade do convite, escreva{" "}
+                              <code>{`{dimension.${prof.dimensions[0]}.name}`}</code>.
+                            </span>
+                          ) : null}
                           <div className="grid gap-2 sm:grid-cols-2">
                             <Input
                               aria-label="Quem convida"

@@ -3,7 +3,7 @@ import { decodeJwt, decodeProtectedHeader } from "jose";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { ActionCtx } from "./_generated/server";
-import { runInviteOrGrantScoped } from "./delegatedUsers";
+import { MAX_PAGE, byEmail, runInviteOrGrantScoped } from "./delegatedUsers";
 import type { GrantInput } from "./grants";
 import { verifyJwt } from "./keyring/actions";
 import { tenantIssuer } from "./oidc/config";
@@ -42,6 +42,35 @@ function parseGrants(raw: unknown): GrantInput[] | null {
     });
   }
   return out;
+}
+
+type Paging = { cursor?: string; limit?: number };
+
+function parsePaging(params: URLSearchParams): Paging | null {
+  const cursor = params.get("cursor") || undefined;
+  const raw = params.get("limit");
+  if (raw === null) return { cursor };
+  const limit = Number(raw);
+  return Number.isInteger(limit) && limit > 0 ? { cursor, limit } : null;
+}
+
+/**
+ * Com `limit` ou `cursor`, uma página. Sem nenhum dos dois, a lista inteira, como sempre foi: junta
+ * as páginas aqui para nenhuma consulta passar dos limites do Convex.
+ */
+async function readPages<R extends { email: string | null }>(
+  paging: Paging,
+  read: (page: Paging) => Promise<{ rows: R[]; nextCursor: string | null }>,
+): Promise<{ rows: R[]; nextCursor: string | null }> {
+  if (paging.cursor !== undefined || paging.limit !== undefined) return await read(paging);
+  const rows: R[] = [];
+  let cursor: string | null = null;
+  do {
+    const page = await read({ cursor: cursor ?? undefined, limit: MAX_PAGE });
+    rows.push(...page.rows);
+    cursor = page.nextCursor;
+  } while (cursor !== null);
+  return { rows: rows.sort(byEmail), nextCursor: null };
 }
 
 /**
@@ -115,20 +144,30 @@ export async function handleDelegatedUserRequest(
   const clean = subpath.replace(/^\/+/, "").replace(/\/+$/, "");
 
   try {
-    if (method === "GET" && clean === "users") {
-      const users = await ctx.runQuery(internal.delegatedUsers.listScopedUsersInternal, {
-        actorUserId,
-        clientId: client._id,
+    if (method === "GET" && (clean === "users" || clean === "invites")) {
+      const paging = parsePaging(new URL(request.url).searchParams);
+      if (!paging) {
+        return errJson("invalid_request", '"limit" tem de ser um inteiro maior que 0.', 400, cors);
+      }
+      const who = { actorUserId, clientId: client._id };
+      if (clean === "users") {
+        const { rows, nextCursor } = await readPages(paging, async (page) => {
+          const r = await ctx.runQuery(internal.delegatedUsers.scopedUsersPageInternal, {
+            ...who,
+            ...page,
+          });
+          return { rows: r.users, nextCursor: r.nextCursor };
+        });
+        return json({ users: rows, nextCursor }, 200, cors);
+      }
+      const { rows, nextCursor } = await readPages(paging, async (page) => {
+        const r = await ctx.runQuery(internal.delegatedUsers.scopedInvitesPageInternal, {
+          ...who,
+          ...page,
+        });
+        return { rows: r.invites, nextCursor: r.nextCursor };
       });
-      return json({ users }, 200, cors);
-    }
-
-    if (method === "GET" && clean === "invites") {
-      const invites = await ctx.runQuery(internal.delegatedUsers.listScopedInvitesInternal, {
-        actorUserId,
-        clientId: client._id,
-      });
-      return json({ invites }, 200, cors);
+      return json({ invites: rows, nextCursor }, 200, cors);
     }
 
     if (method === "GET" && clean === "entities") {

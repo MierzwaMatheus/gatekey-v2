@@ -62,6 +62,7 @@ export {
   type DelegatedEntity,
   type DelegatedGrantInput,
   type DelegatedInvite,
+  type DelegatedPageOptions,
   type DelegatedUser,
   type UserManagementClientConfig,
 } from "./userManagement";

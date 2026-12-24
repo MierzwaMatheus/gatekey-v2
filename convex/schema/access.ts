@@ -27,7 +27,10 @@ const legacyAccessModifier = v.object({
 });
 
 /** Perfil (nível de acesso) do app. */
-/** Texto próprio do convite: "<sender> te convidou para <purpose>". */
+/**
+ * Texto próprio do convite: "<sender> te convidou para <purpose>". No perfil, aceita
+ * `{dimension.<chave>.name}`; no convite, já está com o nome da entidade.
+ */
 export const invitePresentation = v.object({ sender: v.string(), purpose: v.string() });
 
 export const accessProfile = v.object({
@@ -205,7 +208,8 @@ export const accessTables = {
     ),
   })
     .index("by_invite_client", ["inviteId", "clientId"])
-    .index("by_client", ["clientId"]),
+    .index("by_client", ["clientId"])
+    .index("by_client_invite", ["clientId", "inviteId"]),
 
   /**
    * Convites (#6). Ao aceitar: se a conta já existe, só vira grant; se não, a conta
