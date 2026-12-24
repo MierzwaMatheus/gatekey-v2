@@ -25,8 +25,15 @@ import {
 } from "./UserAppAccessCard";
 import { dimensionCandidates } from "./accessSchemaBuilder";
 import { formatError, formatTimestamp } from "./adminUtils";
+import { useAllPages } from "./useAllPages";
 
 type ManagedApp = FunctionReturnType<typeof api.admin.delegated.myManagedApps>[number];
+
+type UsersPage = FunctionReturnType<typeof api.admin.delegated.listUsersPage>;
+type InvitesPage = FunctionReturnType<typeof api.admin.delegated.listInvitesPage>;
+
+const byEmail = (a: { email: string | null }, b: { email: string | null }) =>
+  (a.email ?? "").localeCompare(b.email ?? "");
 
 type Selected =
   { kind: "user"; userId: Id<"users"> } | { kind: "invite"; inviteId: Id<"tenantInvites"> } | null;
@@ -61,14 +68,12 @@ export function DelegatedUsersView() {
     return managedApps.find((a) => a.client._id === chosenClientId) ?? managedApps[0]!;
   }, [managedApps, chosenClientId]);
 
-  const users = useQuery(
-    api.admin.delegated.listUsers,
-    activeApp ? { clientId: activeApp.client._id } : "skip",
-  );
-  const invites = useQuery(
-    api.admin.delegated.listInvites,
-    activeApp ? { clientId: activeApp.client._id } : "skip",
-  );
+  const listArgs = activeApp ? { clientId: activeApp.client._id } : null;
+  const userPages = useAllPages<UsersPage>(api.admin.delegated.listUsersPage, listArgs);
+  const invitePages = useAllPages<InvitesPage>(api.admin.delegated.listInvitesPage, listArgs);
+  const users = userPages.pages.flatMap((p) => p.users).sort(byEmail);
+  const invites = invitePages.pages.flatMap((p) => p.invites).sort(byEmail);
+  const loading = userPages.loading || invitePages.loading;
   const entities = useQuery(
     api.admin.delegated.listScopedEntities,
     activeApp ? { clientId: activeApp.client._id } : "skip",
@@ -78,15 +83,10 @@ export function DelegatedUsersView() {
   const setInviteAccess = useMutation(api.admin.delegated.setInviteAccess);
 
   const term = search.trim().toLowerCase();
-  const filteredUsers = useMemo(
-    () =>
-      (users ?? []).filter(
-        (u) =>
-          !term || u.email?.toLowerCase().includes(term) || u.name?.toLowerCase().includes(term),
-      ),
-    [users, term],
+  const filteredUsers = users.filter(
+    (u) => !term || u.email?.toLowerCase().includes(term) || u.name?.toLowerCase().includes(term),
   );
-  const filteredInvites = (invites ?? []).filter(
+  const filteredInvites = invites.filter(
     (i) => !term || i.email.includes(term) || i.name?.toLowerCase().includes(term),
   );
 
@@ -106,12 +106,10 @@ export function DelegatedUsersView() {
   }));
 
   const selectedUser =
-    selected?.kind === "user"
-      ? ((users ?? []).find((u) => u.userId === selected.userId) ?? null)
-      : null;
+    selected?.kind === "user" ? (users.find((u) => u.userId === selected.userId) ?? null) : null;
   const selectedInvite =
     selected?.kind === "invite"
-      ? ((invites ?? []).find((i) => i.inviteId === selected.inviteId) ?? null)
+      ? (invites.find((i) => i.inviteId === selected.inviteId) ?? null)
       : null;
 
   return (
@@ -154,10 +152,15 @@ export function DelegatedUsersView() {
           />
         </div>
 
-        {users === undefined ? (
-          <p className="text-sm text-gk-muted">Carregando…</p>
-        ) : filteredUsers.length === 0 && filteredInvites.length === 0 ? (
-          <p className="text-sm text-gk-muted">Ninguém encontrado no seu escopo.</p>
+        {loading ? (
+          <p role="status" className="text-sm text-gk-muted">
+            {users.length + invites.length === 0 ? "Carregando…" : "Carregando o restante…"}
+          </p>
+        ) : null}
+        {filteredUsers.length === 0 && filteredInvites.length === 0 ? (
+          loading ? null : (
+            <p className="text-sm text-gk-muted">Ninguém encontrado no seu escopo.</p>
+          )
         ) : (
           <ul className="grid divide-y divide-white/5">
             {filteredInvites.map((i) => (
