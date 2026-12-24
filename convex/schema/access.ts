@@ -205,7 +205,8 @@ export const accessTables = {
     ),
   })
     .index("by_invite_client", ["inviteId", "clientId"])
-    .index("by_client", ["clientId"]),
+    .index("by_client", ["clientId"])
+    .index("by_client_invite", ["clientId", "inviteId"]),
 
   /**
    * Convites (#6). Ao aceitar: se a conta já existe, só vira grant; se não, a conta

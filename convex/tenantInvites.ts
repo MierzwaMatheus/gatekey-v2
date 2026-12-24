@@ -48,14 +48,15 @@ export function toPublicTenantInvite(i: Doc<"tenantInvites">): PublicTenantInvit
   return rest as PublicTenantInvite;
 }
 
-const isOpen = (i: Doc<"tenantInvites">) => i.status === "pending" && i.expiresAt > Date.now();
+export const isOpenTenantInvite = (i: Doc<"tenantInvites">) =>
+  i.status === "pending" && i.expiresAt > Date.now();
 
 export async function pendingTenantInvites(ctx: QueryCtx, tenantId: Id<"tenants">) {
   const rows = await ctx.db
     .query("tenantInvites")
     .withIndex("by_tenant_status", (q) => q.eq("tenantId", tenantId).eq("status", "pending"))
     .take(1000);
-  return rows.filter(isOpen);
+  return rows.filter(isOpenTenantInvite);
 }
 
 /** Convite aberto deste e-mail no tenant, por índice (`email` já normalizado). */
@@ -67,7 +68,7 @@ export async function findOpenTenantInvite(
   for await (const invite of ctx.db
     .query("tenantInvites")
     .withIndex("by_email_status", (q) => q.eq("email", email).eq("status", "pending"))) {
-    if (invite.tenantId === tenantId && isOpen(invite)) return invite;
+    if (invite.tenantId === tenantId && isOpenTenantInvite(invite)) return invite;
   }
   return null;
 }
@@ -231,7 +232,7 @@ export async function setInvitePendingGrants(
   },
 ) {
   const invite = await ctx.db.get("tenantInvites", inviteId);
-  if (!invite || !isOpen(invite))
+  if (!invite || !isOpenTenantInvite(invite))
     fail("INVITE_NOT_PENDING", "Convite já usado, revogado ou vencido.");
   const client = await ctx.db.get("clients", clientId);
   if (!client || client.tenantId !== invite.tenantId)
@@ -373,7 +374,7 @@ export async function acceptOpenTenantInvites(
       .withIndex("by_email_status", (q) => q.eq("email", email).eq("status", "pending"))
       .collect();
     for (const invite of rows) {
-      if (invite.tenantId === tenantId && isOpen(invite)) {
+      if (invite.tenantId === tenantId && isOpenTenantInvite(invite)) {
         await acceptTenantInvite(ctx, invite, userId, by);
       }
     }
@@ -411,7 +412,7 @@ export const getByToken = query({
       tenantName: tenant?.branding?.displayName ?? tenant?.name ?? "",
       tenantSlug: tenant?.slug ?? "",
       presentation: invite.presentation ?? null,
-      status: isOpen(invite)
+      status: isOpenTenantInvite(invite)
         ? ("pending" as const)
         : invite.status === "pending"
           ? ("expired" as const)

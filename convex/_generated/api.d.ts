@@ -44,6 +44,7 @@ import type * as clientAccess from "../clientAccess.js";
 import type * as clients from "../clients.js";
 import type * as crons from "../crons.js";
 import type * as delegatedHttp from "../delegatedHttp.js";
+import type * as delegatedListing from "../delegatedListing.js";
 import type * as delegatedScope from "../delegatedScope.js";
 import type * as delegatedUsers from "../delegatedUsers.js";
 import type * as emails_send from "../emails/send.js";
@@ -193,6 +194,7 @@ declare const fullApi: ApiFromModules<{
   clients: typeof clients;
   crons: typeof crons;
   delegatedHttp: typeof delegatedHttp;
+  delegatedListing: typeof delegatedListing;
   delegatedScope: typeof delegatedScope;
   delegatedUsers: typeof delegatedUsers;
   "emails/send": typeof emails_send;
