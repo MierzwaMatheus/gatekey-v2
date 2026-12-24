@@ -74,6 +74,7 @@ import type * as lib_googleLogin from "../lib/googleLogin.js";
 import type * as lib_grantInput from "../lib/grantInput.js";
 import type * as lib_grantVersion from "../lib/grantVersion.js";
 import type * as lib_inviteMailer from "../lib/inviteMailer.js";
+import type * as lib_inviteText from "../lib/inviteText.js";
 import type * as lib_inviteTokens from "../lib/inviteTokens.js";
 import type * as lib_ipKey from "../lib/ipKey.js";
 import type * as lib_keys from "../lib/keys.js";
@@ -224,6 +225,7 @@ declare const fullApi: ApiFromModules<{
   "lib/grantInput": typeof lib_grantInput;
   "lib/grantVersion": typeof lib_grantVersion;
   "lib/inviteMailer": typeof lib_inviteMailer;
+  "lib/inviteText": typeof lib_inviteText;
   "lib/inviteTokens": typeof lib_inviteTokens;
   "lib/ipKey": typeof lib_ipKey;
   "lib/keys": typeof lib_keys;

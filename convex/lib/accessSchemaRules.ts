@@ -1,4 +1,5 @@
 import { fail } from "./errors";
+import { inviteTextProblem } from "./inviteText";
 import { assertKey } from "./keys";
 
 export type AccessSchemaInput = {
@@ -167,6 +168,10 @@ export function validateAccessSchema(s: AccessSchemaInput) {
         "INVALID_INVITE_TEXT",
         `Perfil "${p.key}": o convite precisa de quem convida (até ${INVITE_SENDER_MAX} letras) e para quê (até ${INVITE_PURPOSE_MAX}), numa linha só.`,
       );
+    }
+    for (const text of p.invite ? [p.invite.sender, p.invite.purpose] : []) {
+      const problem = inviteTextProblem(text, p.dimensions);
+      if (problem) fail("INVALID_INVITE_TEXT", `Perfil "${p.key}": no convite, ${problem}.`);
     }
   }
 

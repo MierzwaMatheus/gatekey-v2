@@ -2,7 +2,7 @@
 // convidada na tela de usuários, os acessos dela em cada app ficam guardados já
 // validados e, no aceite (pelo link ou ao entrar num app do tenant), viram grants
 // de uma vez.
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -23,12 +23,14 @@ import { normalizeEmail } from "./lib/emails";
 import { fail } from "./lib/errors";
 import { isGoogleAllowed } from "./lib/googleLogin";
 import { grantInput, grantPermissions } from "./lib/grantInput";
+import { expandInviteText } from "./lib/inviteText";
 import { generateInviteToken, hashInviteToken } from "./lib/inviteTokens";
 import { getNormalizedVerifiedEmails, getPrimaryEmail } from "./lib/userEmails";
 import { getEffectivePrefs } from "./userPrefs";
 import { inviteEmail } from "./emails/templates";
 import { actor, type Actor } from "./lib/validators";
 import { INVITE_DEFAULT_TTL_SEC } from "./invites";
+import { dimensionValue } from "./schema/access";
 
 const HOUR_SEC = 3600;
 const MIN_TTL_SEC = HOUR_SEC;
@@ -80,8 +82,33 @@ export async function pendingAccessOf(ctx: QueryCtx, inviteId: Id<"tenantInvites
     .collect();
 }
 
-/** App e perfil que motivaram o convite; o perfil pode ter texto próprio de convite. */
-const forProfile = v.object({ clientId: v.id("clients"), profile: v.string() });
+/** Acesso que motivou o convite; o perfil pode ter texto próprio, com o nome das entidades. */
+const forProfile = v.object({
+  clientId: v.id("clients"),
+  profile: v.string(),
+  dimensions: v.optional(v.array(dimensionValue)),
+});
+
+/** Texto próprio do perfil para este acesso, já com os nomes; sem ele, vale o texto padrão. */
+async function invitePresentationFor(
+  ctx: QueryCtx,
+  tenantId: Id<"tenants">,
+  access: Infer<typeof forProfile>,
+): Promise<Doc<"tenantInvites">["presentation"]> {
+  const schema = await getAccessSchema(ctx, access.clientId);
+  if (schema?.tenantId !== tenantId) return undefined;
+  const text = schema.profiles.find((p) => p.key === access.profile)?.invite;
+  if (!text) return undefined;
+  const names = new Map<string, string[]>();
+  for (const { dimension, entityId } of access.dimensions ?? []) {
+    const entity = await ctx.db.get("entities", entityId);
+    if (entity?.tenantId !== tenantId) continue;
+    names.set(dimension, [...(names.get(dimension) ?? []), entity.name]);
+  }
+  const sender = expandInviteText(text.sender, names);
+  const purpose = expandInviteText(text.purpose, names);
+  return sender === null || purpose === null ? undefined : { sender, purpose };
+}
 
 /** Grava o convite (o token em claro só existe na action `send`). */
 export const create = internalMutation({
@@ -108,11 +135,9 @@ export const create = internalMutation({
     const open = await findOpenTenantInvite(ctx, args.tenantId, email);
     if (open) fail("DUPLICATE_INVITE", "Já existe um convite pendente para este e-mail.");
 
-    const access = args.forProfile ? await getAccessSchema(ctx, args.forProfile.clientId) : null;
-    const presentation =
-      access?.tenantId === args.tenantId
-        ? access.profiles.find((p) => p.key === args.forProfile?.profile)?.invite
-        : undefined;
+    const presentation = args.forProfile
+      ? await invitePresentationFor(ctx, args.tenantId, args.forProfile)
+      : undefined;
 
     const expiresAt = Date.now() + ttl * 1000;
     const inviteId = await ctx.db.insert("tenantInvites", {
