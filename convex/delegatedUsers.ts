@@ -112,13 +112,13 @@ export async function listManagedAppsForUser(ctx: QueryCtx, userId: Id<"users">)
   return out;
 }
 
-const MAX_PAGE = 200;
+export const MAX_PAGE = 200;
 const DEFAULT_PAGE = 100;
 
 export type PageOptions = { cursor?: string | null; limit?: number };
 const pageSize = (limit = DEFAULT_PAGE) => Math.max(1, Math.min(Math.floor(limit), MAX_PAGE));
 
-const byEmail = (a: { email: string | null }, b: { email: string | null }) =>
+export const byEmail = (a: { email: string | null }, b: { email: string | null }) =>
   (a.email ?? "").localeCompare(b.email ?? "");
 
 /** A pessoa com os acessos que o gestor alcança, ou `null` se não alcança nenhum. */
@@ -533,16 +533,23 @@ export const listManagedAppsInternal = internalQuery({
   handler: async (ctx, { userId }) => await listManagedAppsForUser(ctx, userId),
 });
 
-export const listScopedUsersInternal = internalQuery({
-  args: { actorUserId: v.id("users"), clientId: v.id("clients") },
-  handler: async (ctx, { actorUserId, clientId }) =>
-    await listScopedUsers(ctx, actorUserId, clientId),
+const pageArgs = {
+  actorUserId: v.id("users"),
+  clientId: v.id("clients"),
+  cursor: v.optional(v.string()),
+  limit: v.optional(v.number()),
+};
+
+export const scopedUsersPageInternal = internalQuery({
+  args: pageArgs,
+  handler: async (ctx, { actorUserId, clientId, ...page }) =>
+    await scopedUsersPage(ctx, actorUserId, clientId, page),
 });
 
-export const listScopedInvitesInternal = internalQuery({
-  args: { actorUserId: v.id("users"), clientId: v.id("clients") },
-  handler: async (ctx, { actorUserId, clientId }) =>
-    await listScopedInvites(ctx, actorUserId, clientId),
+export const scopedInvitesPageInternal = internalQuery({
+  args: pageArgs,
+  handler: async (ctx, { actorUserId, clientId, ...page }) =>
+    await scopedInvitesPage(ctx, actorUserId, clientId, page),
 });
 
 export const listScopedEntitiesInternal = internalQuery({
