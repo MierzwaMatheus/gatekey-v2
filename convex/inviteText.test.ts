@@ -45,6 +45,7 @@ describe("molde do texto", () => {
   test("marcador inválido é apontado", () => {
     expect(inviteTextProblem("Loja {dimension.unidade.name}", ["unidade"])).toBeNull();
     expect(inviteTextProblem("Loja", [])).toBeNull();
+    expect(inviteTextProblem("{dimension.rede.loja.name}", ["rede.loja"])).toBeNull();
     for (const bad of [
       "{profile}",
       "{dimension.unidade}",

@@ -1,7 +1,8 @@
 // Texto do convite de um perfil (`invite.sender` e `invite.purpose`), que pode citar o nome da
 // entidade do acesso convidado: `{dimension.<chave>.name}`, como nos moldes de mapper.
 
-const MARKER = /\{dimension\.([^{}.]+)\.name\}/g;
+// A chave da dimensão pode ter ponto (`lib/keys.ts`).
+const MARKER = /\{dimension\.([^{}]+)\.name\}/g;
 /** O nome entra no assunto do e-mail: curto. */
 const NAME_MAX = 80;
 
