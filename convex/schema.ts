@@ -6,6 +6,7 @@ import { migrationsTables } from "./schema/migrations";
 import { authTables } from "./schema/auth";
 import { clientsTables } from "./schema/clients";
 import { keysTables } from "./schema/keys";
+import { lookupTables } from "./schema/lookup";
 import { mfaTables } from "./schema/mfa";
 import { notificationsTables } from "./schema/notifications";
 import { oidcTables } from "./schema/oidc";
@@ -28,6 +29,7 @@ export default defineSchema({
   ...oidcTables,
   ...phoneLoginTables,
   ...rateLimitTables,
+  ...lookupTables,
   ...mfaTables,
   ...notificationsTables,
   ...userPrefsTables,
