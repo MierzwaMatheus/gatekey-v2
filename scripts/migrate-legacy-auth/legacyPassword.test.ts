@@ -2,7 +2,7 @@
 import { scryptSync } from "node:crypto";
 import { verifyPassword } from "password-hash-wasm/scrypt";
 import { describe, expect, test } from "vitest";
-import { luciaScryptToPHC } from "./legacyPassword";
+import { isBcrypt, luciaScryptToPHC } from "./legacyPassword";
 
 /** Como o lucia `Scrypt` gera o hash: sal em hex usado como texto, N=16384, r=16, p=1, 64 bytes. */
 function luciaHash(password: string, saltHex: string): string {
@@ -28,4 +28,10 @@ describe("senha do login antigo", () => {
   test("recusa formato que não é do login antigo", async () => {
     await expect(luciaScryptToPHC("$argon2id$v=19$...")).rejects.toThrow();
   });
+});
+
+test("reconhece o bcrypt do Supabase e não confunde com o lucia Scrypt", () => {
+  expect(isBcrypt(`$2a$10$${"a".repeat(53)}`)).toBe(true);
+  expect(isBcrypt(`$2a$10$${"a".repeat(20)}`)).toBe(false);
+  expect(isBcrypt(`${"0".repeat(32)}:${"0".repeat(128)}`)).toBe(false);
 });
