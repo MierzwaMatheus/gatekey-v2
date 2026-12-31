@@ -4,6 +4,7 @@ import { useSignInWithGoogle } from "@convex-dev/auth/methods/google/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { AuthShell, Button, Input, Label } from "@gatekey/ui";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { Eye, EyeOff, KeyRound, Smartphone } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
@@ -19,6 +20,7 @@ import {
 } from "../../lib/oidcFlow";
 import { onLoginNotice, takeLoginNotice } from "../../lib/loginNotice";
 import { getRedirectTarget } from "../../lib/redirect";
+import { AuthLoading } from "../../components/AuthLoading";
 import { GoogleMark } from "../../components/GoogleMark";
 import { devicePasskeyEmail, forgetDevicePasskey } from "../../lib/devicePasskey";
 import { authenticatePasskeyWithBrowser } from "../../lib/webauthn";
@@ -39,6 +41,8 @@ import { DurationPicker } from "../../components/DurationPicker";
 import { FingerprintInvite } from "./FingerprintInvite";
 import { PhoneSignIn } from "./PhoneSignIn";
 
+type AuthRequest = NonNullable<FunctionReturnType<typeof api.oidc.authorize.getAuthRequest>>;
+
 export function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -56,14 +60,19 @@ export function LoginPage() {
   const accountDeleted = searchParams.get("conta") === "excluida";
 
   const storedPending = urlAuthRequestId ? null : readPendingAuthRequest();
-  const authRequestId = urlAuthRequestId ?? storedPending?.requestId;
+  // Pedido em conclusão. O servidor o encerra na mesma transação em que responde, então a consulta
+  // reativa pode virar null antes da resposta: até ela chegar (e o navegador sair), a tela usa esta
+  // cópia. Sem isso, aparecia "pedido expirado" e a marca do app sumia num login que deu certo.
+  const [completing, setCompleting] = useState<AuthRequest | null>(null);
+  const authRequestId = completing?.requestId ?? urlAuthRequestId ?? storedPending?.requestId;
   const tenantSlugHint = urlTenantSlug ?? storedPending?.tenant;
 
   const session = useQuery(api.auth.getCurrentSession, isAuthenticated ? {} : "skip");
-  const authRequest = useQuery(
+  const liveAuthRequest = useQuery(
     api.oidc.authorize.getAuthRequest,
     authRequestId ? { requestId: authRequestId } : "skip",
   );
+  const authRequest = completing ?? liveAuthRequest;
   const tenantBranding = useQuery(
     api.oidc.authorize.getPublicTenantBranding,
     !authRequestId && tenantSlugHint ? { slug: tenantSlugHint } : "skip",
@@ -151,7 +160,6 @@ export function LoginPage() {
   const invitePending = canInvite && invite !== "no";
 
   const completingOidcRef = useRef(false);
-  const [completingOidc, setCompletingOidc] = useState(false);
 
   const target = getRedirectTarget(location, "/admin");
   const fullPath = `${location.pathname}${location.search}`;
@@ -238,7 +246,8 @@ export function LoginPage() {
     }
 
     completingOidcRef.current = true;
-    setCompletingOidc(true);
+    setCompleting(authRequest);
+    setOidcError(null);
     const browserBinding = createHandoffBrowserBinding();
     void completeAuthorization({
       requestId: authRequestId,
@@ -279,7 +288,7 @@ export function LoginPage() {
       })
       .catch((err) => {
         completingOidcRef.current = false;
-        setCompletingOidc(false);
+        setCompleting(null);
         setOidcError(
           friendlyError(err, {
             appName: authRequest.clientName,
@@ -301,10 +310,7 @@ export function LoginPage() {
     fullPath,
   ]);
 
-  // Enquanto a autorização está em curso, o próprio servidor encerra o pedido (concluído ou
-  // recusado) e a consulta reativa vira null antes da resposta chegar: quem decide o destino é a
-  // resposta, que traz o motivo. Sem isso, a conta sem acesso via "pedido expirado".
-  if (authRequestId && authRequest === null && !completingOidc) {
+  if (authRequestId && authRequest === null) {
     return (
       <Navigate
         to={`/erro?code=invalid_request${
@@ -383,6 +389,11 @@ export function LoginPage() {
     }
   }
 
+  const brandPending = authRequestId
+    ? authRequest === undefined
+    : !!tenantSlugHint && tenantBranding === undefined;
+  if (brandPending) return <AuthLoading />;
+
   if (needsTemporary && temporaryFailed) {
     return (
       <AuthShell tenant={effectiveTenant} loginPage={loginPage} title={pageTitle}>
@@ -402,7 +413,7 @@ export function LoginPage() {
     isLoading ||
     needsTemporary ||
     (canInvite && invite === "checking") ||
-    (isAuthenticated && (session === undefined || (authRequestId && authRequest === undefined)))
+    (isAuthenticated && session === undefined)
   ) {
     return (
       <AuthShell tenant={effectiveTenant} loginPage={loginPage} title={pageTitle}>

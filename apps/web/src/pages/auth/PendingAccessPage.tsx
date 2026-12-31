@@ -3,6 +3,7 @@ import { AuthShell, Button } from "@gatekey/ui";
 import { useConvexAuth, useQuery } from "convex/react";
 import { Clock } from "lucide-react";
 import { Link, useParams } from "react-router";
+import { AuthLoading } from "../../components/AuthLoading";
 import { api } from "../../lib/convexApi";
 
 export function PendingAccessPage() {
@@ -11,6 +12,8 @@ export function PendingAccessPage() {
   const { signOut } = useAuthActions();
 
   const tenantInfo = useQuery(api.oidc.authorize.getPublicTenantBranding, slug ? { slug } : "skip");
+
+  if (slug && tenantInfo === undefined) return <AuthLoading />;
 
   return (
     <AuthShell
