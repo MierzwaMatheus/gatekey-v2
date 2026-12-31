@@ -338,7 +338,7 @@ export function ClientLoginPageFields({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 items-end gap-2">
             <div className="grid gap-1">
               <Label htmlFor="client-button-fg">Texto do botão</Label>
               <Input
