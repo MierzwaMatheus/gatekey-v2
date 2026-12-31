@@ -10,4 +10,9 @@ export const migrationsTables = {
     source: v.string(),
     importedAt: v.number(),
   }).index("by_email", ["email"]),
+  /** Senhas bcrypt de contas importadas; a linha some quando a senha vira argon2id. */
+  legacyPasswords: defineTable({
+    userId: v.id("users"),
+    hash: v.string(),
+  }).index("by_userId", ["userId"]),
 };

@@ -9,6 +9,7 @@ import { setupEmailPasskey } from "./authPasskey";
 import { setupPhoneSignIn } from "./authPhone";
 import { getAuthSession, getVerifiedAuthUserId, withSessionTracking } from "./authSession";
 import { vAuthMethod, vMfaStatus } from "./schema/auth";
+import { passwordComponentWithLegacy } from "./legacyPasswords";
 import { getPrimaryEmail } from "./lib/userEmails";
 
 export const SITE_URL = env.SITE_URL ?? "http://localhost:5173";
@@ -39,7 +40,7 @@ export const {
   completePasswordRecovery,
 } = setupEmailPassword(auth, {
   component: components.authEmail,
-  passwordComponent: components.authPassword,
+  passwordComponent: passwordComponentWithLegacy,
   emailSender: {
     kind: "resend",
     // Passa pelo modelo em pt-BR antes do Resend (o Convex Auth só manda texto em inglês).
