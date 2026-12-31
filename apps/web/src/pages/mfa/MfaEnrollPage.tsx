@@ -106,7 +106,8 @@ export function MfaEnrollPage() {
     return <Navigate to="/mfa/verificar" state={{ from: originRoute }} replace />;
   }
 
-  if (mfaStatus?.totpEnabled && backupCodes === null) {
+  // Ao confirmar, o status muda antes de a resposta trazer os códigos de recuperação: espera por eles.
+  if (mfaStatus?.totpEnabled && backupCodes === null && !confirming) {
     return <Navigate to={originRoute} replace />;
   }
 
