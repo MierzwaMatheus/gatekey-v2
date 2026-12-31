@@ -1,11 +1,40 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { AuthShell } from "./AuthShell";
+import { AuthShell, type AuthLoginPageConfig } from "./AuthShell";
 
 afterEach(cleanup);
 
 describe("AuthShell", () => {
+  it("cores dos botões: automáticas pela marca, e as do app quando definidas", () => {
+    const vars = (loginPage: AuthLoginPageConfig, color?: string) => {
+      const { container } = render(
+        <AuthShell loginPage={loginPage} tenant={color ? { name: "App", color } : undefined}>
+          x
+        </AuthShell>,
+      );
+      const style = (container.firstElementChild as HTMLElement).style;
+      cleanup();
+      return ["btn-fg", "btn2-fg", "btn2-border"].map((n) =>
+        style.getPropertyValue(`--gk-auth-${n}`),
+      );
+    };
+    expect(vars({ theme: "system", accentColor: "#550910" })[0]).toBe("#ffffff");
+    expect(vars({ theme: "light" }, "#facc15")[0]).toBe("#0a0a0a");
+    expect(vars({ theme: "light" })[2]).toContain("--gk-fg");
+    // Tela do GateKey: continua como sempre foi.
+    expect(vars({})).toEqual(["#0a0a0a", "", ""]);
+    expect(vars({}, "#550910")[2]).toContain("--gk-fg");
+    expect(
+      vars({
+        accentColor: "#550910",
+        buttonFg: "#d2a350",
+        secondaryButtonFg: "#eeeeee",
+        secondaryButtonBorder: "#cccccc",
+      }),
+    ).toEqual(["#d2a350", "#eeeeee", "#cccccc"]);
+  });
+
   it("renderiza lockup-stacked color do GateKey, título e rodapé discreto 'desenvolvido por'", () => {
     render(
       <AuthShell title="entrar" mmloLogoSrc="/mmlo.svg">

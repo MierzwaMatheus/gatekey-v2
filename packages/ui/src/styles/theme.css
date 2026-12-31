@@ -197,9 +197,35 @@
   }
 }
 
+/* No fundo claro, as cores de destaque pensadas para o escuro (verde-limão, ciano, vermelho e âmbar
+   claros) ficam ilegíveis: usa o tom escuro da mesma cor. */
+[data-gk-auth-theme="light"] {
+  --color-gk-lime: #3f6212;
+  --color-gk-accent: #3f6212;
+  --color-gk-cyan: #0e7490;
+  --color-red-300: #b91c1c;
+  --color-amber-300: #b45309;
+}
+
+@media (prefers-color-scheme: light) {
+  [data-gk-auth-theme="system"] {
+    --color-gk-lime: #3f6212;
+    --color-gk-accent: #3f6212;
+    --color-gk-cyan: #0e7490;
+    --color-red-300: #b91c1c;
+    --color-amber-300: #b45309;
+  }
+}
+
+/* As divisórias brancas translúcidas também somem no claro. */
+[data-gk-auth="root"]:not([data-gk-auth-theme="gatekey"])
+  [class*="border-white/"]:not(:focus-visible) {
+  border-color: var(--gk-line);
+}
+
 [data-gk-auth="root"]:not([data-gk-auth-theme="gatekey"]) button[type="submit"] {
   background-color: var(--gk-auth-accent, var(--gk-brand-color, #111111));
-  color: #ffffff;
+  color: var(--gk-auth-btn-fg, #ffffff);
   border-color: transparent;
 }
 

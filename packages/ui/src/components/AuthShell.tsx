@@ -1,4 +1,5 @@
 import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { DEFAULT_BUTTON_COLOR, contrastRatio, readableTextOn } from "../lib/contrast";
 import { sanitizeCustomCss, sanitizeCustomHtml } from "../lib/sanitizeAuthCustom";
 import { cn } from "../lib/utils";
 import { GateKeyLogo, MmloLogo } from "./BrandLogo";
@@ -10,6 +11,10 @@ export interface AuthLoginPageConfig {
   pageBg?: string;
   cardBg?: string;
   accentColor?: string;
+  /** Texto do botão principal. Vazio: branco ou preto, o que mais se lê sobre a cor do botão. */
+  buttonFg?: string;
+  secondaryButtonFg?: string;
+  secondaryButtonBorder?: string;
   panelBg?: string;
   panelFg?: string;
   panelAccent?: string;
@@ -41,8 +46,13 @@ export interface AuthShellProps {
   mmloLogoSrc?: string;
   title?: string;
   subtitle?: string;
+  /** Mostra título e subtítulo também no celular (duas colunas), onde o login mostra só a marca. */
+  titleOnMobile?: boolean;
   className?: string;
 }
+
+/** Borda dos botões secundários que aparece no fundo claro e no escuro. */
+const NEUTRAL_BORDER = "color-mix(in srgb, var(--gk-fg) 55%, transparent)";
 
 export function AuthShell({
   children,
@@ -52,6 +62,7 @@ export function AuthShell({
   mmloLogoSrc,
   title,
   subtitle,
+  titleOnMobile = false,
   className,
 }: AuthShellProps) {
   const layout = loginPage?.layout ?? "centered";
@@ -79,7 +90,17 @@ export function AuthShell({
     [customFooterHtml],
   );
 
+  const buttonColor = loginPage?.accentColor || tenant?.color || DEFAULT_BUTTON_COLOR;
+  const buttonFg = loginPage?.buttonFg || readableTextOn(buttonColor);
+  // No tema do GateKey a borda leva a cor da marca, desde que ela apareça no fundo escuro.
+  const brandBorderShows = isGateKeyTheme && (contrastRatio(buttonColor, "#0a0a0a") ?? 21) >= 3;
+  const secondaryBorder =
+    loginPage?.secondaryButtonBorder || (brandBorderShows ? undefined : NEUTRAL_BORDER);
+
   const rootStyle: CSSProperties = {
+    ...(buttonFg ? { "--gk-auth-btn-fg": buttonFg } : {}),
+    ...(loginPage?.secondaryButtonFg ? { "--gk-auth-btn2-fg": loginPage.secondaryButtonFg } : {}),
+    ...(secondaryBorder ? { "--gk-auth-btn2-border": secondaryBorder } : {}),
     ...(loginPage?.pageBg ? { "--gk-auth-page-bg": loginPage.pageBg } : {}),
     ...(loginPage?.cardBg ? { "--gk-auth-card-bg": loginPage.cardBg } : {}),
     ...(loginPage?.accentColor
@@ -183,7 +204,7 @@ export function AuthShell({
                     showBadge={false}
                   />
                 )}
-                {subtitle ? (
+                {subtitle && !titleOnMobile ? (
                   <p className="mt-3 text-sm text-[var(--gk-muted)]">{subtitle}</p>
                 ) : null}
               </div>
@@ -199,7 +220,7 @@ export function AuthShell({
               )}
             >
               {title ? (
-                <div className="mb-6 hidden lg:block">
+                <div className={cn("mb-6", titleOnMobile ? "" : "hidden lg:block")}>
                   <h1
                     className={cn(
                       "text-3xl font-bold tracking-tight text-[var(--gk-fg-strong)]",

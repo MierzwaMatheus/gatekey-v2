@@ -10,11 +10,11 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "bg-[var(--gk-brand-color,#b670f8)] text-[#0a0a0a] hover:brightness-110 hover:shadow-[0_0_16px_color-mix(in_srgb,var(--gk-brand-color,#b670f8)_45%,transparent)]",
+          "bg-[var(--gk-brand-color,#b670f8)] text-[color:var(--gk-auth-btn-fg,#0a0a0a)] hover:brightness-110 hover:shadow-[0_0_16px_color-mix(in_srgb,var(--gk-brand-color,#b670f8)_45%,transparent)]",
         secondary:
           "border border-white/15 bg-gk-subtle text-gk-fg-strong hover:border-[var(--gk-accent-2,#22d3ee)] hover:text-[var(--gk-accent-2,#22d3ee)]",
         outline:
-          "border border-[color-mix(in_srgb,var(--gk-brand-color,#b670f8)_45%,transparent)] bg-transparent text-gk-fg-strong hover:bg-[color-mix(in_srgb,var(--gk-brand-color,#b670f8)_12%,transparent)]",
+          "border border-[color:var(--gk-auth-btn2-border,color-mix(in_srgb,var(--gk-brand-color,#b670f8)_45%,transparent))] bg-transparent text-[color:var(--gk-auth-btn2-fg,var(--color-gk-fg-strong))] hover:bg-[color-mix(in_srgb,var(--gk-brand-color,#b670f8)_12%,transparent)]",
         ghost: "text-gk-muted hover:bg-white/5 hover:text-gk-fg-strong",
         destructive:
           "bg-gk-danger text-white hover:brightness-110 hover:shadow-[0_0_14px_color-mix(in_srgb,#ef4444_45%,transparent)]",

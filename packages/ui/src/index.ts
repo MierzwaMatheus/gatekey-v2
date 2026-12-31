@@ -1,6 +1,7 @@
 export const UI_VERSION = "0.0.0";
 
 export { cn } from "./lib/utils";
+export { loginPageColorWarnings, type LoginPageColors } from "./lib/contrast";
 
 export { AuthShell, type AuthLoginPageConfig, type AuthShellProps } from "./components/AuthShell";
 export { sanitizeCustomCss, sanitizeCustomHtml } from "./lib/sanitizeAuthCustom";
