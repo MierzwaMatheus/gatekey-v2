@@ -172,7 +172,7 @@ export async function deleteAccount(ctx: MutationCtx, userId: Id<"users">): Prom
   await ctx.runMutation(components.authEmail.verifiedEmails.deleteUser, { userId });
   await ctx.runMutation(components.authPasskey.registration.deleteUser, { userId });
   await ctx.runMutation(components.authGoogle.provider.deleteUser, { userId });
-  await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, {
+  await ctx.runMutation(internal.legacyPasswords.setPassword, {
     userId,
     password: `${crypto.randomUUID()}-${crypto.randomUUID()}`,
     minimumLength: 8,

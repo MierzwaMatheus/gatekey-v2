@@ -15,6 +15,7 @@
     "@convex-dev/auth": "^2.1.0",
     "@convex-dev/mcp": "0.1.0-alpha.0",
     "@convex-dev/resend": "^0.2.10",
+    "bcryptjs": "^3.0.3",
     "convex": "^1.51.2",
     "jose": "^6.3.1"
   },

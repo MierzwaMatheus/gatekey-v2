@@ -115,6 +115,39 @@ describe("convite para o tenant com acessos configurados antes do aceite", () =>
     expect(invite?.status).toBe("accepted");
   });
 
+  test("quem ainda não tem nome fica com o do convite; quem já tem mantém o seu", async () => {
+    const { root, t, tenantId } = await setup();
+    const aceitar = async (email: string, antes?: string) => {
+      const { token } = await root.action(internal.tenantInvites.send, {
+        actor: system,
+        tenantId,
+        email,
+        name: "Nome do Convite",
+      });
+      const p = await signUp(t, root, email);
+      if (antes) {
+        await root.mutation(internal.userProfiles.setMetadata, {
+          actor: system,
+          userId: p.userId,
+          metadata: { name: antes, cargo: "gerente" },
+        });
+      }
+      await t.withIdentity(p.identity).mutation(api.tenantInvites.accept, { token });
+      const row = await root.run((ctx) =>
+        ctx.db
+          .query("userProfiles")
+          .filter((q) => q.eq(q.field("userId"), p.userId))
+          .unique(),
+      );
+      return row?.metadata;
+    };
+    expect(await aceitar("nova@mmlo.app")).toEqual({ name: "Nome do Convite" });
+    expect(await aceitar("antiga@mmlo.app", "Meu Nome")).toEqual({
+      name: "Meu Nome",
+      cargo: "gerente",
+    });
+  });
+
   test("página do convite lista só os apps convidados que aceitam Google", async () => {
     const { root, t, tenantId, short, tucano } = await setup();
     await root.mutation(internal.clients.update, {

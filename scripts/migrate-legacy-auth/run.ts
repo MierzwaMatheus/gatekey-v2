@@ -18,7 +18,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { luciaScryptToPHC } from "./legacyPassword.ts";
+import { isBcrypt, luciaScryptToPHC } from "./legacyPassword.ts";
 import { accessFromRoles } from "./roleSource.ts";
 
 function arg(name: string): string | undefined {
@@ -54,7 +54,9 @@ const jsonLines = (out: string) =>
     .filter((l) => l.trim().startsWith("{"))
     .map((l) => JSON.parse(l) as Record<string, unknown>);
 
-// `--accounts-file` lê as contas de um arquivo (mesmo formato do `convex data`), para testes.
+// `--accounts-file` lê as contas de um arquivo (mesmo formato do `convex data`), para testes e
+// para logins fora do Convex. Cada linha: `{provider: "password", providerAccountId: <e-mail>,
+// secret: <hash>, name?, profile?}`. O hash pode ser lucia Scrypt ou bcrypt (Supabase).
 const accountsFile = arg("accounts-file");
 const accounts = jsonLines(
   accountsFile
@@ -105,14 +107,17 @@ const report: string[] = [];
 for (const acc of accounts) {
   const email = String(acc.providerAccountId);
   const old = oldUsers.get(String(acc.userId));
-  const name = typeof old?.name === "string" ? old.name : undefined;
+  const givenName = old?.name ?? acc.name;
+  const name = typeof givenName === "string" ? givenName : undefined;
   const legacy = roleAccess?.get(String(acc.userId));
   if (roleAccess && !legacy) {
     report.push(`${email}: sem papel no app, não importado`);
     continue;
   }
-  const userProfile = legacy?.profile ?? profile;
-  const phc = await luciaScryptToPHC(String(acc.secret));
+  const userProfile = legacy?.profile ?? (typeof acc.profile === "string" ? acc.profile : profile);
+  const secret = String(acc.secret);
+  const bcrypt = isBcrypt(secret);
+  const phc = bcrypt ? null : await luciaScryptToPHC(secret);
   if (dryRun) {
     report.push(
       `${email}: seria importado como ${userProfile}${legacy?.suspended ? " (suspenso)" : ""}`,
@@ -134,7 +139,15 @@ for (const acc of accounts) {
       userId: res.userId,
       isPrimary: true,
     });
-    passwords.push({ userId: res.userId, passwordHashPHC: phc });
+    if (phc !== null) {
+      passwords.push({ userId: res.userId, passwordHashPHC: phc });
+    } else {
+      convex(gatekeyDir, targetProd, [
+        "run",
+        "legacyPasswords:importBcrypt",
+        JSON.stringify({ userId: res.userId, hash: secret }),
+      ]);
+    }
   }
 
   const grants = JSON.parse(
@@ -198,7 +211,9 @@ if (!dryRun && emails.length > 0) {
         path,
       ]);
     imp("authEmail", "verifiedEmails", write("emails.jsonl", emails));
-    imp("authPassword", "passwords", write("passwords.jsonl", passwords));
+    if (passwords.length > 0) {
+      imp("authPassword", "passwords", write("passwords.jsonl", passwords));
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

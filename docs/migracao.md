@@ -19,6 +19,9 @@ Saiu das migrações do MY·SHORT e do Tucano (dez/2026). O passo a passo de có
    - Quem já tem conta no GateKey (mesmo e-mail) não precisa migrar senha.
    - Os outros: rode `scripts/migrate-legacy-auth` (leva o hash da senha antiga; a pessoa entra no
      GateKey com a mesma senha).
+   - App no Supabase: a senha é bcrypt. Exporte as contas para um arquivo e use `--accounts-file`
+     (formato no topo do `run.ts`). O GateKey confere o bcrypt e regrava em argon2id no primeiro
+     login certo (`convex/legacyPasswords.ts`).
 2. Onde o app identifica o usuário: `grep -rn getAuthUserId convex`. Anote se cada uso está em
    query, mutation ou action.
 3. Telas de login, cadastro, sair e perfil (`useAuthActions`, `SignInForm`, `signOut`).

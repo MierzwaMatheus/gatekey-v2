@@ -15,3 +15,6 @@ export async function luciaScryptToPHC(secret: string): Promise<string> {
   const hash = Uint8Array.from(Buffer.from(m[2]!, "hex"));
   return `$scrypt$ln=14,r=16,p=1$${b64(salt)}$${b64(hash)}`;
 }
+
+/** Hash do Supabase. Não se converte: o GateKey confere e regrava no primeiro login certo. */
+export const isBcrypt = (secret: string) => /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(secret);
