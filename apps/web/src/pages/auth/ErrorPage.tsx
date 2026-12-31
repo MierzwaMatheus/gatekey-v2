@@ -2,6 +2,7 @@ import { AuthShell, Button } from "@gatekey/ui";
 import { useQuery } from "convex/react";
 import { AlertTriangle } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
+import { AuthLoading } from "../../components/AuthLoading";
 import { api } from "../../lib/convexApi";
 import { describeAccessDenied, describeOidcError } from "../../lib/friendlyErrors";
 
@@ -49,6 +50,10 @@ export function ErrorPage() {
     api.oidc.authorize.getDeniedAuthRequest,
     authRequestId ? { requestId: authRequestId } : "skip",
   );
+
+  // Espera o motivo real e a marca: antes disso a tela mostraria "expirado" com a cara do GateKey.
+  if (authRequestId && denied === undefined) return <AuthLoading />;
+  if (!denied && tenantSlug && tenantInfo === undefined) return <AuthLoading />;
 
   let info: ErrorDescriptor;
   if (denied) {

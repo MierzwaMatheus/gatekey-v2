@@ -21,18 +21,22 @@ export function PhoneSignIn({ onCancel }: { onCancel: () => void }) {
     request ? { browserSecret: request.browserSecret } : "skip",
   );
   const finishing = useRef(false);
+  // Concluir consome o pedido: o status pode virar null antes de a sessão abrir, e isso não é erro.
+  const [completing, setCompleting] = useState(false);
   // Pedido encerrado pelo celular ou apagado: volta ao campo do código com o motivo.
-  const closed = !request
-    ? null
-    : status === "denied"
-      ? "O login foi recusado no celular."
-      : status === null
-        ? EXPIRED
-        : null;
+  const closed =
+    !request || completing
+      ? null
+      : status === "denied"
+        ? "O login foi recusado no celular."
+        : status === null
+          ? EXPIRED
+          : null;
   const shownError = error ?? closed;
 
   function restart(message: string) {
     finishing.current = false;
+    setCompleting(false);
     setRequest(null);
     setCode("");
     setError(message);
@@ -41,6 +45,7 @@ export function PhoneSignIn({ onCancel }: { onCancel: () => void }) {
   useEffect(() => {
     if (!request || status !== "approved" || finishing.current) return;
     finishing.current = true;
+    setCompleting(true);
     finish({ browserSecret: request.browserSecret })
       .then(async (result) => {
         if (result.status === "complete") await setSession(result.tokens);

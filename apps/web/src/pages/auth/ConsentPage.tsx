@@ -3,6 +3,7 @@ import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Check, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
+import { AuthLoading } from "../../components/AuthLoading";
 import { api } from "../../lib/convexApi";
 import { friendlyError } from "../../lib/friendlyErrors";
 import {
@@ -22,7 +23,7 @@ export function ConsentPage() {
   const tenantHint = searchParams.get("tenant")?.trim() ?? undefined;
 
   const session = useQuery(api.auth.getCurrentSession, isAuthenticated ? {} : "skip");
-  const authRequest = useQuery(
+  const liveAuthRequest = useQuery(
     api.oidc.authorize.getAuthRequest,
     requestId ? { requestId } : "skip",
   );
@@ -31,6 +32,10 @@ export function ConsentPage() {
   const denyAuthorization = useMutation(api.oidc.authorize.denyAuthorization);
 
   const [pending, setPending] = useState(false);
+  // Cópia do pedido em conclusão: o servidor o encerra ao responder, e a consulta reativa pode
+  // virar null antes da resposta. Sem ela, um "Permitir" que deu certo passava pela tela de erro.
+  const [submitted, setSubmitted] = useState<typeof liveAuthRequest>(undefined);
+  const authRequest = submitted ?? liveAuthRequest;
   const [error, setError] = useState<string | null>(null);
 
   const fullPath = `${location.pathname}${location.search}`;
@@ -40,7 +45,9 @@ export function ConsentPage() {
     return <Navigate to="/erro?code=invalid_request" replace />;
   }
 
-  if (isLoading || (isAuthenticated && session === undefined) || authRequest === undefined) {
+  if (authRequest === undefined) return <AuthLoading />;
+
+  if (isLoading || (isAuthenticated && session === undefined)) {
     return (
       <AuthShell
         tenant={effectiveTenant}
@@ -88,6 +95,7 @@ export function ConsentPage() {
     if (!authRequest) return;
     setError(null);
     setPending(true);
+    setSubmitted(authRequest);
     try {
       const browserBinding = createHandoffBrowserBinding();
       const res = await completeAuthorization({
@@ -122,12 +130,14 @@ export function ConsentPage() {
         }).message,
       );
       setPending(false);
+      setSubmitted(undefined);
     }
   }
 
   async function handleDeny() {
     setError(null);
     setPending(true);
+    setSubmitted(authRequest);
     try {
       const res = await denyAuthorization({ requestId });
       clearPendingAuthRequest();
@@ -135,6 +145,7 @@ export function ConsentPage() {
     } catch (err) {
       setError(friendlyError(err, { fallback: "Não foi possível recusar a solicitação." }).message);
       setPending(false);
+      setSubmitted(undefined);
     }
   }
 

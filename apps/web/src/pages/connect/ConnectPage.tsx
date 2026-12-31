@@ -26,10 +26,13 @@ export function ConnectPage({ onRedirect }: ConnectPageProps) {
 function ConnectDecision({ onRedirect }: { onRedirect: (url: string) => void }) {
   const location = useLocation();
   const requestId = new URLSearchParams(location.search).get("request")?.trim() ?? "";
-  const request = useQuery(api.mcp.getAuthRequest, requestId ? { requestId } : "skip");
+  const liveRequest = useQuery(api.mcp.getAuthRequest, requestId ? { requestId } : "skip");
   const session = useQuery(api.auth.getCurrentSession, {});
   const authorize = useAction(api.mcp.authorize);
   const [pending, setPending] = useState(false);
+  // Cópia do pedido em decisão: ele deixa de estar "pending" antes de a resposta chegar.
+  const [deciding, setDeciding] = useState<typeof liveRequest>(undefined);
+  const request = deciding ?? liveRequest;
   const [error, setError] = useState<string | null>(null);
 
   if (requestId && request === undefined) {
@@ -62,6 +65,7 @@ function ConnectDecision({ onRedirect }: { onRedirect: (url: string) => void }) 
 
   const decide = async (approve: boolean) => {
     setPending(true);
+    setDeciding(request);
     setError(null);
     try {
       const { redirectUrl } = await authorize({ requestId, approve });
@@ -69,6 +73,7 @@ function ConnectDecision({ onRedirect }: { onRedirect: (url: string) => void }) 
     } catch {
       setError("Não foi possível concluir. Tente conectar de novo pelo agente.");
       setPending(false);
+      setDeciding(undefined);
     }
   };
 

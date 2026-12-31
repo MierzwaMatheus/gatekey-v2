@@ -1,7 +1,7 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { AuthShell, Button, Input, Label } from "@gatekey/ui";
 import { useAction, useConvexAuth, useQuery } from "convex/react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { api } from "../../lib/convexApi";
 import { setLoginNotice } from "../../lib/loginNotice";
@@ -37,6 +37,14 @@ export function MfaVerifyPage() {
 
   const originRoute = getRedirectTarget(location);
 
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (retryAfter <= 0) return;
     const timer = setInterval(() => {
@@ -71,7 +79,8 @@ export function MfaVerifyPage() {
     setPending(true);
     try {
       await verifyChallenge({ code: code.trim() });
-      navigate(originRoute, { replace: true });
+      // A sessão reativa pode já ter saído desta tela; navegar de novo desfaria o passo seguinte.
+      if (mounted.current) navigate(originRoute, { replace: true });
     } catch (err) {
       const formatted = formatMfaError(err);
       if (formatted.sessionEnded) {
