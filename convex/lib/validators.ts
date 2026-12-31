@@ -53,6 +53,11 @@ export const loginPageConfig = v.object({
   pageBg: v.optional(v.string()),
   cardBg: v.optional(v.string()),
   accentColor: v.optional(v.string()),
+  /** Texto do botão principal. Ausente: branco ou preto, o que mais se lê sobre a cor do botão. */
+  buttonFg: v.optional(v.string()),
+  /** Texto e borda dos botões secundários (ex.: Recusar, Entrar com passkey). */
+  secondaryButtonFg: v.optional(v.string()),
+  secondaryButtonBorder: v.optional(v.string()),
   /** Cores do painel lateral no layout `split`. */
   panelBg: v.optional(v.string()),
   panelFg: v.optional(v.string()),

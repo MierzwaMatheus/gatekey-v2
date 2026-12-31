@@ -376,6 +376,9 @@ describe("clients: página de login personalizada (loginPage)", () => {
         panelBg: "#550910",
         panelFg: "#f9f1dd",
         panelAccent: "#d2a350",
+        buttonFg: "#f9f1dd",
+        secondaryButtonFg: "#ffffff",
+        secondaryButtonBorder: "#d2a350",
         panelLogoUrl: "https://ramirez.test/placa-marfim.svg",
         title: "Entrar",
         subtitle: "Gestão de ordens de serviço",
@@ -394,6 +397,18 @@ describe("clients: página de login personalizada (loginPage)", () => {
     const created = await t.query(internal.clients.getById, { clientId: id });
     expect(created?.loginPage?.layout).toBe("split");
     expect(created?.loginPage?.panelBg).toBe("#550910");
+    expect(created?.loginPage).toMatchObject({
+      buttonFg: "#f9f1dd",
+      secondaryButtonFg: "#ffffff",
+      secondaryButtonBorder: "#d2a350",
+    });
+    await expect(
+      t.mutation(internal.clients.update, {
+        actor: system,
+        clientId: id,
+        loginPage: { buttonFg: "red; } body { display: none" },
+      }),
+    ).rejects.toThrow(/INVALID_LOGIN_PAGE/);
     expect(created?.loginPage?.customCss).toContain("letter-spacing");
     expect(created?.loginPage?.showGateKeyBadge).toBe(false);
 

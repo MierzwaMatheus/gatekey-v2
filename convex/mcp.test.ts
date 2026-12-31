@@ -362,6 +362,27 @@ describe("Servidor MCP do root", () => {
     ) as Array<Record<string, unknown>>;
     expect(afterClear[0]?.backchannelLogoutUri).toBeUndefined();
 
+    // Cores dos botões do login: salva mesmo ruim de ler, mas avisa.
+    const setColors = async (buttonFg: string) =>
+      parseToolJson(
+        await rpc(
+          root,
+          "tools/call",
+          {
+            name: "clients_update",
+            arguments: {
+              clientId: createdClient.id,
+              loginPage: { accentColor: "#550910", buttonFg },
+            },
+          },
+          adminAKey,
+        ),
+      ) as { loginPageWarnings?: string[] };
+    expect((await setColors("#111111")).loginPageWarnings).toEqual([
+      expect.stringContaining("texto do botão principal"),
+    ]);
+    expect((await setColors("#f9f1dd")).loginPageWarnings).toBeUndefined();
+
     const rotateNoConfirm = parseToolError(
       await rpc(
         root,

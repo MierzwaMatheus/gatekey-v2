@@ -3,7 +3,7 @@ import type { ActionCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { accessSchemaFields } from "./schema/access";
 import { components, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { SITE_URL } from "./auth";
 import { userActor } from "./admin/auth";
 import { generateClientSecret, hashClientSecret } from "./lib/clientSecret";
@@ -24,6 +24,15 @@ import {
   signupMode,
   userPrefsMode,
 } from "./lib/validators";
+import { loginPageColorWarnings } from "../packages/ui/src/lib/contrast";
+
+/** Avisos de contraste das cores salvas do login: os mesmos que o painel mostra. */
+function colorWarnings(client: Pick<Doc<"clients">, "loginPage" | "branding"> | null) {
+  const warnings = client?.loginPage
+    ? loginPageColorWarnings(client.loginPage, client.branding?.primaryColor)
+    : [];
+  return warnings.length > 0 ? { loginPageWarnings: warnings } : {};
+}
 
 function requireConfirm(confirm: boolean, actionLabel: string): void {
   if (confirm !== true) {
@@ -299,13 +308,13 @@ export const mcp: McpServer = new McpServer(components.mcp, {
           secretHash,
         });
         const doc = await ctx.runQuery(internal.clients.getById, { clientId: id });
-        return { id, clientId: doc!.clientId, secret };
+        return { id, clientId: doc!.clientId, secret, ...colorWarnings(doc) };
       },
     }),
 
     clients_update: tool({
       description:
-        "Atualiza configurações de um client (nome, ID público, redirectUris, signupMode, defaultProfile, sessão, mappers, branding, loginPage, backchannelLogoutUri, backchannelOnGrantChange, allowGoogleLogin (aceitar login com Google; recusado se o tenant exige MFA), requireMfa (exigir MFA na entrada do app; só vale com o tenant em MFA opcional; passkey e Google passam), managementScopes ou disabled).",
+        "Atualiza configurações de um client (nome, ID público, redirectUris, signupMode, defaultProfile, sessão, mappers, branding, loginPage (troca o objeto inteiro; cores dos botões em accentColor, buttonFg, secondaryButtonFg e secondaryButtonBorder, automáticas quando ausentes; loginPageWarnings na resposta avisa das que ficam ruins de ler), backchannelLogoutUri, backchannelOnGrantChange, allowGoogleLogin (aceitar login com Google; recusado se o tenant exige MFA), requireMfa (exigir MFA na entrada do app; só vale com o tenant em MFA opcional; passkey e Google passam), managementScopes ou disabled).",
       args: {
         clientId: v.id("clients"),
         name: v.optional(v.string()),
@@ -335,12 +344,15 @@ export const mcp: McpServer = new McpServer(components.mcp, {
         managementScopes: v.optional(v.array(v.string())),
       },
       scope: "admin:write",
-      handler: async (ctx, args, user) => ({
-        clientId: await ctx.runMutation(internal.mcpOps.clientsUpdate, {
+      handler: async (ctx, args, user) => {
+        const clientId = await ctx.runMutation(internal.mcpOps.clientsUpdate, {
           userId: user.userId as Id<"users">,
           ...args,
-        }),
-      }),
+        });
+        if (!args.loginPage && !args.branding) return { clientId };
+        const doc = await ctx.runQuery(internal.clients.getById, { clientId: args.clientId });
+        return { clientId, ...colorWarnings(doc) };
+      },
     }),
 
     clients_rotate_server_secret: tool({
