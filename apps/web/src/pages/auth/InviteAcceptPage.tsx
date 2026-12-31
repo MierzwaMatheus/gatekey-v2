@@ -96,7 +96,8 @@ export function InviteAcceptPage() {
     );
   }
 
-  if (invite.status !== "pending") {
+  // Com o aceite em curso, o convite vira "accepted" antes da resposta: não é "indisponível".
+  if (invite.status !== "pending" && !busy) {
     const text =
       invite.status === "accepted"
         ? "Este convite já foi aceito."
