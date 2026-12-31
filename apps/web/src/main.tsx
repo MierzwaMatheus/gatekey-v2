@@ -1,8 +1,7 @@
-import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { api } from "./lib/convexApi";
 import { App } from "./App";
+import { SessionProvider } from "./components/SessionProvider";
 import "./index.css";
 import { convex } from "./lib/convex";
 
@@ -13,15 +12,8 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <ConvexAuthProvider
-      client={convex}
-      api={{
-        refreshSession: api.auth.refreshSession,
-        signOut: api.auth.signOut,
-        isAuthenticated: api.auth.isAuthenticated,
-      }}
-    >
+    <SessionProvider client={convex}>
       <App />
-    </ConvexAuthProvider>
+    </SessionProvider>
   </StrictMode>,
 );
