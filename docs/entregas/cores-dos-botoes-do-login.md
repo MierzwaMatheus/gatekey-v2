@@ -10,6 +10,8 @@
 - Marca do app em cadastro, validação de e-mail, recuperação de senha e MFA (`useAppBrand`), também quando
   o link do e-mail abre em outra aba do mesmo navegador.
 - No tema claro, avisos e erros usam tons escuros; os claros eram ilegíveis.
+- Autorizar aplicativo não vaza mais para o lado no celular; no tema claro, a inicial do app e o logo mmlo
+  voltaram a aparecer.
 
 ## Fora
 
