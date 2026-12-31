@@ -156,7 +156,7 @@ export function ConsentPage() {
       title="Autorizar aplicativo"
       subtitle="Revise as permissões solicitadas antes de continuar."
     >
-      <div className="grid gap-5">
+      <div className="grid grid-cols-1 gap-5">
         <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-gk-bg/70 p-3.5">
           <TenantLogo
             src={authRequest.clientLogoUrl}
