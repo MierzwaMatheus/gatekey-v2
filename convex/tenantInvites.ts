@@ -325,6 +325,21 @@ export const revoke = internalMutation({
   },
 });
 
+/** Quem ainda não tem nome fica com o que o gestor escreveu no convite. */
+async function nameFromInvite(ctx: MutationCtx, invite: Doc<"tenantInvites">, userId: Id<"users">) {
+  const name = invite.name?.trim();
+  if (!name) return;
+  const row = await ctx.db
+    .query("userProfiles")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .unique();
+  const metadata = (row?.metadata ?? {}) as Record<string, unknown>;
+  if (metadata.name) return;
+  const next = { metadata: { ...metadata, name }, updatedAt: Date.now() };
+  if (row) await ctx.db.patch("userProfiles", row._id, next);
+  else await ctx.db.insert("userProfiles", { userId, ...next });
+}
+
 /**
  * Aplica o convite à conta: vira membro do tenant e recebe os acessos guardados.
  * Num app em que já tinha acesso, soma; se a soma conflitar, vale o que o admin configurou.
@@ -342,6 +357,7 @@ export async function acceptTenantInvite(
   if (!member) {
     await ctx.db.insert("tenantMembers", { tenantId: invite.tenantId, userId, role: "member" });
   }
+  await nameFromInvite(ctx, invite, userId);
   for (const row of await pendingAccessOf(ctx, invite._id)) {
     const client = await ctx.db.get("clients", row.clientId);
     if (!client) continue;
