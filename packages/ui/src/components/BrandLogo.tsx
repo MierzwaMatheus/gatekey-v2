@@ -85,7 +85,7 @@ export function TenantLogo({ src, alt, name, className }: TenantLogoProps) {
         x="16"
         y="21"
         textAnchor="middle"
-        fill="var(--gk-fg-strong, #ffffff)"
+        fill="#ffffff"
         fontSize="14"
         fontWeight="700"
         fontFamily="var(--gk-font-mono, monospace)"

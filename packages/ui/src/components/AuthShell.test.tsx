@@ -2,10 +2,16 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AuthShell, type AuthLoginPageConfig } from "./AuthShell";
+import { TenantLogo } from "./BrandLogo";
 
 afterEach(cleanup);
 
 describe("AuthShell", () => {
+  it("a inicial do app é branca em qualquer tema, porque o quadrado é sempre escuro", () => {
+    const { container } = render(<TenantLogo name="Oficina" />);
+    expect(container.querySelector("text")).toHaveAttribute("fill", "#ffffff");
+  });
+
   it("cores dos botões: automáticas pela marca, e as do app quando definidas", () => {
     const vars = (loginPage: AuthLoginPageConfig, color?: string) => {
       const { container } = render(

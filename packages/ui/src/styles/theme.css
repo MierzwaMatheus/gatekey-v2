@@ -205,6 +205,7 @@
   --color-gk-cyan: #0e7490;
   --color-red-300: #b91c1c;
   --color-amber-300: #b45309;
+  --gk-logo-filter: invert(1) hue-rotate(180deg);
 }
 
 @media (prefers-color-scheme: light) {
@@ -214,7 +215,13 @@
     --color-gk-cyan: #0e7490;
     --color-red-300: #b91c1c;
     --color-amber-300: #b45309;
+    --gk-logo-filter: invert(1) hue-rotate(180deg);
   }
+}
+
+/* O logo da mmlo é feito para fundo escuro: no claro, inverte o brilho e mantém a cor. */
+[data-gk-auth="footer"] img[alt="mmlo"] {
+  filter: var(--gk-logo-filter, none);
 }
 
 /* As divisórias brancas translúcidas também somem no claro. */
