@@ -301,3 +301,32 @@ describe("pedido encerrado antes de a resposta chegar", () => {
     expect(screen.getByText("aaaaa-bbbbb")).toBeInTheDocument();
   });
 });
+
+describe("MFA verificado", () => {
+  it("resposta atrasada não puxa a pessoa de volta depois de seguir em frente", async () => {
+    data[SESSION] = { ...session, mfaStatus: "pending", mfaPending: true };
+    data[REQUEST] = request;
+    const verify = deferred("mfa:verifyChallenge");
+    fn(COMPLETE).mockResolvedValue({ status: "denied" });
+    render(
+      <MemoryRouter
+        initialEntries={[
+          { pathname: "/mfa/verificar", state: { from: "/login?auth_request=req-1" } },
+        ]}
+      >
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/mfa/verificar" element={<MfaVerifyPage />} />
+          <Route path="/erro" element={<Spy name="erro" />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText("Código de 6 dígitos"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verificar" }));
+    push({ [SESSION]: session });
+    await screen.findByText("erro");
+    await verify.resolve(undefined);
+    expect(screen.getByText("erro")).toBeInTheDocument();
+    expect(fn(COMPLETE)).toHaveBeenCalledTimes(1);
+  });
+});
