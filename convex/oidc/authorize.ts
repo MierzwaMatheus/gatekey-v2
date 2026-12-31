@@ -260,10 +260,13 @@ export const completeAuthorization = mutation({
     // Cria ou renova a sessão SSO na central (padrão 7d idle / 30d máximo)
     const { ssoIdleSec, ssoMaxSec } = tenant.sessionDefaults;
     const placeholderHash = await hashOpaqueToken(generateOpaqueToken(32));
+    // O mesmo login pode ter várias: revogada ou vencida, a sessão SSO dá lugar a uma nova.
+    // Só a mais recente pode estar valendo.
     const existingSso = await ctx.db
       .query("oidcSsoSessions")
       .withIndex("by_sessionId", (q) => q.eq("sessionId", session.sessionId))
-      .unique();
+      .order("desc")
+      .first();
 
     let ssoSessionId: typeof existingSso extends null
       ? never

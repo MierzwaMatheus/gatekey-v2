@@ -72,22 +72,34 @@ const scopedEntities = [
   { _id: "e_rh", name: "RH Azul", type: "area", parentId: "e_azul" },
 ];
 
+type PageArgs = { cursor?: string };
+const singlePage = { "": { users: scopedUsers, nextCursor: null } };
+let userPages: Record<string, unknown> = singlePage;
+
 vi.mock("convex/react", () => ({
   useQuery: (ref: FunctionReference<"query">, args: unknown) => {
     if (args === "skip") return undefined;
     const name = getFunctionName(ref);
     if (name === "admin/delegated:myManagedApps") return managedApps;
-    if (name === "admin/delegated:listUsers") return scopedUsers;
-    if (name === "admin/delegated:listInvites") return [];
     if (name === "admin/delegated:listScopedEntities") return scopedEntities;
     return undefined;
   },
+  useQueries: (queries: Record<string, { query: FunctionReference<"query">; args: PageArgs }>) =>
+    Object.fromEntries(
+      Object.entries(queries).map(([key, { query, args }]) => [
+        key,
+        getFunctionName(query) === "admin/delegated:listUsersPage"
+          ? userPages[args.cursor ?? ""]
+          : { invites: [], nextCursor: null },
+      ]),
+    ),
   useMutation: () => mockMutation,
   useAction: () => mockAction,
 }));
 
 afterEach(() => {
   cleanup();
+  userPages = singlePage;
   mockMutation.mockReset();
   mockAction.mockReset();
   mockNotify.mockReset();
@@ -103,6 +115,28 @@ describe("DelegatedUsersView", () => {
     fireEvent.click(screen.getByRole("button", { name: /adicionar acesso/i }));
     expect(screen.queryByRole("option", { name: "Root" })).not.toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Administrador da empresa" })).toBeInTheDocument();
+  });
+
+  it("junta todas as páginas e avisa enquanto falta alguma", () => {
+    const person = (n: string) => ({
+      ...scopedUsers[0]!,
+      userId: n,
+      name: n,
+      email: `${n}@azul.com`,
+    });
+    userPages = {
+      "": { users: [person("Zeca")], nextCursor: "c1" },
+      c1: { users: [person("Bia")], nextCursor: "c2" },
+    };
+    const { rerender } = render(<DelegatedUsersView />);
+    expect(screen.getByText("Bia")).toBeInTheDocument();
+    expect(screen.getByText(/carregando o restante/i)).toBeInTheDocument();
+
+    userPages = { ...userPages, c2: { users: [person("Ana")], nextCursor: null } };
+    rerender(<DelegatedUsersView />);
+    expect(screen.queryByText(/carregando o restante/i)).not.toBeInTheDocument();
+    const names = screen.getAllByText(/^(Ana|Bia|Zeca)$/).map((e) => e.textContent);
+    expect(names).toEqual(["Ana", "Bia", "Zeca"]);
   });
 
   it("convida/adiciona usuário pelo e-mail com perfil dentro do escopo", async () => {

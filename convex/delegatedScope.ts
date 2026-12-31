@@ -82,8 +82,11 @@ export async function resolveClientManagerScope(
   return managerGrants.length > 0 ? { kind: "scoped", managerGrants } : { kind: "none" };
 }
 
+/** `entityId` é `ancestorId` ou está abaixo dela? */
+export type IsInside = (entityId: Id<"entities">, ancestorId: Id<"entities">) => Promise<boolean>;
+
 async function singleGrantCovers(
-  ctx: QueryCtx,
+  isInside: IsInside,
   manager: ManagerGrant,
   target: {
     profile: string;
@@ -118,7 +121,7 @@ async function singleGrantCovers(
     for (const te of tEntities) {
       let covered = false;
       for (const me of mEntities) {
-        if (await isSelfOrDescendant(ctx, te, me)) {
+        if (await isInside(te, me)) {
           covered = true;
           break;
         }
@@ -129,7 +132,10 @@ async function singleGrantCovers(
   return true;
 }
 
-/** Verifica se um grant alvo está dentro do alcance do gestor. */
+/**
+ * Verifica se um grant alvo está dentro do alcance do gestor. Listas longas passam um `isInside`
+ * que lembra o que já leu; a regra é a mesma.
+ */
 export async function grantCoveredByManager(
   ctx: QueryCtx,
   scope: ClientManagerScope,
@@ -138,11 +144,12 @@ export async function grantCoveredByManager(
     dimensions: DimensionEntry[];
   } & PermissionsLike,
   schema: Doc<"accessSchemas">,
+  isInside: IsInside = (entityId, ancestorId) => isSelfOrDescendant(ctx, entityId, ancestorId),
 ): Promise<boolean> {
   if (scope.kind === "none") return false;
   if (scope.kind === "full") return true;
   for (const m of scope.managerGrants) {
-    if (await singleGrantCovers(ctx, m, target, schema)) return true;
+    if (await singleGrantCovers(isInside, m, target, schema)) return true;
   }
   return false;
 }

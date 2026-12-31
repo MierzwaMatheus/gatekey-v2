@@ -2,8 +2,9 @@
 // (T4) e só existem lá depois de verificados; a tabela `users` não tem e-mail.
 import { components } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
-import { normalizeEmail } from "./emails";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { foldEmail, normalizeEmail } from "./emails";
+import { isLookupReady } from "./lookupState";
 
 export type VerifiedEmail = { email: string; isPrimary: boolean };
 
@@ -49,16 +50,76 @@ export async function getNormalizedVerifiedEmails(
   return [...new Set(emails.map((e) => normalizeEmail(e.email)))];
 }
 
-/** Usuário com este e-mail verificado (qualquer um, principal ou não), ou null. */
-export async function findUserIdByEmail(ctx: QueryCtx, email: string): Promise<Id<"users"> | null> {
+/** Teto da leitura antiga, que só roda enquanto o índice não está preenchido. */
+const SCAN_LIMIT = 5000;
+
+/**
+ * Usuário com este e-mail verificado (qualquer um, principal ou não), ou null.
+ *
+ * Acha por índice (`googleIdentities` e `verifiedEmailOwners`). A linha do índice é só uma
+ * pista: vale apenas se o e-mail ainda está entre os verificados da conta, então uma linha
+ * velha nunca associa alguém a um e-mail que não é dele.
+ */
+export async function findUserIdByEmail(
+  ctx: QueryCtx,
+  email: string,
+  { scanLimit = SCAN_LIMIT }: { scanLimit?: number } = {},
+): Promise<Id<"users"> | null> {
   const normalized = normalizeEmail(email);
   const google = await ctx.db
     .query("googleIdentities")
     .withIndex("by_email", (q) => q.eq("email", normalized))
     .first();
   if (google !== null) return google.userId;
-  for (const user of await ctx.db.query("users").take(5000)) {
-    if ((await getNormalizedVerifiedEmails(ctx, user._id)).includes(normalized)) return user._id;
+
+  const isOwner = async (userId: Id<"users">) =>
+    (await getNormalizedVerifiedEmails(ctx, userId)).includes(normalized);
+  for await (const row of ctx.db
+    .query("verifiedEmailOwners")
+    .withIndex("by_email", (q) => q.eq("email", normalized))) {
+    if ((await ctx.db.get("users", row.userId)) && (await isOwner(row.userId))) return row.userId;
+  }
+  if (await isLookupReady(ctx, "verifiedEmails")) return null;
+
+  if (scanLimit <= 0) return null;
+  for (const user of await ctx.db.query("users").take(scanLimit)) {
+    if (await isOwner(user._id)) return user._id;
   }
   return null;
+}
+
+/** Põe no índice o e-mail de uma conta, se ainda não estiver lá. */
+export async function addEmailOwner(ctx: MutationCtx, userId: Id<"users">, email: string) {
+  const rows = await ownerRows(ctx, userId);
+  if (!rows.some((r) => r.email === email)) {
+    await ctx.db.insert("verifiedEmailOwners", { email, userId });
+  }
+}
+
+async function ownerRows(ctx: QueryCtx, userId: Id<"users">) {
+  return await ctx.db
+    .query("verifiedEmailOwners")
+    .withIndex("by_userId", (q) => q.eq("userId", userId))
+    .collect();
+}
+
+/**
+ * Deixa o índice igual aos e-mails que o `authEmail` tem da conta. Chame na mesma transação de
+ * tudo que muda esses e-mails. `keepExtra` (preenchimento) só acrescenta: não apaga a pista de
+ * uma conta importada cujo e-mail ainda vai entrar no componente. O e-mail do Google não entra:
+ * `googleIdentities` já tem índice próprio.
+ */
+export async function syncEmailOwners(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  { keepExtra = false }: { keepExtra?: boolean } = {},
+): Promise<void> {
+  const verified = await ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId });
+  const wanted = new Set(verified.map((e) => foldEmail(e.email)));
+  for (const row of await ownerRows(ctx, userId)) {
+    if (!wanted.delete(row.email) && !keepExtra) {
+      await ctx.db.delete("verifiedEmailOwners", row._id);
+    }
+  }
+  for (const email of wanted) await ctx.db.insert("verifiedEmailOwners", { email, userId });
 }

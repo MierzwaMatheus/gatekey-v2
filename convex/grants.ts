@@ -20,6 +20,7 @@ import {
   unmetRequires,
   type GrantConflict,
 } from "./lib/accessSchemaRules";
+import { deleteGrant, insertGrant } from "./lib/accessStore";
 import { fail } from "./lib/errors";
 import { bumpGrantVersion, readGrantVersion } from "./lib/grantVersion";
 import { getPrimaryEmail } from "./lib/userEmails";
@@ -192,7 +193,7 @@ export async function createGrant(
   const conflict = findGrantConflict(schema.profiles, grant, existing);
   if (conflict) fail(conflict, CONFLICT_MESSAGES[conflict]);
 
-  const grantId = await ctx.db.insert("grants", {
+  const grantId = await insertGrant(ctx, {
     tenantId: client.tenantId,
     clientId: client._id,
     userId,
@@ -242,7 +243,7 @@ export const revoke = internalMutation({
   handler: async (ctx, { actor, auditOrigin, grantId }) => {
     const g = await ctx.db.get("grants", grantId);
     if (!g) fail("NOT_FOUND", "Grant não existe.");
-    await ctx.db.delete("grants", grantId);
+    await deleteGrant(ctx, grantId);
     await assertProfilesStillHeld(ctx, g.clientId, [g.profile]);
     const gv = await bumpGrantVersion(ctx, g.userId, g.clientId);
     const remaining = await listGrants(ctx, g.userId, g.clientId);
@@ -381,12 +382,10 @@ export async function setUserClientGrants(
       return (await readVersion(ctx, userId, clientId))?.gv ?? 0;
     }
 
-    for (const g of toDelete) await ctx.db.delete("grants", g._id);
+    for (const g of toDelete) await deleteGrant(ctx, g._id);
     const added: Id<"grants">[] = [];
     for (const g of toAdd) {
-      added.push(
-        await ctx.db.insert("grants", { tenantId: client.tenantId, clientId, userId, ...g }),
-      );
+      added.push(await insertGrant(ctx, { tenantId: client.tenantId, clientId, userId, ...g }));
     }
     await assertProfilesStillHeld(
       ctx,

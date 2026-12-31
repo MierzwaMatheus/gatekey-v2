@@ -214,6 +214,51 @@ describe("OIDC /authorize, SPA completion, and SSO sessions", () => {
     expect(loc.searchParams.get("auth_request")).toBeTruthy();
   });
 
+  test("keeps issuing codes after the SSO session is revoked and reopened by the same login", async () => {
+    const harness = createOidcTest();
+    const { clientId } = await createTenantAndClient(harness, {
+      slug: "mmlo",
+      name: "SPA App",
+      redirectUris: ["https://app.mmlo.app/callback"],
+    });
+    const user = await createVerifiedUser(harness, "reopen@mmlo.app");
+    const challenge = await computeS256Challenge(VERIFIER);
+    const complete = async () => {
+      const res = await harness.root.fetch(
+        `/t/mmlo/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(
+          "https://app.mmlo.app/callback",
+        )}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid`,
+      );
+      const requestId = new URL(res.headers.get("location")!).searchParams.get("auth_request")!;
+      return await user.asUser.mutation(api.oidc.authorize.completeAuthorization, {
+        requestId,
+        approveConsent: true,
+      });
+    };
+    const sessions = () =>
+      harness.root.run(async (ctx) => await ctx.db.query("oidcSsoSessions").collect());
+    const revokeAll = () =>
+      harness.root.run(async (ctx) => {
+        for (const sso of await ctx.db.query("oidcSsoSessions").collect())
+          await ctx.db.patch("oidcSsoSessions", sso._id, { revokedAt: Date.now() });
+      });
+
+    expect((await complete()).status).toBe("complete");
+    await revokeAll();
+    expect((await complete()).status).toBe("complete");
+    // Two rows share the login session now: the live one must be found and reused.
+    expect((await complete()).status).toBe("complete");
+    const rows = await sessions();
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.revokedAt === undefined)).toEqual([false, true]);
+
+    // A revoked session never comes back to life.
+    await revokeAll();
+    expect((await complete()).status).toBe("complete");
+    const after = await sessions();
+    expect(after.map((r) => r.revokedAt === undefined)).toEqual([false, false, true]);
+  });
+
   test("SSO session expires after 7d idle or 30d max and redirects back to /login", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));

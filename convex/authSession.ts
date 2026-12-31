@@ -18,6 +18,7 @@ import { clearMfaLock } from "./lib/mfaLockout";
 import { describeDevice } from "./lib/device";
 import { fail } from "./lib/errors";
 import { loadLiveSession } from "./lib/liveSession";
+import { syncEmailOwners } from "./lib/userEmails";
 
 export type GateKeyAuthMethod = "emailPassword" | "emailPasskey" | "google" | "phone";
 export type MfaStatus = SessionMfaStatus;
@@ -130,6 +131,9 @@ export function withSessionTracking(core: AuthCore<"users">): AuthCore<"users"> 
               const original = ctx.convexAuth;
               const recordSession = async (accessToken: string, userIdStr: string) => {
                 const userId = userIdStr as Id<"users">;
+                // Cadastro confirmado: o e-mail acabou de ser verificado. Nos outros logins,
+                // confere e conserta o índice de busca por e-mail.
+                await syncEmailOwners(ctx, userId);
                 const sessionId = extractSessionIdFromJwt(accessToken);
                 const mfaStatus = await evaluateMfaRequirement(ctx.db, {
                   userId,
@@ -176,7 +180,14 @@ export function withSessionTracking(core: AuthCore<"users">): AuthCore<"users"> 
                 },
               };
 
-              return await fn.handler(wrappedCtx, args);
+              const result = await fn.handler(wrappedCtx, args);
+              // Troca de e-mail não passa por login: a conta é a da sessão aberta. O código do
+              // link identifica as etapas que verificam um e-mail.
+              if ("emailCode" in (fn.args as object)) {
+                const session = await getAuthSession(ctx);
+                if (session !== null) await syncEmailOwners(ctx, session.userId);
+              }
+              return result;
             },
           });
         },

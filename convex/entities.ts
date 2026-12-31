@@ -15,7 +15,7 @@ export async function getEntityType(ctx: QueryCtx, tenantId: Id<"tenants">, key:
 }
 
 /** Profundidade máxima da hierarquia, para cortar ciclo ou dado corrompido. */
-const MAX_DEPTH = 32;
+export const MAX_DEPTH = 32;
 
 /** `ancestorId` é a própria entidade ou um ascendente dela? */
 export async function isSelfOrDescendant(

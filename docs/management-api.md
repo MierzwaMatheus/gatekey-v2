@@ -138,6 +138,8 @@ curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" $API/invites \
 
 No aceite (pelo link ou ao entrar num app do tenant), o grant é criado como no painel. O convite vale 7 dias.
 
+Se o perfil tem `invite: { sender, purpose }` no accessSchema, o e-mail sai como "<sender> te convidou para <purpose>". Os dois textos aceitam `{dimension.<chave>.name}`, trocado pelo nome da entidade do acesso convidado (ex.: `"sender": "{dimension.unidade.name}"` → "Loja SP te convidou para…"). Só vale dimensão do próprio perfil; outro marcador, ou chave sem fechar, é recusado ao salvar (`INVALID_INVITE_TEXT`). Várias entidades na mesma dimensão saem separadas por vírgula, até 80 caracteres.
+
 ### `GET /invites?limit=&cursor=` — `invites:read`
 
 Convites pendentes e dentro do prazo que têm acesso pendente para este client. Cada item: `id`, `email`, `profile` (o primeiro do acesso pendente), `expiresAt` e `grants` (a lista completa de acessos pendentes neste client).

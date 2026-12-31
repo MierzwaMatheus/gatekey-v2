@@ -233,6 +233,23 @@ describe("admin/delegated (gestão delegada por managesUsers)", () => {
     expect(ids).not.toContain(userVerde.userId);
     expect(ids).not.toContain(userOtherApp.userId);
 
+    // A tela carrega por páginas; o resultado é o mesmo.
+    const page = await asAdminAzul.query(api.admin.delegated.listUsersPage, {
+      clientId: intableId,
+      limit: 100,
+    });
+    expect(page.nextCursor).toBeNull();
+    expect(page.users.map((u) => u.userId).sort()).toEqual([...ids].sort());
+    const invitesPage = await asAdminAzul.query(api.admin.delegated.listInvitesPage, {
+      clientId: intableId,
+    });
+    expect(invitesPage).toEqual({ invites: [], nextCursor: null });
+    await expect(
+      t
+        .withIdentity(estranho.identity)
+        .query(api.admin.delegated.listUsersPage, { clientId: intableId }),
+    ).rejects.toThrow();
+
     const entities = await asAdminAzul.query(api.admin.delegated.listScopedEntities, {
       clientId: intableId,
     });

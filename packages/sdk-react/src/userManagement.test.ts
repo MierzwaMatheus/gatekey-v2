@@ -88,4 +88,33 @@ describe("createUserManagementClient", () => {
     const permissions: string[] = users[0]!.grants[0]!.permissions;
     expect(permissions).toEqual(["docs:ler"]);
   });
+
+  test("listUsersPage e listInvitesPage pedem uma página e devolvem o próximo cursor", async () => {
+    const reply = (body: unknown) =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ users: [], nextCursor: "u 9" }))
+      .mockResolvedValueOnce(reply({ users: [], nextCursor: null }))
+      // Servidor antigo, sem paginação: devolve tudo e não há próxima página.
+      .mockResolvedValueOnce(reply({ invites: [] }));
+    const api = createUserManagementClient({
+      issuer: "https://auth.mmlo.app/t/loja",
+      getAccessToken: () => "tok-123",
+      fetch: fetchMock,
+    });
+    const first = await api.listUsersPage({ limit: 50 });
+    expect(first).toEqual({ users: [], nextCursor: "u 9" });
+    await api.listUsersPage({ limit: 50, cursor: first.nextCursor });
+    expect(await api.listInvitesPage()).toEqual({ invites: [], nextCursor: null });
+    const base = "https://auth.mmlo.app/t/loja/api/user-management";
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
+      `${base}/users?limit=50`,
+      `${base}/users?limit=50&cursor=u+9`,
+      `${base}/invites`,
+    ]);
+  });
 });
