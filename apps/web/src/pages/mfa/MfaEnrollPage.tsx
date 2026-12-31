@@ -5,6 +5,8 @@ import { Check, Copy, Download, RefreshCw } from "lucide-react";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
+import { AuthLoading } from "../../components/AuthLoading";
+import { useAppBrand } from "../../lib/appBrand";
 import { api } from "../../lib/convexApi";
 import { copyToClipboard, downloadBackupCodes, formatMfaError } from "../../lib/mfaHelpers";
 import { getRedirectTarget } from "../../lib/redirect";
@@ -26,6 +28,8 @@ type EnrollmentData = {
 };
 
 export function MfaEnrollPage() {
+  const brand = useAppBrand();
+  const shell = { tenant: brand?.tenant, loginPage: brand?.loginPage, titleOnMobile: true };
   const location = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated, isLoading } = useConvexAuth();
@@ -90,9 +94,11 @@ export function MfaEnrollPage() {
     void beginEnrollment();
   }, [isAuthenticated, session, mfaStatus, backupCodes, beginEnrollment, appRequestId]);
 
+  if (!brand) return <AuthLoading />;
+
   if (isLoading || (isAuthenticated && (session === undefined || mfaStatus === undefined))) {
     return (
-      <AuthShell title="Verificação em duas etapas">
+      <AuthShell {...shell} title="Verificação em duas etapas">
         <p className="text-sm text-gk-muted">Carregando sessão...</p>
       </AuthShell>
     );
@@ -114,6 +120,7 @@ export function MfaEnrollPage() {
   if (backupCodes !== null) {
     return (
       <AuthShell
+        {...shell}
         title="Códigos de recuperação"
         subtitle="Guarde estes 10 códigos em local seguro. Eles são exibidos uma única vez."
       >
@@ -221,6 +228,7 @@ export function MfaEnrollPage() {
 
   return (
     <AuthShell
+      {...shell}
       title="Ativar MFA (TOTP)"
       subtitle="Escaneie o QR code com seu aplicativo autenticador ou digite a chave manualmente."
     >

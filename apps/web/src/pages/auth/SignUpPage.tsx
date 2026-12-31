@@ -4,9 +4,13 @@ import { MailCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router";
 import { formatAuthError } from "../../lib/authErrors";
+import { AuthLoading } from "../../components/AuthLoading";
+import { useAppBrand } from "../../lib/appBrand";
 import { api } from "../../lib/convexApi";
 
 export function SignUpPage() {
+  const brand = useAppBrand();
+  const shell = { tenant: brand?.tenant, loginPage: brand?.loginPage, titleOnMobile: true };
   const location = useLocation();
   const { signUp, pending } = useSignUpWithEmailPassword(api.auth);
 
@@ -37,9 +41,12 @@ export function SignUpPage() {
     setError(formatAuthError(result.userError));
   }
 
+  if (!brand) return <AuthLoading />;
+
   if (sentTo) {
     return (
       <AuthShell
+        {...shell}
         title="Verifique seu e-mail"
         subtitle="Falta só confirmar o endereço para ativar sua conta."
       >
@@ -67,7 +74,11 @@ export function SignUpPage() {
   }
 
   return (
-    <AuthShell title="Criar conta" subtitle="Cadastre seu e-mail e senha para acessar o GateKey.">
+    <AuthShell
+      {...shell}
+      title="Criar conta"
+      subtitle={`Cadastre seu e-mail e senha para acessar ${brand.appName ?? "o GateKey"}.`}
+    >
       <form onSubmit={handleSubmit} className="grid gap-4">
         <div className="grid gap-1.5">
           <Label htmlFor="signup-email">E-mail</Label>

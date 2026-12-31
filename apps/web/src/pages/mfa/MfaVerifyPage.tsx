@@ -3,12 +3,16 @@ import { AuthShell, Button, Input, Label } from "@gatekey/ui";
 import { useAction, useConvexAuth, useQuery } from "convex/react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
+import { AuthLoading } from "../../components/AuthLoading";
+import { useAppBrand } from "../../lib/appBrand";
 import { api } from "../../lib/convexApi";
 import { setLoginNotice } from "../../lib/loginNotice";
 import { formatMfaError } from "../../lib/mfaHelpers";
 import { getRedirectTarget } from "../../lib/redirect";
 
 export function MfaVerifyPage() {
+  const brand = useAppBrand();
+  const shell = { tenant: brand?.tenant, loginPage: brand?.loginPage, titleOnMobile: true };
   const location = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated, isLoading } = useConvexAuth();
@@ -53,9 +57,11 @@ export function MfaVerifyPage() {
     return () => clearInterval(timer);
   }, [retryAfter]);
 
+  if (!brand) return <AuthLoading />;
+
   if (isLoading || (isAuthenticated && session === undefined)) {
     return (
-      <AuthShell title="Verificação em duas etapas">
+      <AuthShell {...shell} title="Verificação em duas etapas">
         <p className="text-sm text-gk-muted">Carregando sessão...</p>
       </AuthShell>
     );
@@ -108,6 +114,7 @@ export function MfaVerifyPage() {
 
   return (
     <AuthShell
+      {...shell}
       title="Verificação em duas etapas"
       subtitle={
         mode === "totp"

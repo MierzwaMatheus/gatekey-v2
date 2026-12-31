@@ -15,6 +15,8 @@ let validateEmailState: unknown = { status: "loading" };
 let confirmEmailState: unknown = { status: "loading" };
 let recoveryState: unknown = { status: "loading" };
 
+vi.mock("convex/react", () => ({ useQuery: () => null }));
+
 vi.mock("@convex-dev/auth/methods/email-password/react", () => ({
   useSignUpWithEmailPassword: () => ({
     signUp: mockSignUp,

@@ -7,12 +7,16 @@ import { MailCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import { formatAuthError } from "../../lib/authErrors";
+import { AuthLoading } from "../../components/AuthLoading";
+import { useAppBrand } from "../../lib/appBrand";
 import { api } from "../../lib/convexApi";
 import { readPendingAuthRequest } from "../../lib/oidcFlow";
 import { convexUrl } from "../../lib/convexUrl";
 import { adoptLinkSecret } from "../../lib/linkSecret";
 
 function RequestPasswordReset() {
+  const brand = useAppBrand();
+  const shell = { tenant: brand?.tenant, loginPage: brand?.loginPage, titleOnMobile: true };
   const location = useLocation();
   const { startPasswordRecovery, pending } = useStartPasswordRecovery(api.auth);
 
@@ -31,9 +35,12 @@ function RequestPasswordReset() {
     setError(formatAuthError(result.userError));
   }
 
+  if (!brand) return <AuthLoading />;
+
   if (sentTo) {
     return (
       <AuthShell
+        {...shell}
         title="Link enviado"
         subtitle="Confira sua caixa de entrada para redefinir a senha."
       >
@@ -61,6 +68,7 @@ function RequestPasswordReset() {
 
   return (
     <AuthShell
+      {...shell}
       title="Recuperar senha"
       subtitle="Informe seu e-mail para receber um link de redefinição."
     >
@@ -104,6 +112,8 @@ function RequestPasswordReset() {
 }
 
 function CompletePasswordReset({ emailCode }: { emailCode: string }) {
+  const brand = useAppBrand({ fromEmail: true });
+  const shell = { tenant: brand?.tenant, loginPage: brand?.loginPage, titleOnMobile: true };
   const state = useCompletePasswordRecovery(api.auth, { emailCode });
   const pendingAuth = readPendingAuthRequest();
 
@@ -111,9 +121,11 @@ function CompletePasswordReset({ emailCode }: { emailCode: string }) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  if (!brand) return <AuthLoading />;
+
   if (state.status === "loading") {
     return (
-      <AuthShell title="Redefinir senha">
+      <AuthShell {...shell} title="Redefinir senha">
         <p className="text-sm text-gk-muted">Validando link de recuperação...</p>
       </AuthShell>
     );
@@ -121,7 +133,7 @@ function CompletePasswordReset({ emailCode }: { emailCode: string }) {
 
   if (state.status === "error") {
     return (
-      <AuthShell title="Link inválido">
+      <AuthShell {...shell} title="Link inválido">
         <div className="grid gap-4">
           <p
             role="alert"
@@ -165,7 +177,7 @@ function CompletePasswordReset({ emailCode }: { emailCode: string }) {
   }
 
   return (
-    <AuthShell title="Nova senha" subtitle="Escolha uma nova senha para sua conta.">
+    <AuthShell {...shell} title="Nova senha" subtitle="Escolha uma nova senha para sua conta.">
       <form onSubmit={handleSubmit} className="grid gap-4">
         <div className="grid gap-1.5">
           <Label htmlFor="reset-new-password">Nova senha</Label>

@@ -4,16 +4,22 @@ import { CheckCircle2 } from "lucide-react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { formatAuthError } from "../../lib/authErrors";
 import { PENDING_INVITE_KEY } from "./InviteAcceptPage";
+import { AuthLoading } from "../../components/AuthLoading";
+import { useAppBrand } from "../../lib/appBrand";
 import { api } from "../../lib/convexApi";
 import { readPendingAuthRequest } from "../../lib/oidcFlow";
 
 function ValidateEmailInner({ emailCode }: { emailCode: string }) {
+  const brand = useAppBrand({ fromEmail: true });
+  const shell = { tenant: brand?.tenant, loginPage: brand?.loginPage, titleOnMobile: true };
   const state = useCompleteSignUpWithEmailPassword(api.auth, { emailCode });
   const pendingAuth = readPendingAuthRequest();
 
+  if (!brand) return <AuthLoading />;
+
   if (state.status === "loading") {
     return (
-      <AuthShell title="Validando e-mail">
+      <AuthShell {...shell} title="Validando e-mail">
         <p className="text-sm text-gk-muted">Confirmando seu endereço de e-mail...</p>
       </AuthShell>
     );
@@ -21,7 +27,7 @@ function ValidateEmailInner({ emailCode }: { emailCode: string }) {
 
   if (state.status === "error") {
     return (
-      <AuthShell title="Link inválido">
+      <AuthShell {...shell} title="Link inválido">
         <div className="grid gap-4">
           <p
             role="alert"
@@ -52,7 +58,7 @@ function ValidateEmailInner({ emailCode }: { emailCode: string }) {
   }
 
   return (
-    <AuthShell title="E-mail verificado">
+    <AuthShell {...shell} title="E-mail verificado">
       <div className="grid gap-4">
         <div className="flex items-start gap-3 rounded-lg border border-gk-lime/30 bg-gk-lime/10 p-4 text-sm">
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-gk-lime" />
@@ -67,12 +73,16 @@ function ValidateEmailInner({ emailCode }: { emailCode: string }) {
 }
 
 export function ValidateEmailPage() {
+  const brand = useAppBrand({ fromEmail: true });
+  const shell = { tenant: brand?.tenant, loginPage: brand?.loginPage, titleOnMobile: true };
   const [searchParams] = useSearchParams();
   const emailCode = searchParams.get("code")?.trim() ?? "";
 
+  if (!brand) return <AuthLoading />;
+
   if (!emailCode) {
     return (
-      <AuthShell title="Código ausente">
+      <AuthShell {...shell} title="Código ausente">
         <div className="grid gap-4">
           <p
             role="alert"

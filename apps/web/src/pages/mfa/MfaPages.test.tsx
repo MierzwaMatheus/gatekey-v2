@@ -32,7 +32,10 @@ vi.mock("convex/react", () => ({
   useConvexAuth: () => ({ isAuthenticated: true, isLoading: false }),
   useQuery: (ref: FunctionReference<"query">, args: unknown) => {
     if (args === "skip") return undefined;
-    return queryResolver(getFunctionName(ref));
+    const name = getFunctionName(ref);
+    // Marca do app: aqui nenhum teste depende dela.
+    if (name === "oidc/authorize:getAuthRequest") return null;
+    return queryResolver(name);
   },
   useAction: () => mockActionFn,
   useMutation: () => mockDenyForAppMfa,

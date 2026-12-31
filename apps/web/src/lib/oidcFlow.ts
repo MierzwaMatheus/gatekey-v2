@@ -1,4 +1,6 @@
 const PENDING_AUTH_KEY = "gk_pending_auth_request";
+/** Último pedido deste navegador: só para a marca das telas abertas por link de e-mail. */
+const RECENT_AUTH_KEY = "gk_recent_auth_request";
 
 export type PendingAuthRequest = {
   requestId: string;
@@ -11,11 +13,24 @@ export function savePendingAuthRequest(requestId: string, tenant?: string): void
   } catch {
     // Ignora falhas de storage em ambientes restritos
   }
+  try {
+    localStorage.setItem(RECENT_AUTH_KEY, JSON.stringify({ requestId, tenant }));
+  } catch {
+    // Ignora falhas de storage em ambientes restritos
+  }
 }
 
 export function readPendingAuthRequest(): PendingAuthRequest | null {
+  return readRequest(() => sessionStorage.getItem(PENDING_AUTH_KEY));
+}
+
+export function readRecentAuthRequest(): PendingAuthRequest | null {
+  return readRequest(() => localStorage.getItem(RECENT_AUTH_KEY));
+}
+
+function readRequest(load: () => string | null): PendingAuthRequest | null {
   try {
-    const raw = sessionStorage.getItem(PENDING_AUTH_KEY);
+    const raw = load();
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { requestId?: unknown; tenant?: unknown };
     if (typeof parsed.requestId !== "string" || !parsed.requestId) return null;
