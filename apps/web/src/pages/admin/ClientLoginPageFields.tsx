@@ -1,4 +1,4 @@
-import { Input, Label, type AuthLoginPageConfig } from "@gatekey/ui";
+import { Input, Label, loginPageColorWarnings, type AuthLoginPageConfig } from "@gatekey/ui";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
@@ -21,6 +21,9 @@ export interface ClientLoginPageDraft {
   pageBg: string;
   cardBg: string;
   accentColor: string;
+  buttonFg: string;
+  secondaryButtonFg: string;
+  secondaryButtonBorder: string;
   panelBg: string;
   panelFg: string;
   panelAccent: string;
@@ -55,6 +58,9 @@ export function emptyLoginPageDraft(): ClientLoginPageDraft {
     pageBg: "",
     cardBg: "",
     accentColor: "",
+    buttonFg: "",
+    secondaryButtonFg: "",
+    secondaryButtonBorder: "",
     panelBg: "",
     panelFg: "",
     panelAccent: "",
@@ -90,6 +96,9 @@ export function toLoginPageDraft(
     pageBg: loginPage?.pageBg ?? "",
     cardBg: loginPage?.cardBg ?? "",
     accentColor: loginPage?.accentColor ?? "",
+    buttonFg: loginPage?.buttonFg ?? "",
+    secondaryButtonFg: loginPage?.secondaryButtonFg ?? "",
+    secondaryButtonBorder: loginPage?.secondaryButtonBorder ?? "",
     panelBg: loginPage?.panelBg ?? "",
     panelFg: loginPage?.panelFg ?? "",
     panelAccent: loginPage?.panelAccent ?? "",
@@ -131,6 +140,10 @@ export function buildLoginPagePayload(
   if (draft.pageBg.trim()) out.pageBg = draft.pageBg.trim();
   if (draft.cardBg.trim()) out.cardBg = draft.cardBg.trim();
   if (draft.accentColor.trim()) out.accentColor = draft.accentColor.trim();
+  if (draft.buttonFg.trim()) out.buttonFg = draft.buttonFg.trim();
+  if (draft.secondaryButtonFg.trim()) out.secondaryButtonFg = draft.secondaryButtonFg.trim();
+  if (draft.secondaryButtonBorder.trim())
+    out.secondaryButtonBorder = draft.secondaryButtonBorder.trim();
   if (draft.panelBg.trim()) out.panelBg = draft.panelBg.trim();
   if (draft.panelFg.trim()) out.panelFg = draft.panelFg.trim();
   if (draft.panelAccent.trim()) out.panelAccent = draft.panelAccent.trim();
@@ -170,6 +183,10 @@ export function ClientLoginPageFields({
   defaultOpen = false,
 }: ClientLoginPageFieldsProps) {
   const [open, setOpen] = useState(defaultOpen);
+  const warnings = loginPageColorWarnings(
+    buildLoginPagePayload(value, false) ?? {},
+    value.primaryColor,
+  );
 
   function set<K extends keyof ClientLoginPageDraft>(key: K, nextVal: ClientLoginPageDraft[K]) {
     onChange({ ...value, [key]: nextVal });
@@ -320,6 +337,46 @@ export function ClientLoginPageFields({
               />
             </div>
           </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div className="grid gap-1">
+              <Label htmlFor="client-button-fg">Texto do botão</Label>
+              <Input
+                id="client-button-fg"
+                placeholder="Automático"
+                value={value.buttonFg}
+                onChange={(e) => set("buttonFg", e.target.value)}
+              />
+            </div>
+            <div className="grid gap-1">
+              <Label htmlFor="client-secondary-button-fg">Texto dos botões secundários</Label>
+              <Input
+                id="client-secondary-button-fg"
+                placeholder="Automático"
+                value={value.secondaryButtonFg}
+                onChange={(e) => set("secondaryButtonFg", e.target.value)}
+              />
+            </div>
+            <div className="grid gap-1">
+              <Label htmlFor="client-secondary-button-border">Borda dos botões secundários</Label>
+              <Input
+                id="client-secondary-button-border"
+                placeholder="Automático"
+                value={value.secondaryButtonBorder}
+                onChange={(e) => set("secondaryButtonBorder", e.target.value)}
+              />
+            </div>
+          </div>
+          {warnings.length > 0 ? (
+            <ul
+              role="status"
+              className="grid gap-1 rounded-md border border-amber-400/30 bg-amber-400/10 p-2.5 text-xs text-amber-300"
+            >
+              {warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          ) : null}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1">

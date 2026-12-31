@@ -57,6 +57,36 @@ describe("ClientLoginPageFields", () => {
     });
   });
 
+  it("cores dos botões: vão no payload e avisam quando ficam ruins de ler, sem impedir", () => {
+    const draft = {
+      ...emptyLoginPageDraft(),
+      accentColor: "#550910",
+      buttonFg: "#111111",
+      secondaryButtonFg: " #ffffff ",
+      secondaryButtonBorder: "#d2a350",
+    };
+    expect(buildLoginPagePayload(draft, true)).toEqual({
+      accentColor: "#550910",
+      buttonFg: "#111111",
+      secondaryButtonFg: "#ffffff",
+      secondaryButtonBorder: "#d2a350",
+    });
+    expect(toLoginPageDraft(undefined, { buttonFg: "#111111" }).buttonFg).toBe("#111111");
+
+    const { rerender } = render(
+      <ClientLoginPageFields value={draft} onChange={vi.fn()} defaultOpen />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("texto do botão principal");
+    rerender(
+      <ClientLoginPageFields
+        value={{ ...draft, buttonFg: "#f9f1dd" }}
+        onChange={vi.fn()}
+        defaultOpen
+      />,
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("renderiza campos estruturados, controles de selo e área livre de CSS/HTML", () => {
     const onChange = vi.fn();
     render(<ClientLoginPageFields value={emptyLoginPageDraft()} onChange={onChange} defaultOpen />);
